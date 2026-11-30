@@ -5778,6 +5778,7 @@ histórico, então quem editar por lá tem de trazer a mudança pro arquivo.
 - **Frontend:** Vercel — auto-deploy a cada push no branch `master` do GitHub
 - **Backend:** Render — auto-deploy via GitHub (`sora-backend-ohio.onrender.com`, região Ohio, runtime **Docker**). Vars de ambiente via painel Render → Environment. ⚠️ `CRONS_ATIVOS` decide qual servidor roda os lembretes — só um pode (ver as env vars).
 - **Migrations SQL:** rodar manualmente no Supabase Dashboard → SQL Editor
+- **Backup do banco (plano pago do Supabase, visto em 30/11/2026):** diário, ~05:32 UTC (02h32 de Brasília), 7–8 dias na lista; não inclui arquivos do Storage. ⚠️ **Nunca "Restore" na lista agendada** (volta o banco de TODOS os clientes): usar Database → Backups → *Restore to new project*, copiar só as linhas e apagar a cópia. As notas sobre "plano Free" em outras seções são anteriores.
 - **Cache Vercel:** `export const revalidate = 0` em `app/page.tsx` pra landing não cachear
 - **Service Worker:** `public/sw.js` usa `CACHE = 'sora-v3'`, HTML nunca cacheado
 
