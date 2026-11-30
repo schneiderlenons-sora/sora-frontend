@@ -5098,6 +5098,21 @@ perfil" em toda mensagem e Open Finance "Você não tem um grupo ativo".
   (`grupo_ativo is null`), senão nasceriam 10 grupos. Leitura que falha não cria.
 - `GET /grupos/:phone` devolve `original`; a Comunidade não oferece "Sair" nele.
 
+### Sair do grupo NUNCA apaga dados (30/11/2026) — `services/sairDoGrupo.js`
+
+Relato: "a Sora zerou meus dados". O dono, sozinho num grupo, tocou em "Sair":
+a rota APAGAVA o grupo e o banco apagava tudo em cascata — inclusive
+`of_conexoes`, **sem revogar o consentimento na Polp**. O aviso falava só em
+"transferir o papel de admin". Medido: 20 grupos com dados sumiriam igual.
+
+- Regra (`eval:sair-grupo`): principal não se abandona; o dono não sai do ÚNICO
+  grupo que é dele; sozinho com QUALQUER registro, recusa (manda pro suporte);
+  só grupo vazio é apagado; **leitura que falha nunca apaga**.
+- ⚠️ **Tabela nova com `grupo_id` entra em `TABELAS_COM_DADOS` ou
+  `TABELAS_IGNORADAS`** — o eval lê as migrations e cobra.
+- Apagar um grupo com dados (só a pedido, pelo suporte): revogar os
+  consentimentos ANTES.
+
 ### Remover membro / mudar papel: o DONO não tem linha (nov/2026)
 
 Relato (Arisson): "sou ADM e não consigo remover um membro". As rotas

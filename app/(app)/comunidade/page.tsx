@@ -66,6 +66,10 @@ export default function ComunidadePage() {
   const [mudarPapel,  setMudarPapel]  = useState<Membro | null>(null);
   const [confirmRem,  setConfirmRem]  = useState<Membro | null>(null);
   const [confirmSair, setConfirmSair] = useState<GrupoListItem | null>(null);
+  // Recusa do servidor aparece DENTRO do aviso (o alert() some no navegador do
+  // WhatsApp, e a pessoa ficava sem saber por que nada aconteceu).
+  const [erroSair, setErroSair] = useState('');
+  const [saindo, setSaindo] = useState(false);
   const [menuMembro,  setMenuMembro]  = useState<string | null>(null);
 
   const temAcesso = isPremium;
@@ -99,14 +103,18 @@ export default function ComunidadePage() {
   }
 
   async function sairDoGrupo(g: GrupoListItem) {
-    if (!phone) return;
+    if (!phone || saindo) return;
+    setSaindo(true);
+    setErroSair('');
     try {
       await api.grupos.sair(g.grupo_id, phone);
       setConfirmSair(null);
       await recarregar();
       carregar();
     } catch (e: any) {
-      alert(e.message || 'Erro ao sair do grupo.');
+      setErroSair(e.message || 'Erro ao sair do grupo.');
+    } finally {
+      setSaindo(false);
     }
   }
 
@@ -224,7 +232,7 @@ export default function ComunidadePage() {
               )}
               {!ehGrupoPessoal && !grupoAtivo?.original && (
                 <button
-                  onClick={() => setConfirmSair(grupoAtivo)}
+                  onClick={() => { setErroSair(''); setConfirmSair(grupoAtivo); }}
                   className="btn-ghost px-3 py-2 text-sm gap-1.5 text-red-600 dark:text-red-400 ml-auto"
                 >
                   <LogOut size={13} /> Sair do grupo
@@ -481,8 +489,17 @@ export default function ComunidadePage() {
           icon={<LogOut size={22} className="text-red-600 dark:text-red-400" />}
           iconBg="bg-red-100 dark:bg-red-950/40"
           title="Sair do grupo?"
-          body={<>Você sairá de <strong className="text-foreground">{confirmSair.grupos?.nome}</strong>. Se for o único admin, o papel será transferido para o membro mais antigo.</>}
+          body={<>
+            Você sairá de <strong className="text-foreground">{confirmSair.grupos?.nome}</strong>.{' '}
+            {textoDeSaida({
+              souDono: confirmSair.grupos?.dono_id === perfil?.id,
+              outros: membrosData ? membros.filter((m) => m.user_id !== perfil?.id).length : null,
+            })}
+          </>}
+          erro={erroSair}
+          ocupado={saindo}
           confirmLabel="Sair do grupo"
+          cancelLabel={erroSair ? 'Fechar' : 'Cancelar'}
           danger
           onCancel={() => setConfirmSair(null)}
           onConfirm={() => sairDoGrupo(confirmSair)}
@@ -594,17 +611,33 @@ function PaywallGrupos() {
   );
 }
 
+/**
+ * O que acontece com os registros quando a pessoa sai. O aviso antigo falava só
+ * em "transferir o papel de admin" — e o dono sozinho apagava o grupo inteiro.
+ * `outros: null` = a lista de membros ainda não chegou.
+ */
+function textoDeSaida({ souDono, outros }: { souDono: boolean; outros: number | null }) {
+  if (!souDono) return 'Você deixa de ver tudo o que está neste grupo. Os registros continuam nele.';
+  if (outros === null) return 'Confira os membros antes de sair: os registros ficam no grupo, não com você.';
+  if (outros > 0) return 'Este grupo e todos os registros dele passam para o membro mais antigo. Você deixa de ver tudo o que está nele.';
+  return 'Você é a única pessoa neste grupo: se ele estiver vazio, será apagado. Se tiver registros, a Sora não deixa sair, para nada se perder.';
+}
+
 // ─────────────────────────────────────────────────────────────
 // CONFIRM DIALOG (genérico)
 // ─────────────────────────────────────────────────────────────
 function ConfirmDialog({
-  icon, iconBg, title, body, confirmLabel, danger, onCancel, onConfirm,
+  icon, iconBg, title, body, confirmLabel, cancelLabel = 'Cancelar', erro, ocupado, danger, onCancel, onConfirm,
 }: {
   icon: React.ReactNode;
   iconBg: string;
   title: string;
   body: React.ReactNode;
   confirmLabel: string;
+  cancelLabel?: string;
+  /** Recusa do servidor: aparece no aviso e o botão de confirmar sai. */
+  erro?: string;
+  ocupado?: boolean;
   danger?: boolean;
   onCancel: () => void;
   onConfirm: () => void;
@@ -619,13 +652,20 @@ function ConfirmDialog({
         </div>
         <h3 className="text-base font-bold text-foreground">{title}</h3>
         <p className="text-sm text-muted-foreground mt-1.5 leading-relaxed">{body}</p>
+        {erro && (
+          <p role="alert" className="mt-3 rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/30 px-3 py-2 text-sm text-red-800 dark:text-red-300 leading-relaxed">
+            {erro}
+          </p>
+        )}
         <div className="flex items-center justify-end gap-2 mt-5">
-          <button onClick={onCancel} className="btn-ghost px-4 py-2 text-sm">Cancelar</button>
-          <button onClick={onConfirm} className={`px-4 py-2 text-sm gap-2 inline-flex items-center rounded-xl font-semibold ${
-            danger ? 'btn-danger' : 'btn btn-primary'
-          }`}>
-            {confirmLabel}
-          </button>
+          <button onClick={onCancel} className="btn-ghost px-4 py-2 min-h-[44px] text-sm">{cancelLabel}</button>
+          {!erro && (
+            <button onClick={onConfirm} disabled={ocupado} className={`px-4 py-2 min-h-[44px] text-sm gap-2 inline-flex items-center rounded-xl font-semibold disabled:opacity-60 ${
+              danger ? 'btn-danger' : 'btn btn-primary'
+            }`}>
+              {ocupado ? 'Saindo…' : confirmLabel}
+            </button>
+          )}
         </div>
       </div>
     </div>
