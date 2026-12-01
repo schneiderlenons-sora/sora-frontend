@@ -22,6 +22,8 @@ import {
   CreditCard, ShoppingBag, Percent, CalendarClock, PiggyBank,
 } from 'lucide-react';
 import { labelCategoria, labelForma, type IndicadoresNegocio } from '@/lib/lancamentos';
+import { useHoje } from '@/lib/useHoje';
+import { mesDe } from '@/lib/hoje';
 
 // recharts só desce quando o gráfico entra em cena (regra de performance do
 // projeto). Skeleton com a MESMA altura do gráfico → sem salto de layout.
@@ -62,7 +64,7 @@ export default function PainelLoja({
 
   const [ano, mesNum] = mes.split('-').map(Number);
   const rotuloMes = `${MESES[mesNum - 1]} de ${ano}`;
-  const ehMesAtual = mes === new Date().toISOString().slice(0, 7);
+  const ehMesAtual = mes === mesDe(useHoje());
 
   const passo = (n: number) => {
     const dt = new Date(Date.UTC(ano, mesNum - 1 + n, 1));

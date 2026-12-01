@@ -15,6 +15,8 @@ import IconeCategoria from '@/components/negocios/IconeCategoria';
 import { iconeDaCategoria } from '@/lib/categorias-negocio';
 import { useCategoriasNegocio } from '@/lib/useCategoriasNegocio';
 import ModalCentrosCusto from '@/components/negocios/ModalCentrosCusto';
+import { useHoje } from '@/lib/useHoje';
+import { mesDe, deslocaMes, mesesEntre, diaAnterior, dataNoPeriodo } from '@/lib/hoje';
 import {
   fmtCent, labelDoLancamento, labelForma, porDia, totais, saldoPorConta,
   doBanco, ehMovimentacao, CAT_A_CLASSIFICAR, CAT_USO_PESSOAL,
@@ -24,7 +26,6 @@ import {
   ArrowUpRight, ArrowDownRight, ChevronLeft, ChevronRight, Plus, Minus,
   Wallet, CalendarClock, ArrowLeft, Inbox, Settings2, Layers, ArrowLeftRight, Landmark, Sparkles, PiggyBank, Tag } from 'lucide-react';
 
-const hojeIso = () => new Date().toISOString().slice(0, 10);
 const MESES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 
 // Recortes do fluxo de caixa. Todos terminam HOJE, menos "mês", que navega.
@@ -37,12 +38,10 @@ const PERIODOS: { v: PeriodoCaixa; label: string }[] = [
   { v: 'ano',       label: 'Ano' },
 ];
 
-function rotuloDia(iso: string) {
-  const h = hojeIso();
-  if (iso === h) return 'Hoje';
+function rotuloDia(iso: string, hoje: string) {
+  if (iso === hoje) return 'Hoje';
   const d = new Date(iso + 'T12:00:00');
-  const ontem = new Date(); ontem.setDate(ontem.getDate() - 1);
-  if (iso === ontem.toISOString().slice(0, 10)) return 'Ontem';
+  if (iso === diaAnterior(hoje)) return 'Ontem';
   return d.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' });
 }
 
@@ -61,17 +60,34 @@ export default function CaixaPage() {
   // às 21h no Brasil "hoje" já virou amanhã e o caixa do dia apareceria vazio).
   const [periodo, setPeriodo] = useState<PeriodoCaixa>('mes');
 
-  // Mês visualizado (0 = atual). Livre pra frente e pra trás — igual transações.
-  const [mesIndex, setMesIndex] = useState(0);
-  const ref = useMemo(() => {
-    const d = new Date();
-    return new Date(d.getFullYear(), d.getMonth() + mesIndex, 1);
-  }, [mesIndex]);
-  const mes = `${ref.getFullYear()}-${String(ref.getMonth() + 1).padStart(2, '0')}`;
-  const mesLabel = `${MESES[ref.getMonth()]} ${ref.getFullYear()}`;
+  // ⚠️ O mês NÃO é fixado ao abrir a tela. "Mês atual" é DERIVADO de hoje, e o
+  // hoje se renova (virada do dia/mês com o app aberto, volta à aba). Antes ele
+  // era calculado uma vez: com a tela aberta desde 30/11, a saída salva em 01/12
+  // entrava em dezembro e a tela seguia em "Novembro", zerada (relato 01/12/2026).
+  const hoje = useHoje();
+  const mesAtual = mesDe(hoje);
+  // null = "o mês atual" (acompanha a virada); string = mês que a pessoa escolheu.
+  const [mesEscolhido, setMesEscolhido] = useState<string | null>(null);
+  const mes = mesEscolhido ?? mesAtual;
+  const mesIndex = mesesEntre(mesAtual, mes);
+  const irParaMes = (m: string) => setMesEscolhido(m === mesAtual ? null : m);
+  const mesLabel = `${MESES[Number(mes.slice(5, 7)) - 1]} ${mes.slice(0, 4)}`;
 
+  // Depois de salvar: se o lançamento não cai no recorte que a pessoa está
+  // olhando (outra data, outro mês), a tela vai até ele — salvar e não ver o
+  // lançamento lê como "não gravou".
+  function aposSalvar(data?: string) {
+    if (data && !dataNoPeriodo(periodo, data, hoje, mes)) {
+      setPeriodo('mes');
+      irParaMes(mesDe(data));
+    }
+    mLanc(); mContas();
+  }
+
+  // Recortes que dependem de "hoje" levam o dia na chave: sem isso o "Hoje" de
+  // ontem ficava no cache depois da meia-noite.
   const { data: lancData, mutate: mLanc } = useApi(
-    (phone && empresa) ? `neg:lanc:${empresa.id}:${periodo === 'mes' ? mes : periodo}` : null,
+    (phone && empresa) ? `neg:lanc:${empresa.id}:${periodo === 'mes' ? mes : `${periodo}:${hoje}`}` : null,
     () => api.negocios.lancamentos.listar(phone, periodo === 'mes'
       ? { empresa_id: empresa!.id, mes }
       : { empresa_id: empresa!.id, periodo }),
@@ -89,8 +105,8 @@ export default function CaixaPage() {
 
   const doMes = useMemo(() => totais(lancamentos), [lancamentos]);
   const deHoje = useMemo(
-    () => totais(lancamentos.filter(l => l.data === hojeIso())),
-    [lancamentos],
+    () => totais(lancamentos.filter(l => l.data === hoje)),
+    [lancamentos, hoje],
   );
   const dias = useMemo(() => porDia(lancamentos), [lancamentos]);
 
@@ -217,20 +233,20 @@ export default function CaixaPage() {
             {/* O navegador mês-a-mês só faz sentido no recorte "mês" — nos
                 outros o período é fixo e termina hoje. */}
             <div className="inline-flex items-center gap-1" hidden={periodo !== 'mes'}>
-              <button onClick={() => setMesIndex(i => i - 1)} aria-label="Mês anterior"
+              <button onClick={() => irParaMes(deslocaMes(mes, -1))} aria-label="Mês anterior"
                       className="w-11 h-11 sm:w-8 sm:h-8 rounded-full flex items-center justify-center hover:bg-muted transition-colors">
                 <ChevronLeft className="w-[18px] h-[18px] sm:w-4 sm:h-4" />
               </button>
               <span className="text-[11px] font-semibold uppercase tracking-wider px-2 min-w-[110px] text-center" style={{ color: cor }}>
                 {mesLabel}
               </span>
-              <button onClick={() => setMesIndex(i => Math.min(i + 1, 12))} disabled={mesIndex >= 12}
+              <button onClick={() => irParaMes(deslocaMes(mes, 1))} disabled={mesIndex >= 12}
                       aria-label="Próximo mês"
                       className="w-11 h-11 sm:w-8 sm:h-8 rounded-full flex items-center justify-center hover:bg-muted transition-colors disabled:opacity-30">
                 <ChevronRight className="w-[18px] h-[18px] sm:w-4 sm:h-4" />
               </button>
               {mesIndex !== 0 && (
-                <button onClick={() => setMesIndex(0)}
+                <button onClick={() => setMesEscolhido(null)}
                         className="h-11 sm:h-8 px-3 ml-1 rounded-full text-[11px] font-semibold uppercase tracking-wider hover:bg-muted transition-colors"
                         style={{ color: cor }}>
                   Hoje
@@ -346,7 +362,7 @@ export default function CaixaPage() {
                   <div key={dia}>
                     <div className="flex items-center justify-between gap-2 px-4 sm:px-5 py-2 bg-muted/30">
                       <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                        {rotuloDia(dia)}
+                        {rotuloDia(dia, hoje)}
                       </span>
                       <span className="text-[11px] font-semibold tabular"
                             style={{ color: t.saldo >= 0 ? '#16a34a' : '#ef4444' }}>
@@ -371,7 +387,7 @@ export default function CaixaPage() {
           tipoInicial={modalLanc.tipo}
           lancamento={modalLanc.item}
           onClose={() => setModalLanc(null)}
-          onSalvo={() => { mLanc(); mContas(); }}
+          onSalvo={aposSalvar}
           onExcluido={() => { mLanc(); mContas(); }}
         />
       )}

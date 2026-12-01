@@ -810,6 +810,42 @@ lançam no caixa digitavam a sua, e a mesma aparecia escrita de 3 jeitos
 - Evals: back `eval:categorias-negocio` (51) + `-rota` (48), 16/16 mutações;
   front 30 casos, 8/8. Testado na tela (sem a 196) com conta de teste apagada.
 
+## Negócios: o mês era FIXADO ao abrir a tela (01/12/2026) — `lib/hoje.ts`
+
+Relato (Renato, loja física): "quando clico em salvar na empresa a saída não é
+registrada, só a entrada… mês passado funcionou". **A saída ESTAVA gravada** (7
+só naquele dia, todas com data e conta certas) — a tela é que não a mostrava.
+
+- ⚠️ **Caixa, Painel e Vendas da loja calculavam o mês UMA vez** (`useMemo`/`useState`
+  com `new Date()`). Com o app aberto desde 30/11 (celular: normal), o lançamento
+  salvo em 01/12 entrava com a data de dezembro e a tela seguia em "Novembro",
+  zerada ("Nenhum lançamento em novembro", "Ainda não há movimento neste mês" com
+  só "Registrar entrada" — daí o "só a entrada"). **Reproduzido em produção** com
+  o relógio do navegador em 30/11 avançado a 01/12 sem recarregar: POST 200, linha
+  no banco, tela vazia. Foi no 1º dia do mês, por isso "mês passado funcionava".
+- Hoje: `lib/useHoje.ts` devolve o dia de SÃO PAULO e o renova (de minuto em minuto
+  e ao voltar pro app — o PWA suspenso não roda timer). "Mês atual" é DERIVADO
+  dele (`mesEscolhido ?? mesAtual`); só o mês que a pessoa ESCOLHEU fica fixo.
+  Depois de salvar, se o lançamento não cai no recorte à vista, a tela vai até o
+  mês dele (`dataNoPeriodo`, espelho da janela do backend, 35.200 comparações).
+  Recortes "hoje/semana/…" levam o dia na chave do cache.
+- ⚠️ **`toISOString()` é UTC**: o formulário de lançamento sugeria a data de
+  AMANHÃ depois das 21h no Brasil (e o mês seguinte no dia 30/31). Hoje usa
+  `hojeSP`. Mesma correção em Contas a pagar ("vence hoje" virava "venceu há 1
+  dia" à noite).
+- `eval:hoje` (31 verificações, 10/11 mutações — a sobrevivente é equivalente).
+  ⚠️ **Tela nova com "mês atual" não usa `useState(new Date()…)`/`useMemo`**:
+  use `useHoje` + `mesEscolhido ?? mesAtual`.
+- **Teste de virada com Playwright:** `page.clock.install({ time })` antes de abrir a
+  tela e `fastForward`; ⚠️ com o relógio falso o `click()` do Playwright trava
+  (actionability usa rAF) — usar `dispatchEvent('click')`.
+- ⚠️ **ACHADO, NÃO corrigido:** o "Saldo por conta" do Caixa soma só os lançamentos
+  do recorte à vista (mês/semana/hoje) + saldo inicial; o Painel soma TUDO. As
+  duas telas divergem (e "zera" no dia 1º). A correção é ler o saldo do servidor
+  (`/indicadores` → `contas`) — decisão do dono.
+- ⚠️ `VendasDigital` (`app/negocios/vendas/page.tsx`) e o seletor de período do
+  Painel digital seguem com o mês fixado ao abrir (fora do relato).
+
 ## Sora no ChatGPT e no Claude — servidor MCP só leitura (nov/2026, ABERTA)
 
 O cliente conecta o ChatGPT OU o Claude DELE à Sora; a conversa e a IA ficam

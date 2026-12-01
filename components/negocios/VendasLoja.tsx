@@ -12,6 +12,8 @@ import { useMemo, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { api } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
+import { useHoje } from '@/lib/useHoje';
+import { mesDe, deslocaMes, mesesEntre } from '@/lib/hoje';
 import BalcaoVenda from './BalcaoVenda';
 import {
   fmtCent, labelForma, lucroVenda, type VendaNegocio,
@@ -33,12 +35,15 @@ export default function VendasLoja({ empresaId, cor, nomeEmpresa }: {
   const { phone } = useAuth();
   const [balcao, setBalcao] = useState(false);
 
-  const [mesIndex, setMesIndex] = useState(0);
-  const ref = useMemo(() => {
-    const d = new Date();
-    return new Date(d.getFullYear(), d.getMonth() + mesIndex, 1);
-  }, [mesIndex]);
-  const mes = `${ref.getFullYear()}-${String(ref.getMonth() + 1).padStart(2, '0')}`;
+  // Mês DERIVADO de hoje (que se renova): fixado ao abrir, a venda feita depois
+  // da virada do mês caía no mês novo e a tela seguia no antigo.
+  const hoje = useHoje();
+  const mesAtual = mesDe(hoje);
+  const [mesEscolhido, setMesEscolhido] = useState<string | null>(null);   // null = o mês atual
+  const mes = mesEscolhido ?? mesAtual;
+  const mesIndex = mesesEntre(mesAtual, mes);
+  const irParaMes = (m: string) => setMesEscolhido(m === mesAtual ? null : m);
+  const rotuloMes = `${MESES[Number(mes.slice(5, 7)) - 1]} de ${mes.slice(0, 4)}`;
 
   const { data, mutate, isLoading } = useApi(
     phone ? `neg:vendas:${empresaId}:${mes}` : null,
@@ -82,14 +87,14 @@ export default function VendasLoja({ empresaId, cor, nomeEmpresa }: {
 
       {/* Navegador de mês */}
       <div className="flex items-center gap-1 rounded-2xl border border-border bg-card p-1 w-fit">
-        <button onClick={() => setMesIndex(i => i - 1)} aria-label="Mês anterior"
+        <button onClick={() => irParaMes(deslocaMes(mes, -1))} aria-label="Mês anterior"
           className="w-10 h-10 rounded-xl flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-colors">
           <ChevronLeft size={18} />
         </button>
         <span className="px-2 text-sm font-bold text-foreground min-w-[124px] text-center tabular-nums">
-          {MESES[ref.getMonth()]} de {ref.getFullYear()}
+          {rotuloMes}
         </span>
-        <button onClick={() => setMesIndex(i => Math.min(i + 1, 0))} disabled={mesIndex >= 0}
+        <button onClick={() => irParaMes(deslocaMes(mes, 1))} disabled={mesIndex >= 0}
           aria-label="Próximo mês"
           className="w-10 h-10 rounded-xl flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-colors disabled:opacity-30">
           <ChevronRight size={18} />

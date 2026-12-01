@@ -12,6 +12,8 @@ import PageSkeleton from '@/components/ui/PageSkeleton';
 import { useEmpresa } from '@/components/negocios/EmpresaContext';
 import PainelLoja from '@/components/negocios/PainelLoja';
 import ModalLancamento from '@/components/negocios/ModalLancamento';
+import { useHoje } from '@/lib/useHoje';
+import { mesDe, deslocaMes } from '@/lib/hoje';
 import {
   corEmpresa, mostraIntegracoes, mostraCaixa,
   type Empresa,
@@ -63,8 +65,14 @@ const NOME_PLAT: Record<string, string> = {
 export default function NegociosPage() {
   const { temNegocios, phone } = useAuth();
 
-  const hojeIso = new Date().toISOString().slice(0, 7);
-  const [periodo, setPeriodo] = useState(hojeIso); // YYYY-MM
+  // ⚠️ Mês DERIVADO de hoje (que se renova), não fixado ao abrir a tela: com o
+  // painel aberto na virada do mês, a saída lançada em 01/12 caía em dezembro e
+  // a tela seguia em novembro, zerada (relato 01/12/2026).
+  const hoje = useHoje();
+  const mesAtual = mesDe(hoje);
+  const [mesEscolhido, setMesEscolhido] = useState<string | null>(null); // null = o mês atual
+  const periodo = mesEscolhido ?? mesAtual; // YYYY-MM
+  const setPeriodo = (m: string) => setMesEscolhido(m === mesAtual ? null : m);
   const [recalculando, setRecalc]   = useState(false);
   const [modalCfg, setModalCfg]     = useState(false);
   const [modalCustos, setModalCustos] = useState(false);
@@ -157,7 +165,12 @@ export default function NegociosPage() {
             cor={cor}
             tipoInicial={modalLanc.tipo}
             onClose={() => setModalLanc(null)}
-            onSalvo={() => { setModalLanc(null); mIndicadores(); }}
+            onSalvo={(data) => {
+              setModalLanc(null);
+              // Salvou num mês que não é o da tela: vai até ele (senão parece que não gravou).
+              if (data && mesDe(data) !== periodo) setPeriodo(mesDe(data));
+              mIndicadores();
+            }}
           />
         )}
       </div>
@@ -251,15 +264,15 @@ export default function NegociosPage() {
 
 function SeletorPeriodo({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   // últimos 6 meses
+  const mesAtual = mesDe(useHoje());
   const opcoes = useMemo(() => {
     const out: { v: string; label: string }[] = [];
     for (let i = 0; i < 6; i++) {
-      const d = new Date(); d.setMonth(d.getMonth() - i);
-      const v = d.toISOString().slice(0, 7);
+      const v = deslocaMes(mesAtual, -i);
       out.push({ v, label: periodoLabel(v + '-01') });
     }
     return out;
-  }, []);
+  }, [mesAtual]);
   return (
     <div className="relative">
       <select value={value} onChange={e => onChange(e.target.value)}

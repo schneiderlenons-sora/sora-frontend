@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useSWRConfig } from 'swr';
 import { X, Check, Loader2, AlertCircle, ArrowUpRight, ArrowDownRight, Trash2, Plus, Layers, Landmark, Repeat } from 'lucide-react';
 import { useConfirmar } from '@/contexts/ConfirmContext';
+import { hojeSP } from '@/lib/hoje';
 import { api } from '@/lib/api';
 import { useAuth } from '@/contexts/AuthContext';
 import ModalContas, { iconeConta } from '@/components/negocios/ModalContas';
@@ -20,7 +21,9 @@ import {
 // quando o usuário desmarca "já foi pago" — divulgação progressiva (§8), pra
 // não sobrecarregar o caso comum, que é a venda do balcão já liquidada.
 
-const hoje = () => new Date().toISOString().slice(0, 10);
+// ⚠️ Dia de SÃO PAULO, não `toISOString()` (UTC): depois das 21h no Brasil o UTC já
+// é amanhã, e o lançamento ia pro dia — às vezes pro MÊS — seguinte.
+const hoje = () => hojeSP();
 
 export default function ModalLancamento({
   empresaId, cor, tipoInicial = 'entrada', lancamento, onClose, onSalvo, onExcluido,
@@ -30,7 +33,8 @@ export default function ModalLancamento({
   tipoInicial?: TipoLancamento;
   lancamento?: Lancamento | null;   // ausente = criar
   onClose: () => void;
-  onSalvo: () => void;
+  /** `data` = o dia do lançamento salvo, pra tela ir até ele se não for o que está à vista. */
+  onSalvo: (data?: string) => void;
   onExcluido?: () => void;
 }) {
   const editando = !!lancamento?.id;
@@ -164,7 +168,7 @@ export default function ModalLancamento({
       if (travado && aprender && catFinal) body.aprender = true;
       if (editando) await api.negocios.lancamentos.editar(lancamento!.id, body);
       else await api.negocios.lancamentos.criar(body);
-      onSalvo();
+      onSalvo(body.data);
       onClose();
     } catch (e: any) {
       setErro(e?.message || 'Não consegui salvar. Tente de novo.');

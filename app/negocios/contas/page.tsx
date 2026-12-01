@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import SectionSkeleton from '@/components/ui/SectionSkeleton';
 import ModalLancamento from '@/components/negocios/ModalLancamento';
+import { hojeSP, somaDias } from '@/lib/hoje';
 import SugestoesBaixaBanco from '@/components/negocios/SugestoesBaixaBanco';
 import { api } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
@@ -15,8 +16,10 @@ import {
   Wallet, Loader2, Repeat,
 } from 'lucide-react';
 
-const hojeIso = () => new Date().toISOString().slice(0, 10);
-const emDias = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+// Dia de SÃO PAULO (não UTC): depois das 21h no Brasil o UTC já é amanhã e a
+// conta que vence hoje aparecia como "venceu há 1 dia".
+const hojeIso = () => hojeSP();
+const emDias = (n: number) => somaDias(hojeSP(), n);
 
 function rotuloVenc(iso?: string | null) {
   if (!iso) return 'Sem vencimento';
