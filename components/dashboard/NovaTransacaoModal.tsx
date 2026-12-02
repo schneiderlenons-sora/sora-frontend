@@ -12,6 +12,7 @@ import { getCategoriaTheme } from '@/lib/categorias';
 import CategoriaIcon from '@/components/ui/CategoriaIcon';
 import IconeMarca from '@/components/ui/IconeMarca';
 import { hojeSP } from '@/lib/ciclo-fatura';
+import { primeiroLancamentoAutomatico, horaSP, frasesDoPrimeiroLancamento } from '@/lib/primeiro-lancamento';
 import { useDinheiro, useMoedaBase } from '@/lib/moeda-base';
 import { contasDoPessoal } from '@/lib/conta-empresa';
 import CamposDivisao, { DIVISAO_VAZIA, valorDoEstado, type EstadoDivisao } from '@/components/divisao/CamposDivisao';
@@ -109,6 +110,14 @@ export default function NovaTransacaoModal({ phone, wallets: walletsTodas, onClo
   // e a revalidação do SWR apagava a linha. Pro usuário, "lancei e sumiu".
   const ehFuturo    = !!data && data > hojeSP();
   const viraFixa    = recorrente && ehFuturo && !parcelado;
+  // "Recorrente" com data de HOJE ou passada: lança este agora e a Sora passa a
+  // repetir todo dia N — mas só age de manhã e nunca retroativo. Sem avisar, a
+  // pessoa esperava o lançamento do dia (relato 30/11/2026: "não estão sendo
+  // gerados"). A regra é `lib/primeiro-lancamento` (comparada ao cron real).
+  const diaRepeticao = Number(String(data).slice(8, 10)) || 0;
+  const primeiroAuto = useMemo(() => (recorrente && !ehFuturo && !parcelado && diaRepeticao
+    ? primeiroLancamentoAutomatico({ frequencia: 'mensal', diaVencimento: diaRepeticao, hoje: hojeSP(), hora: horaSP() })
+    : null), [recorrente, ehFuturo, parcelado, diaRepeticao]);
   // Parcelamento SEM cartão (parcelei com alguém): vira um parcelamento em Dívidas.
   const [credor,        setCredor]        = useState('');   // "de quem comprou" (opcional)
   const [diaVencimento, setDiaVencimento] = useState('');   // dia do mês do vencimento
@@ -585,6 +594,18 @@ export default function NovaTransacaoModal({ phone, wallets: walletsTodas, onClo
               </p>
               <p className="mt-1.5 text-[11px] text-amber-700/80 dark:text-amber-300/80">
                 Quer que apareça agora como lançamento? Desligue o Recorrente.
+              </p>
+            </div>
+          )}
+
+          {/* Recorrente com data de hoje/passada: diz o que vai acontecer ANTES de salvar. */}
+          {recorrente && !ehFuturo && !parcelado && primeiroAuto && (
+            <div className="-mt-2 rounded-xl border border-border/60 bg-muted/40 px-3 py-2.5" role="note">
+              <p className="text-[12px] leading-relaxed text-foreground/85">
+                <span className="font-semibold">Registra agora e passa a repetir todo dia {diaRepeticao}.</span>{' '}
+                {walletSel?.of_conta_id
+                  ? <>{walletSel.nome} é conectada ao banco: nos próximos meses a Sora só te lembra no dia (em <span className="font-semibold">Previstos → Contas</span>) — o lançamento em si vem do banco.</>
+                  : <>{frasesDoPrimeiroLancamento(primeiroAuto).primeira}{' '}{frasesDoPrimeiroLancamento(primeiroAuto).hoje}</>}
               </p>
             </div>
           )}

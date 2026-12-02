@@ -10,6 +10,7 @@ import { api, type ModoLancamentoFixo } from '@/lib/api';
 import { nomeCategoria } from '@/lib/categorias';
 import { normalizarMoeda, ehEstrangeira, MOEDAS, formatarMoeda, valorDasUnidades, textoDasUnidades, unidadesDoValor, taxaParaBase } from '@/lib/moeda';
 import { calcularDataFim, hojeSP, type Frequencia } from '@/lib/frequencia-recorrencia';
+import { primeiroLancamentoAutomatico, horaSP, frasesDoPrimeiroLancamento } from '@/lib/primeiro-lancamento';
 import Link from 'next/link';
 import { criarPrevistoUnico } from '@/lib/previsto-unico';
 import { categorizarDescricao, ajustarPorDirecao } from '@/lib/categorizar';
@@ -432,6 +433,13 @@ export default function FormRecorrencia({
     frequencia, repeticoes, dataInicio: hojeSP(), diaVencimento: diaLimpo,
     diaSemana, mesVencimento: mesVenc,
   }), [frequencia, repeticoes, diaLimpo, diaSemana, mesVenc]);
+
+  // Quando a Sora age sozinha pela 1ª vez: o cron é de manhã e nunca retroativo,
+  // então uma conta criada NO dia do vencimento, de tarde, só dispara no ciclo
+  // seguinte (relato 30/11/2026). A tela conta isso antes de salvar.
+  const primeiroAuto = useMemo(() => primeiroLancamentoAutomatico({
+    frequencia, diaVencimento: diaLimpo, diaSemana, mesVencimento: mesVenc, hoje: hojeSP(), hora: horaSP(),
+  }), [frequencia, diaLimpo, diaSemana, mesVenc]);
 
   const quando = frequencia === 'semanal'
     ? `toda ${DIAS_SEMANA[diaSemana]?.nome}`
@@ -936,6 +944,15 @@ export default function FormRecorrencia({
                     ? <><CircleDashed size={14} className="mt-0.5 flex-shrink-0 text-amber-600" />Crio como previsto e deixo a cobrança do seu banco confirmar — assim o gasto não conta duas vezes.</>
                     : <><Repeat size={14} className="mt-0.5 flex-shrink-0" style={{ color: BRAND }} />{temValor ? <>Lanço automático de {fmt(valorNum)} em {carteira}.</> : <>Lanço automático em {carteira} assim que você puser o valor.</>}</>}
             </p>
+            {!editando && primeiroAuto && modo !== 'nao_lancar' && !valorVariavel && (
+              <p className="flex items-start gap-2 mt-2 text-muted-foreground">
+                <CalendarDays size={14} className="mt-0.5 flex-shrink-0" />
+                <span>
+                  {frasesDoPrimeiroLancamento(primeiroAuto).primeira}
+                  {frasesDoPrimeiroLancamento(primeiroAuto).hoje ? <>{' '}{frasesDoPrimeiroLancamento(primeiroAuto).hoje}</> : null}
+                </span>
+              </p>
+            )}
           </div>
           </>)}
 

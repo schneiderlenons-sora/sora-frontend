@@ -846,6 +846,42 @@ só naquele dia, todas com data e conta certas) — a tela é que não a mostrav
 - ⚠️ `VendasDigital` (`app/negocios/vendas/page.tsx`) e o seletor de período do
   Painel digital seguem com o mês fixado ao abrir (fora do relato).
 
+## Conta fixa criada no dia do vencimento: a 1ª vez só no ciclo seguinte (02/12/2026)
+
+Relato (Tatiane): "os lançamentos recorrentes não estão sendo gerados
+automaticamente". **O cron NÃO estava parado** (lança de 8 a 47 por dia na base
+inteira; conferido por `recorrencia_id`). Na conta dela nenhuma ocorrência
+"elegível" tinha vencido ainda:
+
+- ⚠️ **O JOB 1A roda às hh:00 e só age de 8h a 10h de São Paulo, e uma
+  recorrência nunca dispara retroativo** (`data_inicio` = o dia em que foi
+  criada). Conta criada NO dia do vencimento, de tarde (as dela: 16h43 de
+  30/11), não é lançada naquele dia — a próxima ocorrência é no mês seguinte.
+  Medido: **47 das 775 recorrências ativas (6%)** nasceram assim, 26 sem nenhum
+  lançamento ligado. Nada se perde: a ocorrência do dia aparece EM ABERTO em
+  Previstos → Contas (testado com `montarContasDoMes`), e um lançamento à mão no
+  mesmo dia é reconhecido (não duplica).
+- ⚠️ **Conta ligada ao banco nasce "Só me lembre"** (`modoPadrao` em
+  `services/recorrencias.js`), e o "Nova transação" marcado como Recorrente NÃO
+  mostra o modo. As dela de 25/11 (Itaú ainda manual) nasceram "Desconta
+  sozinho"; as de 30/11, com o Itaú já conectado, "Só me lembre". Por isso as
+  três do dia 30 nunca iam gerar lançamento — o banco é quem traz. ⚠️ E o
+  Itaú estava sem entregar dados desde 24/11 (falha da Celcoin, ver chamado).
+- ⚠️ A recorrência SEM NOME dela vem do "Nova transação" com Recorrente e a
+  descrição em branco (`descricao: observacao`); a conta fixa em si exige nome.
+- **O que mudou (só a tela, nenhuma regra de dinheiro):** `lib/primeiro-lancamento.ts`
+  (`eval:primeiro-lancamento`, 23 verificações + 21.280 comparações com o
+  `venceHoje` REAL do backend, 10/12 mutações — as 2 sobreviventes são
+  equivalentes) diz QUANDO é a 1ª vez que a Sora lança sozinha. O formulário
+  de conta fixa mostra "Primeira vez que lanço sozinha: DD/MM" (+ "a de hoje já
+  passou da hora… fica em Previstos → Contas"); o "Nova transação" com
+  Recorrente de hoje/passado explica o que acontece ANTES de salvar, e em conta
+  do banco diz que "só te lembra no dia".
+- ⚠️ **Se o horário do cron mudar** (`'0 * * * *'`, janela 8–10h em `jobs/index.js`),
+  atualize `ULTIMA_HORA_DO_CRON` — o eval acusa a divergência.
+- Decisão NÃO tomada (dono): lançar na hora a ocorrência de hoje quando a conta
+  fixa é criada depois da janela. Hoje ela fica em aberto em Contas.
+
 ## Sora no ChatGPT e no Claude — servidor MCP só leitura (nov/2026, ABERTA)
 
 O cliente conecta o ChatGPT OU o Claude DELE à Sora; a conversa e a IA ficam
