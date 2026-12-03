@@ -18,6 +18,9 @@ import { contasDoPessoal } from '@/lib/conta-empresa';
 import CamposDivisao, { DIVISAO_VAZIA, valorDoEstado, type EstadoDivisao } from '@/components/divisao/CamposDivisao';
 import { pedidoDoFormulario, parteDoOutro, type DivisaoPedido } from '@/lib/divisao';
 import { useAvisar } from '@/contexts/ConfirmContext';
+import useSWR from 'swr';
+import { chave } from '@/lib/chaves-swr';
+import { contaFixaRepetida } from '@/lib/conta-fixa-repetida';
 
 // "Transferência", "transferi", "transferir"… — gatilho do aviso que leva ao
 // "Transferir entre contas". Relato (Vander, out/2026): procurava a categoria
@@ -89,6 +92,11 @@ export default function NovaTransacaoModal({ phone, wallets: walletsTodas, onClo
   // lançamento futuro nasce pendente (pago=false) sem ninguém ter pedido.
   const [data,       setData]       = useState(hojeSP());
   const [recorrente, setRecorrente] = useState(false);
+  // O que a conta fixa faz nos próximos meses (chamado de 03/12/2026: "conta
+  // que preciso pagar todo mês e escolho em qual banco pagar"). O padrão
+  // continua o de sempre ("Descontar sozinho"); a escolha só aparece em conta
+  // manual que não é cartão. Ver `podeEscolherModo`.
+  const [modoFixa, setModoFixa] = useState<'lancar' | 'nao_lancar'>('lancar');
   const [loading,    setLoading]    = useState(false);
   const [erro,       setErro]       = useState('');
 
@@ -218,6 +226,27 @@ export default function NovaTransacaoModal({ phone, wallets: walletsTodas, onClo
     return v * t;
   }, [contaEstrangeira, walletSel, moedaBase, valor, moedaConta]);
   const ehCartaoSel = walletSel?.tipo === 'Crédito' && tipo === 'Gasto';
+
+  // ⚠️ SÓ EM CONTA MANUAL QUE NÃO É CARTÃO. No cartão a compra entra na
+  // fatura (não existe "a pagar" por conta fixa); em conta do banco a
+  // cobrança chega pelo extrato, e o backend já cria a conta em "Só me lembre"
+  // (`modoPadrao`). Fora daqui nada é enviado e o comportamento é o de antes.
+  const podeEscolherModo = recorrente && !parcelado && !estorno
+    && !!walletSel && walletSel.tipo !== 'Crédito' && !walletSel.of_conta_id;
+  const modoEnviado = podeEscolherModo ? modoFixa : undefined;
+  const deixaAPagar = modoEnviado === 'nao_lancar';
+
+  // Conta fixa IGUAL já cadastrada? (mesma chave da lista de contas fixas:
+  // só busca quando o Recorrente está ligado.)
+  const { data: recsExistentes } = useSWR(
+    phone && recorrente && !parcelado ? chave.recorrencias(phone) : null,
+    () => api.recorrencias.listar(phone), { revalidateOnFocus: false });
+  const repetida = useMemo(() => (recorrente && !parcelado && !estorno
+    ? contaFixaRepetida(Array.isArray(recsExistentes) ? recsExistentes : [], {
+      tipo, valor: valor ? valorDasUnidades(parseInt(valor, 10), moedaConta) : 0,
+      descricao, categoria,
+    })
+    : null), [recorrente, parcelado, estorno, recsExistentes, tipo, valor, moedaConta, descricao, categoria]);
   // "Sem cartão" = parcelei com alguém (vira parcelamento em Dívidas). Só p/ despesa.
   const semCartao   = walletId === SEM_CARTAO && tipo === 'Gasto';
   // Só com 2+ contas (fora cartão): com uma só, "Transferir" é um caminho que
@@ -330,6 +359,7 @@ export default function NovaTransacaoModal({ phone, wallets: walletsTodas, onClo
         const r = await api.transacoes.criar({
           phone, tipo: tipoFinal, valor: valorNum, observacao: descricao, categoria: catFull,
           wallet_id: walletId || undefined, carteira_nome: walletNome, data, recorrente,
+          ...(recorrente && modoEnviado ? { modo_lancamento: modoEnviado } : {}),
           transferencia: estorno,
           ...(pedidoDivisao ? { divisao: pedidoDivisao } : {}),
         });
@@ -394,6 +424,7 @@ export default function NovaTransacaoModal({ phone, wallets: walletsTodas, onClo
           carteira_nome: walletNome,
           data,
           recorrente,
+          ...(recorrente && modoEnviado ? { modo_lancamento: modoEnviado } : {}),
           transferencia: estorno,   // abate a fatura, sem virar receita
           ...(pedidoDivisao ? { divisao: pedidoDivisao } : {}),
         });
@@ -580,6 +611,38 @@ export default function NovaTransacaoModal({ phone, wallets: walletsTodas, onClo
               </span>
             </button>
           </div>
+          {/* "Nos próximos meses": a escolha que faltava (chamado de 03/12/2026). */}
+          {podeEscolherModo && (
+            <div className="-mt-1" role="radiogroup" aria-label="Nos próximos meses">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">Nos próximos meses</p>
+              <div className="grid grid-cols-2 gap-2">
+                {([
+                  { id: 'lancar' as const, titulo: 'Descontar sozinho', ajuda: `No dia, lança como pago em ${walletSel?.nome || 'na conta'}.` },
+                  { id: 'nao_lancar' as const, titulo: 'Deixar a pagar', ajuda: 'Fica a pagar. Você marca Paguei e escolhe a conta.' },
+                ]).map((o) => (
+                  <button key={o.id} type="button" role="radio" aria-checked={modoFixa === o.id}
+                    onClick={() => setModoFixa(o.id)}
+                    className={`min-h-[44px] px-3 py-2 rounded-xl border text-left transition-all ${modoFixa === o.id ? 'border-primary bg-primary/5' : 'border-border hover:bg-muted/40'}`}>
+                    <span className="block text-[13px] font-semibold text-foreground">{o.titulo}</span>
+                    <span className="block text-[11px] leading-snug text-muted-foreground mt-0.5">{o.ajuda}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {repetida && (
+            <div className="-mt-1 rounded-xl border border-amber-500/30 bg-amber-500/[0.07] px-3 py-2.5" role="note">
+              <p className="text-[12px] leading-relaxed text-amber-700 dark:text-amber-300">
+                <span className="font-semibold">Você já tem esta conta fixa:</span>{' '}
+                “{repetida.descricao || repetida.categoria}”, {fmt(Number(repetida.valor) || 0)}
+                {repetida.dia_vencimento ? <>, todo dia {repetida.dia_vencimento}</> : null}.
+                Com o Recorrente ligado, passa a existir outra igual, e ela conta duas vezes.
+                Se é a mesma conta, desligue o Recorrente: este lançamento entra normalmente.
+              </p>
+            </div>
+          )}
+
           {/* Explica ANTES, não depois: o toggle ligado numa data futura muda o
               que o botão salvar faz, e isso tem de estar na tela onde a escolha
               é feita. Antes o usuário só descobria pela ausência. */}
@@ -587,9 +650,11 @@ export default function NovaTransacaoModal({ phone, wallets: walletsTodas, onClo
             <div className="-mt-2 rounded-xl border border-amber-500/30 bg-amber-500/[0.07] px-3 py-2.5">
               <p className="text-[12px] leading-relaxed text-amber-700 dark:text-amber-300">
                 <span className="font-semibold">Isto vira uma conta fixa.</span>{' '}
-                Como a data ainda não chegou, a Sora não lança agora — ela lança
-                sozinha todo dia {Number(data.slice(8, 10))}. Você acompanha em{' '}
-                <span className="font-semibold">Gastos fixos</span>, aqui mesmo
+                {deixaAPagar
+                  ? <>Como a data ainda não chegou, nada é lançado agora. Todo dia {Number(data.slice(8, 10))} ela aparece como conta a pagar; quando pagar, toque em <span className="font-semibold">Paguei</span> e escolha a conta.</>
+                  : <>Como a data ainda não chegou, a Sora não lança agora — ela lança sozinha todo dia {Number(data.slice(8, 10))}.</>}{' '}
+                Você acompanha em{' '}
+                <span className="font-semibold">Previstos do mês</span>, aqui mesmo
                 nesta aba, e não na lista de movimentações.
               </p>
               <p className="mt-1.5 text-[11px] text-amber-700/80 dark:text-amber-300/80">
@@ -605,7 +670,9 @@ export default function NovaTransacaoModal({ phone, wallets: walletsTodas, onClo
                 <span className="font-semibold">Registra agora e passa a repetir todo dia {diaRepeticao}.</span>{' '}
                 {walletSel?.of_conta_id
                   ? <>{walletSel.nome} é conectada ao banco: nos próximos meses a Sora só te lembra no dia (em <span className="font-semibold">Previstos → Contas</span>) — o lançamento em si vem do banco.</>
-                  : <>{frasesDoPrimeiroLancamento(primeiroAuto).primeira}{' '}{frasesDoPrimeiroLancamento(primeiroAuto).hoje}</>}
+                  : deixaAPagar
+                    ? <>Nos próximos meses ela aparece como conta a pagar, em <span className="font-semibold">Previstos do mês</span> (aqui em Transações) e em <span className="font-semibold">Previstos → Contas</span>. Quando pagar, toque em <span className="font-semibold">Paguei</span> e escolha de qual conta saiu.</>
+                    : <>{frasesDoPrimeiroLancamento(primeiroAuto).primeira}{' '}{frasesDoPrimeiroLancamento(primeiroAuto).hoje}</>}
               </p>
             </div>
           )}

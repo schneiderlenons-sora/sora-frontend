@@ -5,7 +5,9 @@ import { createPortal } from 'react-dom';
 import {
   X, Check, Loader2, Repeat, CircleDashed, Bell, BellOff, CalendarDays, Pencil,
 } from 'lucide-react';
-import { mutate as mutateGlobal } from 'swr';
+import useSWR, { mutate as mutateGlobal } from 'swr';
+import { chave } from '@/lib/chaves-swr';
+import { contaFixaRepetida } from '@/lib/conta-fixa-repetida';
 import { api, type ModoLancamentoFixo } from '@/lib/api';
 import { nomeCategoria } from '@/lib/categorias';
 import { normalizarMoeda, ehEstrangeira, MOEDAS, formatarMoeda, valorDasUnidades, textoDasUnidades, unidadesDoValor, taxaParaBase } from '@/lib/moeda';
@@ -396,6 +398,16 @@ export default function FormRecorrencia({
 
   const valorNum = valorDasUnidades(centavos, moedaConta);
   const temValor = centavos > 0;
+
+  // Conta fixa IGUAL já cadastrada (chamado de 03/12/2026: "Boxe" duas vezes,
+  // lançado em dobro). Só avisa; a lista vem da mesma chave das outras telas.
+  const { data: recsExistentes } = useSWR(phone ? chave.recorrencias(phone) : null,
+    () => api.recorrencias.listar(phone as string), { revalidateOnFocus: false });
+  const repetida = useMemo(() => (unica ? null
+    : contaFixaRepetida(Array.isArray(recsExistentes) ? recsExistentes : [], {
+      id: editItem?.id, tipo, valor: temValor ? valorDasUnidades(centavos, moedaConta) : 0,
+      descricao, categoria,
+    })), [unica, recsExistentes, editItem?.id, tipo, temValor, centavos, moedaConta, descricao, categoria]);
   // Uma vez só exige VALOR (não existe "valor que varia" num compromisso
   // único) e DATA de hoje em diante: data passada é registrar o que já
   // aconteceu, e isso é lançamento, não previsão.
@@ -955,6 +967,16 @@ export default function FormRecorrencia({
             )}
           </div>
           </>)}
+
+          {repetida && (
+            <p role="note" className="rounded-xl px-3 py-2.5 text-xs leading-relaxed border border-amber-500/30 bg-amber-500/[0.07] text-amber-700 dark:text-amber-300">
+              <span className="font-semibold">Já existe uma conta fixa igual:</span>{' '}
+              “{repetida.descricao || repetida.categoria}”, {fmt(Number(repetida.valor) || 0)}
+              {repetida.dia_vencimento ? <>, todo dia {repetida.dia_vencimento}</> : null}.
+              Cada uma lança e avisa sozinha, então as duas contam em dobro.
+              {editando ? ' Confira se não é a mesma conta.' : ' Se for a mesma, edite a que já existe em vez de criar outra.'}
+            </p>
+          )}
 
           {erro && (
             <p className="text-xs text-red-500 flex items-center gap-1.5" role="alert" aria-live="polite">

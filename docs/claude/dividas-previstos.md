@@ -36,6 +36,26 @@ inteira; conferido por `recorrencia_id`). Na conta dela nenhuma ocorrência
 - Decisão NÃO tomada (dono): lançar na hora a ocorrência de hoje quando a conta
   fixa é criada depois da janela. Hoje ela fica em aberto em Contas.
 
+## Recorrente "Deixar a pagar" + contas em aberto + aviso de repetida (03/12/2026)
+
+Segundo relato da Tatiane: "é conta que preciso pagar todo mês e escolho em qual
+banco pagar". O cron funcionava; faltava o modo certo e a conta à vista.
+
+- **Nova transação → Recorrente**: em conta manual que não é cartão, escolhe
+  "Descontar sozinho" (`lancar`, o padrão de sempre) ou "Deixar a pagar"
+  (`nao_lancar`). Cartão e conta do banco não mostram a escolha (nada muda).
+  O backend só aceita esses dois valores em `modo_lancamento` do `POST /transacoes`.
+- ⚠️ **O lançamento criado junto com a recorrência é AMARRADO** a ela
+  (`recorrencia_id` + `competencia`), só no mês corrente. Sem isso a ocorrência
+  do mês aparecia "atrasada" numa conta já paga e o "Paguei" duplicaria.
+- **Transações → Previstos do mês (recolhido)**: resumo "N contas fixas em aberto"
+  que abre a lista, onde o "Paguei" (com escolha da conta) já existia.
+- **Aviso de conta fixa repetida** (`lib/conta-fixa-repetida.ts`,
+  `eval:conta-fixa-repetida`): mesmo tipo + valor + nome (sem nome: categoria).
+  Só avisa. No Nova transação e no formulário de conta fixa.
+- ⚠️ A trava do cron (categoria + valor no dia) continua furando com categorias
+  diferentes. Não mexido.
+
 ## Conciliação de ponta a ponta + diagnóstico diário (out/2026)
 
 Relatos repetidos do Vander (e de outros) levaram a um plano em frentes. Todas

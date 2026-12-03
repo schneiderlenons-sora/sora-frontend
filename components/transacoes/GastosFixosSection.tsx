@@ -667,6 +667,28 @@ export default function GastosFixosSection({ phone, wallets, mesRef: mesRefProp 
     return (a.dia_vencimento || 0) - (b.dia_vencimento || 0);
   }), [jaPassou]);
 
+  // ── CONTAS FIXAS EM ABERTO, VISÍVEIS COM A SEÇÃO RECOLHIDA ──────────────
+  //
+  // Chamado de 03/12/2026 (Tatiane): "tô precisando lançar uma a uma
+  // mensalmente". A conta a pagar existia, mas só aparecia com esta seção
+  // aberta (ela nasce recolhida, de propósito) ou em Previstos → Contas.
+  // O resumo abaixo do cabeçalho diz o que está em aberto e abre a lista,
+  // onde o "Paguei" (com a escolha da conta) já existe. Nenhuma regra nova.
+  //
+  // Em aberto = ocorre neste mês (respeita início, fim e frequência), sem
+  // baixa, sem "pular" e sem lançamento pendente (esse já está na lista de
+  // transações). Mês futuro fica de fora: ainda não há o que pagar.
+  const emAberto = useMemo(() => (posMes === 'futuro' ? [] : itens
+    .filter((i) => ocorrenciasNoMes(i, mesRef) > 0
+      && !pagas.has(i.id) && !lancadas.has(i.id) && !puladas.has(i.id))
+    .sort((a, b) => (a.dia_vencimento || 0) - (b.dia_vencimento || 0))),
+  [posMes, itens, mesRef, pagas, lancadas, puladas]);
+  const emAbertoVencidas = useMemo(
+    () => emAberto.filter((i) => jaPassou(i.dia_vencimento)).length, [emAberto, jaPassou]);
+  const emAbertoAPagar = useMemo(() => emAberto.filter((i) => i.tipo === 'Gasto')
+    .reduce((s, i) => s + valorNoMes(estados.get(i.id), i.valor, ocorrenciasNoMes(i, mesRef)), 0),
+  [emAberto, estados, mesRef]);
+
   /** Quanto ainda falta sair — o subtotal que responde "o que eu ainda devo?". */
   const faltaPagar = useMemo(() => {
     const recs = itens
@@ -838,6 +860,33 @@ export default function GastosFixosSection({ phone, wallets, mesRef: mesRefProp 
           conta={vinculando.carteira}
           onFechar={() => setVinculando(null)}
         />
+      )}
+
+      {/* Resumo do que está em aberto: só com a seção RECOLHIDA (aberta, a
+          própria lista mostra). Tocar abre a lista, onde fica o "Paguei". */}
+      {recolhida && !carregando && emAberto.length > 0 && (
+        <button
+          type="button"
+          onClick={alternarRecolhida}
+          aria-controls="previstos-conteudo"
+          className="w-full text-left px-5 sm:px-6 py-3.5 flex items-center gap-3 hover:bg-muted/30 transition-colors
+                     focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+        >
+          <span className="flex-1 min-w-0">
+            <span className="block text-[13px] font-semibold text-foreground">
+              {emAberto.length} {emAberto.length === 1 ? 'conta fixa em aberto' : 'contas fixas em aberto'} em {nomeDoMes(mesRef)}
+              {emAbertoAPagar > 0 && <span className="font-normal text-muted-foreground"> · <span className="tabular-nums">{fmt(emAbertoAPagar)}</span> a pagar</span>}
+              {emAbertoVencidas > 0 && (
+                <span className="text-red-600 dark:text-red-400"> · {emAbertoVencidas} {emAbertoVencidas === 1 ? 'venceu' : 'venceram'}</span>
+              )}
+            </span>
+            <span className="block text-xs text-muted-foreground truncate mt-0.5">
+              {emAberto.slice(0, 3).map((i) => `${(i.descricao || '').trim() || (i.tipo === 'Recebimento' ? 'Receita fixa' : 'Conta fixa')} (dia ${i.dia_vencimento})`).join(' · ')}
+              {emAberto.length > 3 ? ` · +${emAberto.length - 3}` : ''}
+            </span>
+          </span>
+          <span className="text-xs font-bold flex-shrink-0" style={{ color: BRAND }}>Ver e marcar pago</span>
+        </button>
       )}
 
       {/* Tudo daqui pra baixo é o conteúdo recolhível.
