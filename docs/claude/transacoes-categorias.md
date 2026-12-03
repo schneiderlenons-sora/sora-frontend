@@ -357,3 +357,28 @@ RECRIAÇÃO.** A rota `DELETE /wallets/:id` não tem trava nenhuma pra ela.
 - Aviso do WhatsApp: um por mês; ao avisar um teto herdado, nasce a linha do mês
   (`marcarAlertaEnviado`). Sem migration.
 - ⚠️ Nunca filtrar `mes_referencia` mensal direto: usar `buscarLimitesDoMes`.
+
+## Dividir lançamento em categorias (rateio) × chave única do banco (03/12/2026)
+
+Relato (Breno): dividir um pix de novembro → `duplicate key value violates
+unique constraint "uq_transacoes_of_tx"`.
+
+- Rota `POST /api/transacoes/:id/rateio` (+ `/rateio/:grupo/desfazer`), regra
+  pura em `services/rateio.js` (`eval:rateio`). Insere as partes ANTES de apagar
+  a original (nunca o contrário: sem transação no Supabase, é o que evita perder
+  o lançamento).
+- ⚠️ `of_tx_id` (069) e `pluggy_tx_id` (054) têm índice ÚNICO, e a 1ª parte
+  herda a chave. Com a original ainda viva, o insert batia no índice: **nenhum
+  lançamento vindo do banco podia ser dividido** (nem juntado de volta).
+- Correção (backend 0800624): `soltarChavesUnicas` tira a chave da linha que sai
+  logo antes do insert; toda falha depois disso devolve a chave antes de
+  responder (sem ela o sync reimportaria = valor em dobro). `fitid` não é único.
+- ⚠️ **Migration 152 (`rateio_origem`) NÃO rodada** (medido em 03/12). O retry
+  tirava as duas colunas de rótulo, inclusive a `rateio_grupo` (151, que existe),
+  e o "voltar ao normal" dava 404 pra TODA divisão. Agora `inserirRateio` tira
+  só a coluna que falta (backend 5bcbcdb). Rodar a 152 devolve a categoria
+  original no desfazer; sem ela, vale a categoria da maior parte, com aviso.
+  ⚠️ E sem ela a linha unificada ganha `id_curto` NOVO (329206c): o da parte
+  ainda viva batia no `transacoes_id_curto_key`, também ÚNICO.
+- Teste em produção: `teste_rateio.js` (scratchpad) cria um lançamento com chave
+  falsa na conta de testes, divide, junta e apaga.
