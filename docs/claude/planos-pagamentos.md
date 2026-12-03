@@ -1,0 +1,257 @@
+# Planos, Stripe, Mercado Pago, vitalício, afiliados, analytics, modo grátis
+
+## Planos e feature gates
+
+**Arquivo central: `lib/plans.ts`** — fonte única da verdade para gates.
+
+> **Black descontinuado** (2026): não existe mais como plano — TODAS as features do Black foram anexadas ao **Premium** (incl. aba Negócios: DRE, integrações Hotmart/Kiwify/Eduzz/Stripe, forecast, conciliação, tributária + limite de grupo 5). Sobram só **Básico** e **Premium** (+ ofertas vitalícias). Usuários com `plano='black'` no banco continuam existindo e são **equivalentes ao Premium** (Black e Premium são idênticos em features/gates). `PLANO_LABEL['black']` mantido só pra esses usuários. O vitalício "completa" agora ativa `plano='premium'` (antes 'black').
+
+| Plano | Preço mensal | Principais |
+|---|---|---|
+| Básico | R$19,90 | 3 contas, funcionalidades base, Sora Grow básico |
+| Premium | R$29,90 | Tudo: contas ilimitadas, OCR, OFX, investimentos, Sora Grow completo **+ aba Negócios** (DRE, integrações, forecast, conciliação) |
+
+**Helpers:** `podeUsar(plano, feature)` e `limiteDe(plano, recurso)` do `lib/plans.ts`.
+
+**AuthContext** expõe: `plano`, `isBlack` (legado — só usuários black existentes), `isPremium` (premium OU black), `podeUsar()`, `limiteDe()`, `temAcessoGrow`, `podeAtivarTrialGrow`. Gate de Negócios agora é `isPremium`/`podeUsar(plano,'negocios')`.
+
+---
+
+## Stripe (pagamentos)
+
+**Integração:** Next.js Route Handlers (não o backend Express).
+
+| Arquivo | Função |
+|---|---|
+| `app/api/stripe/checkout/route.ts` | Cria Checkout Session |
+| `app/api/stripe/portal/route.ts` | Cria Customer Portal session |
+| `app/api/stripe/webhook/route.ts` | Recebe eventos, atualiza `users.plano` no Supabase |
+| `lib/stripe.ts` | Instância Stripe (lazy Proxy) + mapa Price IDs |
+| `lib/supabase-admin.ts` | Client server-side com service role (lazy Proxy) |
+| `lib/supabase-server.ts` | Client server-side com cookie auth |
+
+**Env vars necessárias (Vercel):**
+```
+STRIPE_SECRET_KEY
+STRIPE_WEBHOOK_SECRET
+STRIPE_PRICE_BASICO_MENSAL / ANUAL
+STRIPE_PRICE_PREMIUM_MENSAL / ANUAL
+STRIPE_PRICE_BLACK_MENSAL / ANUAL
+NEXT_PUBLIC_APP_URL=https://forsora.com
+SUPABASE_SERVICE_KEY (ou SUPABASE_SERVICE_ROLE_KEY)
+```
+
+**Webhook:** `https://forsora.com/api/stripe/webhook`
+Eventos: `checkout.session.completed`, `customer.subscription.updated`, `customer.subscription.deleted`
+
+**Colunas novas no Supabase (`users`):**
+- `stripe_customer_id`, `stripe_subscription_id`, `plano_intervalo`, `plano_valido_ate`
+- Migrations: `sql/018_stripe.sql`, `sql/021_wallet_padrao.sql`, `sql/022_transacoes_pendentes.sql`, `sql/023_cartao_metadata.sql`
+
+---
+
+## Vitalício (pagamento único) + Mercado Pago + landings /oferta e /kit
+
+**Vitalício = paga UMA vez, acesso pra sempre** (sem mensalidade). Paralelo à assinatura Stripe. Dois tiers + upgrade:
+
+| Tier | Preço | Plano ativado | Inclui |
+|---|---|---|---|
+| **Kit** | R$47 | `plano='kit'` | Vitalício **SEM WhatsApp** — só painel (as "8 ferramentas" do Kit) |
+| **Completa** | R$97 | `plano='premium'` | Vitalício **COM WhatsApp** — tudo (Sora no zap + Negócios + Grow completo) |
+| **Upgrade** | +R$50 | `plano='premium'` | Só pra quem já tem o Kit; senão cobra a Completa cheia |
+
+- **Kit no WhatsApp:** `plano='kit'` NÃO atende pelo zap — o `processarMensagem` responde com CTA de upgrade (`webhook.js`). Kit organiza só pelo painel.
+- ⚠️ **Quem vê qual oferta no painel: `lib/ofertas-plano.ts`** (`eval:ofertas-plano`),
+  usado pela `/planos` E por Configurações → Plano e Cobrança. Regra do usuário
+  (set/2026): **Kit vê SÓ o upgrade** (+R$ 50, sem assinaturas); **assinante
+  (mensal/anual) não vê a Completa vitalícia**; sem plano pago (inativo/grátis)
+  vê as assinaturas e a Completa; vitalício completo não vê oferta; **no app
+  Android nada é vendido**. Antes Configurações mostrava a grade mensal pra todo
+  mundo (a conta Kit via só os mensais) e o hero chamava o Kit de "Sora Premium".
+
+**Pagamento = Mercado Pago** (checkout transparente / Payment Brick), NÃO o Stripe (Stripe é só assinatura mensal/anual):
+| Arquivo | Função |
+|---|---|
+| `app/checkout-vitalicio/page.tsx` | Checkout (design à esquerda + Payment Brick à direita). `?tier=kit\|completa\|upgrade&cupom=&rec=1` |
+| `app/api/mercadopago/process/route.ts` | Cria o pagamento no MP (valor+plano SEMPRE pelo tier no server). Cartão aprovado → `ativarVitalicio` na hora; Pix → 'pending' + QR |
+| `app/api/mercadopago/webhook/route.ts` | Confirma pagamento (fonte da verdade) → `ativarVitalicio` + evento **Purchase** (CAPI, com fbp/fbc/ip/ua guardados no metadata do /process) |
+| `lib/mercadopago.ts` | `tierConfig()` (valor+plano+título por tier), `mpCreatePayment`, `mpGetPayment` — **via SDK oficial `mercadopago`** (ver "Qualidade da integração" abaixo) |
+| `lib/vitalicio.ts` | `ativarVitalicio(userId, plano)` |
+| `lib/cupons.ts` | Cupons: **SORA10/15/20/25/35** (%) + **SORA100** (100% off → libera grátis sem passar no MP). `aplicarCupomVitalicio()` recalcula SEMPRE no server. ⚠️ **É o catálogo inteiro** — código fora dele vale 0% e o checkout cobra CHEIO dizendo "cupom inválido" (foi o caso do SORA20, divulgado sem cadastrar). Cupom novo entra aqui ANTES de ser anunciado; pro **Stripe** (mensal/anual) é preciso criar o code no painel do Stripe também. ⚠️ **Os dois lados JÁ DIVERGEM** (conferido na API LIVE do Stripe em 02/09/2026): SORA10/15/25 existem nos dois, mas **SORA20, SORA35 e SORA100 NÃO existem no Stripe** (lá o de 100% chama-se `100sora`), e o **CONVIDADO50 é só do vitalício por decisão** — foi o cupom que apareceu como "expirado" pra um cliente que tentou usá-lo na assinatura. A tabela completa está no cabeçalho de `lib/cupons.ts`. E no Stripe a **duração** importa: `once` só desconta a 1ª cobrança, `forever` desconta todas (SORA25 é forever) |
+
+- **Env (Vercel):** `MP_ACCESS_TOKEN`, `NEXT_PUBLIC_MP_PUBLIC_KEY` (chaves de PRODUÇÃO). Migration `sql/064_vitalicio_intent.sql` (coluna `vitalicio_intent` p/ recuperação levar de volta pro tier certo).
+
+### Qualidade da integração do Mercado Pago (ago/2026)
+
+O painel do MP dá uma **nota de 0 a 100** pra integração (mínimo exigido 73). Ela
+caiu pra **77** e junto veio um pagamento recusado. A nota é medida
+automaticamente pelo MP em cima das SUAS chamadas de API — os itens que faltavam
+somavam exatamente 23 (8 + 10 + 5).
+
+- **SDK do backend (5 pts) — era o furo real.** `lib/mercadopago.ts` chamava a
+  `api.mercadopago.com` com `fetch` cru ("REST direto, sem SDK"). O MP só
+  reconhece o item quando a chamada sai com a assinatura do **SDK oficial**
+  (`npm i mercadopago`). Trocado sem mudar UM campo do payload: mesmas funções,
+  mesmas assinaturas.
+  - ⚠️ **`idempotencyKey` é POR CHAMADA (`requestOptions`), nunca global.** No
+    `MercadoPagoConfig.options` ela viraria a mesma chave em toda requisição e o
+    MP recusaria a 2ª tentativa do cliente como duplicada.
+  - O device id continua indo: o SDK expõe `meliSessionId` no `requestOptions`,
+    que ele manda como header `X-Meli-Session-Id` (antes era header na mão).
+  - De brinde: retry com backoff em 429/5xx protegido pela idempotency key.
+- **Device id (`MP_DEVICE_SESSION_ID`) — o que causava a recusa.** O SDK JS V2
+  gera o fingerprint sozinho, mas ele era carregado **só quando o Brick
+  montava** — dava pra submeter antes de existir e a compra voltava
+  `cc_rejected_high_risk`. Agora o SDK entra pela página (`next/script`,
+  `afterInteractive`) e o `onSubmit` **espera até 4s** pelo fingerprint antes de
+  enviar (se não vier, envia mesmo assim — melhor tentar do que travar a venda).
+- **`payer.address` (boas práticas, não pontua).** O Payment Brick **não coleta
+  endereço no cartão** — o `formData` de cartão só traz `email` +
+  `identification`; endereço só vem em boleto. Então o endereço é enviado quando
+  existe (boleto ou cadastro) e omitido quando não. Pra garantir em toda compra
+  seria preciso um campo de CEP no checkout — **não feito de propósito** (atrito
+  em página de conversão). Junto foi o `additional_info.payer.registration_date`
+  (idade da conta), que já tínhamos de graça e o antifraude usa.
+- ⚠️ **Os itens "SDK do frontend" (10) e "Secure Fields/PCI" (8) são falso-positivo
+  conhecido com Bricks** — o Payment Brick **é** SDK V2 e **já usa** Secure Fields.
+  Está reportado e sem solução no [sdk-react#89](https://github.com/mercadopago/sdk-react/discussions/89);
+  a saída oficial do MP é abrir ticket com os IDs de pagamento. Nenhuma mudança
+  de código resolve isso — não gastar tempo "consertando" o que já está certo.
+
+**Landings de venda:**
+- **`/oferta`** (`app/oferta/page.tsx`) — landing do vitalício (Hero + pricing dos tiers). Pixel/CAPI: InitiateCheckout.
+- **`/kit`** (`app/kit/page.tsx` + `components/landing/KitOferta.tsx`) — landing dedicada do **Kit**, **tema escuro forçado** (`dark` no `<main>` + `@variant dark` no globals), nav sem toggle de tema, cabeçalho preto. Tem **card flutuante de cupom** `components/landing/CupomFlutuante.tsx` (SORA10, dismissível, copiar). Onboarding do Kit esconde "vincular WhatsApp" e "ver o que sei fazer" (Kit não tem zap).
+- Ambas usam o `Footer` e `lib/planos-display.ts` pros dados dos planos.
+
+> Recuperação de pagamento falho: memória `project-recuperacao-pagamento-falho` (crons OFF por padrão — `RECUPERACAO_ATIVA`). CHECK constraint de `users.plano`: todo plano novo (ex. 'kit') precisa entrar no `users_plano_check` via migration senão a ativação falha calada — memória `project-plano-check-constraint`.
+
+---
+
+## Programa de afiliados (27/11/2026) — migration 209
+
+Pedido do dono (1ª afiliada: Tatiane). Aprovar no /admin (aba Afiliados) cria
+o **código** + cupom no Stripe. **30% da 1ª cobrança, 15% das renovações por 24
+meses, 30% do vitalício**, sobre o valor LÍQUIDO (depois da taxa do Stripe/MP),
+liberado 30 dias após a cobrança. O Pix é feito fora; "Marcar como pago" só
+registra. Divisão automática (Stripe Connect) foi descartada por ora.
+
+- Regras puras: `lib/afiliados-regras.ts` (`eval:afiliados`); banco/Stripe/MP:
+  `lib/afiliados.ts` (`eval:afiliados-fluxo`). 34/34 mutações mortas.
+- ⚠️ **Comissão é PUXADA, não empurrada:** relê faturas e cobranças do Stripe e
+  pagamentos do MP (`external_reference`) de cada cliente trazido — ao abrir a
+  tela do afiliado (1×/hora) ou em "Atualizar comissões". Não depende de webhook.
+  Comissão paga nunca é reescrita: reembolso vira linha de ajuste negativa.
+  Leitura que falha não cancela nem permite marcar repasse.
+- ⚠️ A conta do Stripe tem OUTROS produtos: só fatura com preço de plano da Sora
+  conta (conexão avulsa não), e o cupom é preso aos produtos dos planos.
+- Atribuição: link `?af=CODIGO` (cookie `sora_af`, 60 dias) ou código digitado
+  (Stripe e vitalício). Vale o último antes da 1ª compra; nunca o próprio, nem
+  quem já é assinante/vitalício. Cupom `once`, só 1ª compra.
+- ⚠️ **Nada daqui pode derrubar checkout** (sem a 209 ou com erro: segue sem
+  afiliado). Apple e Google Play NÃO contam (não passam por aqui).
+
+## Analytics (Meta Pixel + CAPI)
+
+| Arquivo | Função |
+|---|---|
+| `components/analytics/MetaPixel.tsx` | Pixel client-side (afterInteractive) |
+| `lib/analytics.ts` | Helpers com dedup (event_id) pra ambos os canais |
+| `lib/facebook-capi.ts` | Envia eventos server-side pro Graph API |
+| `app/api/analytics/route.ts` | Ponte frontend → CAPI |
+
+**Env vars:** `NEXT_PUBLIC_FB_PIXEL_ID`, `FB_ACCESS_TOKEN`.
+
+**Eventos rastreados:** PageView, CompleteRegistration (signup), InitiateCheckout (clicar assinar), Purchase (webhook Stripe).
+
+---
+
+## Modo manual grátis + demo do app Android (set/2026)
+
+A Sora era paga desde o primeiro minuto: quem criava conta nascia `inativo` e o
+`PaywallRedirect` mandava **toda** rota pro /planos, onboarding incluído. Medido
+antes de mexer: **165 usuários, 73 (44%) em `inativo`** e **68 (41%) que nunca
+concluíram o onboarding**. Um app de loja não sobrevive a isso.
+
+**`gratis` = o painel do Básico MENOS WhatsApp, Saúde, Open Finance, Drive,
+Wrapped, Agenda e Agentes.** Migration **156** (obrigatória: o `users_plano_check`
+recusa valor fora da lista e o UPDATE não lê o erro — sem ela o plano não entra
+e o usuário fica `inativo` pra sempre).
+
+- ⚠️ **`gratis` NÃO é `inativo`.** `inativo` é paywall; `gratis` usa o app e é
+  limitado pelos gates. Juntá-los faria o /admin contar como churn quem nunca
+  pagou.
+- ⚠️ **O plano grátis NÃO PODE TER VALIDADE.** `exigirPlano` expira qualquer
+  plano != inativo com `plano_valido_ate` vencido — um grátis com data viraria
+  `inativo` sozinho. Fechado na rota do admin e no middleware.
+- ⚠️ **As features `wrapped`, `grow_agenda`, `agentes` e `drive_painel` são
+  "todo mundo MENOS gratis".** Essas abas não tinham gate nenhum; nomeá-las e
+  listar só 'premium' tiraria Wrapped e Agentes do Básico e do Kit.
+- ⚠️ **`drive_painel` ≠ `drive`.** A `drive` é Premium e vale pro WhatsApp; a ABA
+  sempre foi aberta a todo plano pago pra não trancar o Básico fora dos próprios
+  documentos.
+- ⚠️ **Descompasso corrigido:** `temAcessoGrow` do `routes/grow.js` tem lista
+  inline própria — o grátis levaria 403 no Grow inteiro com o painel mostrando as
+  abas. Ele entrou na base; a Agenda sai por `requireAgenda` (7 rotas).
+- **WhatsApp:** `webhook.js` tem um MAPA de planos sem zap (kit → /kit,
+  gratis → /planos). É o **único** ponto que segura o WhatsApp — tudo abaixo dele
+  já assume usuário com direito.
+
+### No app Android não há paywall — nem pra conta criada no site (set/2026)
+
+Relato: conta criada **no site** sem pagar (`inativo`) instalou o app da Play
+Store e caía na /planos. O `gratis` só era dado no cadastro feito **dentro** do
+app (`app/signup` → `/api/plano-gratis`); a conta que já existia nunca era
+convertida, e o `PaywallRedirect` mandava pra /planos.
+
+- ⚠️ **A /planos dentro do app é a da WEB, com preço e Stripe** — o que a
+  política do Play proíbe no app. Não era só usuário travado.
+- **Regra (decisão do usuário):** conta `inativo` que abre o app vira `gratis`
+  (mesma rota, que só anda de inativo → gratis) e vai pro `/tour` se não fez
+  onboarding. O plano é da CONTA: no site ela também passa a usar o modo grátis.
+- **No app, as rotas de compra (/planos, /oferta, /checkout-vitalicio) também
+  convertem** — o TWA pode reabrir numa delas. Na web continuam livres.
+- ⚠️ `detectarOrigem()` **dentro do efeito**, não o `useEhAndroid()`: o hook nasce
+  "web" e o paywall redirecionaria antes de saber que é o app.
+- ⚠️ Navegação **completa** pro destino: com o plano recém-trocado o
+  `OnboardingRedirect` disputaria a rota e mandaria pro wizard longo.
+- Decisão pura em `lib/paywall.ts`, travada em `npm run eval:paywall`.
+
+### Aba bloqueada mostra CARD, não redireciona
+
+`GrowGate` (que apesar do nome só recebe uma `Feature`) renderiza
+`AbaBloqueada` no lugar da aba. Antes redirecionava pro /planos, e a pessoa caía
+numa tabela de preços sem nada dizendo qual aba tinha pedido. O item da sidebar
+continua visível com cadeado e leva à **própria aba**.
+
+### Demo do app (`/tour`) e o card em dois modos
+
+- ⚠️ **A política do Google proíbe vender assinatura fora do Play Billing dentro
+  do app, e proíbe LINK ou TEXTO PERSUASIVO** levando a outro meio de pagamento.
+  Brasil não está na lista de billing alternativo. Por isso `CardPlanos` tem modo
+  `android` **sem preço, sem "Assinar" e sem descrever o plano pago** — descrever
+  é o texto persuasivo que a política cita. A venda continua no site.
+- ⚠️ **`display-mode: standalone` NÃO distingue TWA de PWA.** Quem responde é o
+  `document.referrer` (`android-app://`), que só existe na PRIMEIRA navegação —
+  daí `lib/origem-app.ts` PERSISTIR o resultado, com `?fonte=android` do
+  `startUrl` como segunda fonte. `OrigemSync` roda no provider.
+- ⚠️ **`/tour` entrou nas TRÊS allowlists** (abertura em `app/layout.tsx`,
+  `OnboardingRedirect`, `PaywallRedirect`). Sem a primeira, a animação de
+  abertura cobre a demo por até 9s.
+- **Sem autoplay**, ao contrário do WrappedPlayer: aqui a pessoa está decidindo
+  se fica. Swipe com o limiar de 50px do `Carrossel.tsx`.
+- ⚠️ **As telas de `public/screenshots` são DESKTOP.** Em 390px o `object-cover`
+  recortava uma fatia ilegível; ficaram emolduradas. **Screenshots de celular
+  melhorariam muito a demo** — é a maior alavanca visual pendente.
+
+### Onboarding curto
+
+`SEQUENCIAS` em `OnboardingContext` diz quais passos cada modo roda
+(`curto: [1, 5]`), reaproveitando os mesmos componentes — renumerar quebraria o
+`onboarding_step` de quem está no meio do wizard. O step inicial é clampado à
+sequência, e o desvio pro Open Finance no fim só vale no modo completo.
+
+⚠️ **O plano não pode ser gravado pelo client** (o onboarding escreve em `users`
+direto pelo Supabase, então a tentação é fazer igual). `POST /api/plano-gratis`
+faz no servidor e **só anda de `inativo` para `gratis`**.
+
+---

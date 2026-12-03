@@ -1,0 +1,447 @@
+# Sora Grow: hábitos, saúde, peso, humor, notas, Drive, tarefas, agenda, lembretes, privacidade
+
+## Sora Grow — design system das abas
+
+Todas as abas do Grow seguem o **estilo da aba Hábitos** (`app/grow/habitos/page.tsx`) — referência obrigatória ao criar/editar abas. Usar a **skill `ui-ux-pro-max`** em todo design novo.
+
+- **Hero:** componente `components/grow/GrowHero.tsx` (badge + título + subtítulo dinâmico). Dashboard do Grow tem hero próprio — não usar o GrowHero lá.
+- **Cards:** `rounded-2xl`/`rounded-3xl`, `border border-border/40 backdrop-blur-xl`, fundo `style={{ background: 'hsl(var(--bg-card) / 0.5)' }}`, glow radial `radial-gradient(circle at top right, ${cor}24 0%, transparent 70%)`.
+- **Accent:** `BRAND = '#7c3aed'` (violet) é o padrão do Grow. Casa usa âmbar `#d97706` no badge; Receitas usa laranja `#f97316` no botão "Cozinhar".
+- **Status:** sempre **ícone + rótulo** (nunca cor sozinha — acessibilidade). Números com `tabular`/`tabular-nums`.
+- **Animações:** entrada escalonada `animate-[slide-up_500ms_ease-out_both]` com `animationDelay: ${i*40}ms`. Toggles como `role="switch" aria-checked`. Toque ≥44pt.
+- **Otimista:** atualiza UI na hora, chama API, reverte no erro; `onReload(true)` revalida em silêncio.
+
+### Aba Casa (`app/grow/casa/page.tsx`) — 4 sub-abas internas
+1. **Compras** — lista de compras + botão "Enviar lista pro WhatsApp" (a Sora manda agrupada por categoria).
+2. **Despensa** — itens que você sempre tem (status tem/acabando/acabou). Marcar "acabou" → entra na lista de compras (loop via `despensa_item_id`); comprar → volta pra "tem". Migration 032.
+3. **Receitas** — receitas + ingredientes. Botão "Cozinhar" cruza ingredientes com a despensa e manda o que falta pra lista de compras. Migration 034.
+4. **Manutenções** — upkeep recorrente (próxima = última + frequência), barra de ciclo, "Fiz hoje", lembrete opt-in. Migration 033.
+
+### Aba Agenda (`app/grow/agenda/page.tsx`) — item próprio no sidebar
+Central de tudo que tem data na Sora. Construída em 3 fases (ver memória `project-agenda-grow`):
+- **Compromissos nativos** (tabela `compromissos`, migration 035): visão Próximos (lista por dia) + Mês (calendário); categorias coloridas; lembrete opt-in com antecedência.
+- **Feed agregador** (`src/services/agendaFeed.js` → `montarFeed`): junta consultas, recorrências, dívidas, faturas de cartão e manutenções no mesmo calendário (read-only, deeplink pra origem). Cada fonte é **tolerante** (try/catch por fonte). Filtro por origem no frontend.
+- **Briefing matinal** (opt-in, migration 036, cron JOB 1K) + **criar por linguagem natural** ("marca dentista terça 15h") via parser PT local em `src/handlers/grow.js` (sem IA).
+
+### Backend do Grow
+- **Rotas:** `sora-backend/src/routes/grow.js` (CRUD de hábitos, despensa, manutenções, receitas, compromissos + `/agenda/feed` + `/agenda/briefing`). Auth por `requireGrow` (checa acesso ao plano Grow) + `req.userRow.grupo_ativo`.
+- **Comandos WhatsApp:** `sora-backend/src/handlers/grow.js` (todos no catálogo `lib/sora-commands.ts` do frontend).
+- **Crons:** `sora-backend/src/jobs/index.js` — JOB 1H (hábitos), 1I (manutenções), 1J (compromissos), 1K (briefing). Todos com dedup persistido (à prova de restart) e fuso SP via `agoraSP()`.
+
+---
+
+## Nutrição & macros por foto (Saúde do Grow)
+
+- **Banco local de alimentos:** `sora-backend/src/data/alimentos.json` — **617 itens** de comida brasileira (carnes, peixes, aves, ovos, laticínios, grãos, massas, pães, frutas, legumes, doces, fast food, pratos prontos, bebidas, suplementos, padaria…). Cada entrada: `{nome, aliases[], porcao:{descricao,g}, kcal_100, p_100, c_100, g_100}` (macros por 100g).
+- **Service:** `sora-backend/src/services/nutricao.js` — `lookupLocal(termo)`, `macrosParaQuantidade(alimento, gramas)` e **`analisarFotoComida(imageUrl)`** (visão via gpt-4o-mini, refinado com o banco local). Local-first: tenta o banco antes da IA.
+- **Roteamento de foto no webhook** (`src/routes/webhook.js`): se a legenda tem palavra de comida (`macro|caloria|kcal|nutri|proteina|carboidrato|gordura|comida|refei|prato|calcula…`) → `analisarFotoComida` → `formatarMacrosFoto`. Senão → OCR de nota fiscal (`lerNotaFiscal`). Gate: `premium`/`black`.
+- Comando na Central: `grow-macros-foto` em `lib/sora-commands.ts`.
+
+## Peso com DATA + histórico (Saúde, nov/2026)
+
+Pedido de cliente: escolher a data do peso e ver o histórico. O backend já
+aceitava `data`, mas a tela nunca mandava, e o WhatsApp gravava sempre "hoje".
+
+- **Regra única:** `sora-backend/src/services/pesoRegistro.js` (`eval:peso`, 73
+  casos, 12/12 mutações): peso 1–599,99 kg, data no passado ou hoje, **hoje =
+  dia de São Paulo** (era `toISOString()`, UTC: depois das 21h o peso caía no
+  dia seguinte, no zap e na Nutrição). Um peso por dia (`unique(user_id,data)`):
+  registrar de novo substitui e a rota devolve `substituiu`; editar pra um dia
+  ocupado dá 409.
+- **WhatsApp:** "peso 80", "peso 80,5 ontem", "peso 80 dia 10", "peso 80 10/11"
+  (`lerComandoPeso` + `dataDaFrase`: data sem ano é a mais recente que JÁ
+  passou). ⚠️ O `kg?` antigo exigia o "k" — "peso 75.2", o exemplo da própria
+  mensagem de erro, nunca funcionava. Depois de "estou com/tô com" o kg segue
+  obrigatório ("estou com 80" pode ser dinheiro). Fast-path no webhook, sem IA.
+- ⚠️ **`DELETE /saude/pesos/:id` apagava o peso de QUALQUER conta** (só
+  `.eq('id')`). Hoje só o próprio (`user_id`), e há `PUT` com a mesma trava.
+  ⚠️ **Mesmo furo em 11 rotas da Saúde ainda abertas** (água, refeições,
+  treinos, consultas, exames, medicamentos: update/delete só por id). Algumas
+  tabelas são do GRUPO — corrigir tabela por tabela, não em lote.
+- **Painel:** `components/saude/ModalPeso.tsx` (com data, editar, avisa ANTES
+  quando o dia já tem peso) e `HistoricoPeso.tsx` na subaba **Corpo** (30/90
+  dias/1 ano/tudo, lista com variação contra a pesagem ANTERIOR NO TEMPO,
+  corrigir, apagar otimista). Card do painel ganhou "Ver histórico de peso".
+  Leitura em `lib/peso.ts` (`eval:peso` no front, 17 casos, 6/6 mutações).
+- Testado ponta a ponta com conta de teste (apagada): zap pelo handler real +
+  tela no computador e no celular.
+
+## Humor com DATA no Bem-estar (nov/2026)
+
+Pedido de cliente (Tatiane): "fui dormir depois da meia-noite e o app já
+considerava o dia seguinte" + registrar dia esquecido + corrigir a data.
+
+- ⚠️ **O "hoje" do humor era UTC** (`toISOString`) no painel, na rota e no
+  WhatsApp: das 21h à meia-noite caía no dia SEGUINTE. Hoje: data do aparelho
+  no painel (`lib/humor.ts` `dataLocal`) e dia de São Paulo no servidor
+  (`services/humorRegistro.js`, `eval:humor` 36 verificações, 13/13).
+  ⚠️ O mesmo `toISOString().slice(0, 10)` segue em outros pontos do
+  `handlers/grow.js` (hábito pelo zap etc.) e no `data_req` das rotas do Grow
+  — NÃO corrigidos nesta rodada.
+- Check-in rápido com **Ontem | Hoje**; até as 5h sugere ONTEM e diz isso.
+- Formulário com o dia (até 1 ano pra trás, nada no futuro); um registro por
+  dia: criar num dia ocupado SUBSTITUI (a tela avisa antes); mover um
+  registro pra dia ocupado é 409 `dia_ocupado` (a tela trava antes).
+  `PUT`/`DELETE /api/grow/humor/:id` só da própria pessoa.
+- "Seus registros" lista os dias (tocar corrige humor/data; apagar com
+  confirmação). Editar um registro sem energia não inventa energia.
+- Testado: evals + tela em produção com servidor simulado e relógio às 00:40
+  (backend suspenso na Render no dia). Sem migration.
+
+## Notas no Drive (nov/2026) — migration 203
+
+Pedido de cliente (Tatiane: "Poderia ter um espaço para notas! Eu escrevo
+muito!"). O Drive ganhou **"Arquivos e pastas | Notas"** (`/grow/dados?aba=notas`).
+
+- ⚠️ **É a MESMA tabela `notas` do "anota que …" do WhatsApp** (063): o que
+  entra por lá aparece aqui, e o "o que anotei sobre …" acha o que se escreve
+  aqui. Privada por pessoa (`user_id`), com `grupo_id` = grupo ativo e
+  `origem: 'texto'`, como o zap grava. A confirmação do zap aponta pra
+  "Drive → Notas".
+- Backend: rotas em `routes/dados.js` (`/api/dados/notas`), regra em
+  `services/notasPainel.js` (`eval:notas-painel`, 29 casos, 14/14). Texto até
+  50.000 caracteres — passou disso dá ERRO com o motivo, **nunca corta calado**.
+  Update/delete sempre com `.eq('user_id')` (404 se não for da pessoa).
+- Front: `components/dados/NotasDrive.tsx` (busca sem acento, cadernos em
+  pílulas, fixadas no topo) + `EditorNota.tsx` (tela cheia no celular, salva
+  sozinho em FILA — nunca duas gravações juntas; fechar espera a última e não
+  fecha calado se falhar; nota esvaziada some ao fechar). Regras puras em
+  `lib/notas.ts` (`eval:notas`, 28 casos, 16/16 mutações). "Caderno" = coluna
+  `categoria`.
+- ⚠️ **O editor fica SEMPRE no mesmo lugar da árvore** (`<>{corpo()}{editor}</>`).
+  Dentro de cada estado (vazio / lista), o 1º salvamento da 1ª nota trocava o
+  estado e o React montava o editor de novo: o título sumia e a nota se partia
+  em duas. Achado testando em produção.
+- ⚠️ Clique no fundo só fecha se o toque COMEÇOU no fundo: arrastar uma
+  seleção de texto e soltar fora gera "click" no fundo.
+- **Sem a 203:** tudo funciona menos FIXAR (503 "ainda está sendo liberado",
+  o alfinete volta); a ordem cai pra data de criação.
+- Testado em produção com a conta de testes (API 15/15 + tela no celular e no
+  computador); tudo apagado depois.
+
+## Drive: cota de 500 MB por pessoa (nov/2026)
+
+Decisão do dono, depois da pergunta da Tatiane ("qual o espaço desse
+drive?"). Os arquivos ficam no bucket privado `dados-arquivos` do Supabase
+(10 MB por arquivo); o plano gratuito tem 1 GB pro projeto INTEIRO, e sem
+cota um cliente sozinho podia enchê-lo. Notas e campos de texto ficam no banco
+e não entram na cota.
+
+- Regra: `sora-backend/src/services/espacoDrive.js` (`eval:espaco-drive`,
+  47 verificações, 17/18 mutações — a sobrevivente é equivalente). O uso é
+  medido NO STORAGE (pasta `{userId}/`), não numa coluna.
+- ⚠️ Arquivo ÓRFÃO (no storage sem item apontando) com mais de 24h NÃO conta
+  contra a pessoa — ela não vê nem consegue apagá-lo. O recente conta (upload
+  em andamento).
+- ⚠️ Sem conseguir medir, DEIXA SUBIR: a cota protege custo, não segurança. O
+  excesso possível é de um arquivo.
+- Painel: `/upload-url` recebe `tamanho` e responde 413 `drive_cheio` com o
+  texto pronto; `GET /api/dados/espaco/:phone` alimenta a barra "X de 500 MB"
+  (`EspacoDrive` na aba de arquivos; some quando `usado` é null).
+- WhatsApp (`services/drive.js`): cheio nem baixa; máximo por arquivo agora
+  10 MB (era 20 e o storage recusava acima de 10).
+- ⚠️ **Apagar PASTA ou SUBPASTA não apagava os arquivos** (o banco apaga os
+  itens em cascata, o storage não). Hoje lê os caminhos → apaga no banco →
+  apaga no storage (nessa ordem). Trocar o arquivo de um item apaga o antigo.
+- Item só aceita (POST/PUT) e só apaga arquivo da pasta da PRÓPRIA pessoa —
+  antes o caminho vinha do corpo sem conferência.
+- ⚠️ Itens tipo "senha" ficam como texto comum no banco; o PIN só tranca a
+  tela. Criptografar esses itens é o passo pendente pra dizer "guarde tudo".
+
+## Tarefas: busca e horário opcional (28/11/2026) — migration 210
+
+Pedido de cliente (Tatiane): achar tarefa entre muitas e "fixar horário ou não".
+
+- Busca: `lib/tarefas.ts` (`eval:tarefas`) — sem acento, todas as palavras, em
+  título, descrição, categoria, projeto e tags; inclui concluídas, soma com os
+  filtros e esconde a faixa "Pra agora" enquanto busca.
+- Horário: `tarefas.hora` (texto 'HH:MM', opcional). Regra em
+  `sora-backend/src/services/tarefaHora.js` (`eval:tarefa-hora`): hora sem data
+  vale hoje; apagar a data apaga a hora. Agenda, briefing e lembrete diário
+  mostram o horário. **Não dispara aviso na hora marcada** (isso é compromisso
+  da Agenda) e não cria "atrasada por horário". WhatsApp não define hora.
+- ⚠️ Leitura que pede `hora` passa por `lerComHora` (sem a 210 repete sem a
+  coluna). Sem ela, salvar COM horário responde 503 sem jargão.
+- De passagem: editar/apagar tarefa agora só a PRÓPRIA (antes bastava o id).
+
+---
+
+## Privacidade do Grow em grupos (compartilhamento por aba)
+
+Ao usar gestão compartilhada, nem tudo é do grupo. Modelo: toda linha tem **`user_id` (dono) + `grupo_id`**; a leitura troca o filtro conforme o modo.
+- **Sempre privado (cada um o seu):** Hábitos, Tarefas, Agenda (+ Saúde/Estudos/Bem-estar que já eram por `user_id`).
+- **Opcional (toggle por aba, default privado):** **Casa** (Compras/Despensa/Receitas/Manutenções) e as 3 **Coleções** (Viagens & Lazer, Filmes & Séries, Leituras).
+- Toggles em colunas `grow_compartilha_*` na tabela `grupos`. Helper: `src/services/growShare.js`. Migrations **039** (user_id + backfill) e **040** (flags). UI em `app/grow/configuracoes/`.
+- **Crons** mandam lembrete pro **dono real** (`user_id`), não mais pro dono do grupo.
+
+## Outras features novas
+
+- **Coleções do Grow** (`app/grow/viagens|midia|leituras`, migration 038): Viagens & Lazer, Filmes/Séries/Desenhos, Leituras.
+- **Drive Inteligente** (ex-"Dados Pessoais", `app/grow/dados`, migrations 041/042): quadros → seções → itens (campo/nota/senha/arquivo), PIN de 4 dígitos (trava de UI), arquivos em bucket **privado** (`dados-arquivos`) com URLs assinadas geradas no backend. Aba **rebatizada pra "Drive"** (label/hero/ícone `FolderLock`; quadro→pasta, seção→subpasta; file-first). **Receber arquivo pelo WhatsApp** (`sora-backend/src/services/drive.js` + branch no `webhook.js`): trata `document` (Z-API) e imagem com intenção "salva/guarda/pasta" → baixa → sobe no bucket → resolve pasta (legenda "pasta X" > mapa de palavras local > "Geral") em `quadro "Recebidos" > seção` → grava item `arquivo`. Gate **Premium** (só o recebimento/busca; a aba segue acessível a todo plano pago pra não trancar dados de Básico). **Busca por WhatsApp** ("ache meu comprovante") devolve o arquivo por URL assinada. Painel tem Recentes + busca (`GET /api/dados/arquivos/:phone`). Central: categoria "Drive Inteligente" + Feature `'drive'`. **Sem migration nova** (reusa 041/042). Pendente: **busca semântica** (embeddings/pgvector — fase 3) e validar o payload real de `document` do Z-API.
+- **Tarefa por linguagem natural + Notas/insights** (migrations 062/063, `sora-backend/src/handlers/grow.js` → `capturaRapida` + branch no `webhook.js`): **quick-capture local-first** (sem IA) que roda ANTES da Agenda. Regra de ouro: tarefa/nota **só disparam SEM data** (com data continua Agenda). **Tarefa**: "lembra de comprar as passagens" → cria tarefa + **categoria** por mapa de palavras (Viagem/Compras/Trabalho/Saúde/Estudos/Casa/Contatos/Financeiro); categoria em update tolerante (migration 062). **Nota**: "anota que…"/"tive uma ideia…"/"nota:…" salva na tabela `notas` (063); "o que anotei sobre…"/"minhas notas" consulta por **palavra-chave**. Base do Grow (todo plano pago), **só WhatsApp** (sem painel no MVP). Central: comandos `grow-tarefa-natural`, `grow-nota-salvar`, `grow-nota-consultar`. Pendente: busca **semântica** das notas (fase 2) + painel de notas. Detectores/extratores expostos em `module.exports` do grow.js (testados em 19 frases).
+- **Desconto de conta destino** (migration 037, `src/services/descontoConta.js` + `contaDebito.js`): ao registrar aporte/pagamento (meta/investimento/dívida/fatura) a Sora pergunta de qual conta descontar.
+- **Sora Wrapped** (`app/wrapped`, migration 037_wrapped_aviso): retrospectiva do mês + aviso WhatsApp com dedup.
+- **Transações na Agenda** (`agendaFeed.montarFeed` com flag `incluirTransacoes`, origem `transacao`): calendário mostra movimentações do dia + total líquido por dia. Fora do briefing.
+- **Relatar um problema** (migration 043): relato vai pro WhatsApp de suporte (via mensageiro → Cloud API). Hoje mora na seção Suporte da Ajuda — ver "Suporte dentro da Ajuda".
+- **Máscara de telefone WhatsApp** (`components/ui/WhatsappInput.tsx`): máscara BR; telefone sempre E.164 sem `+`. Futuro i18n via libphonenumber-js nesse ponto.
+- **Landing "Corpo em Dia"** (`components/landing/SaudeShowcase.tsx`): carrossel de 6 imagens 9:16 (3-up desktop / 1-up mobile, bordas redondas + sombra), imagens em `public/landing/corpo/1.png…6.png`, destaque do macros por foto.
+
+### Atualizações jul/2026 (além da migração WhatsApp abaixo)
+- **Info legal da empresa no rodapé — REMOVIDA (ago/2026).** Existia razão social/CNPJ/endereço/contato no `Footer.tsx` (jul/2026, pra verificação de negócio na Meta); a pedido do usuário, todas as menções a CNPJ e à razão social foram tiradas das landings e do painel. Se a Meta voltar a exigir, reavaliar.
+- **Seção Open Finance nas landings** (`components/landing/OpenFinance.tsx`): seção de marketing "Não quer nem digitar? Conecte seu banco" (carrossel de bancos + garantias + selo "Autorizado pelo BACEN"). Renderizada na **principal (`/`), `/oferta` e `/kit`** (na kit, dentro do bloco `.dark`, logo após o `FinancasChat`/"Controle Financeiro"), além da `/financas`. Foi removida em jul/2026 e **reintroduzida a pedido** do usuário (decisão consciente de manter o selo BACEN). Obs.: o "BACEN · Open Finance" do hero/rodapé/FAQ segue removido — só a **seção** voltou.
+- **Extrato de conta bancária** (`components/contas/DetalhesContaModal.tsx`): clicar na caixa "Saldo atual" do card em `/contas-bancarias` abre um modal com saldo, navegação por mês, entradas/saídas/saldo-do-mês, saídas por categoria e movimentações (+entrada verde / −saída vermelha). Espelha o `DetalhesCartaoModal` mas mostra os DOIS fluxos (débito sai da conta). Casa transações por `carteira_nome`.
+- **Excluir conta com transações** (`components/contas/ExcluirContaModal.tsx` + backend `DELETE /wallets/:id`): antes deixava transações órfãs; agora, se a conta tem lançamentos, o backend responde 409 e o painel pergunta **mover pra outra conta** ou **excluir junto** (usado em contas-bancarias E cartao-de-credito). Ver memória `project-carteira-fantasma`.
+- **Prevenção de conta-fantasma** (backend `handlers/transacoes.js`): `resolverCarteiraReal()` (exato→sem ruído→palavra→fuzzy Levenshtein) casa a conta citada pela IA com uma wallet real; se não achar e o user citou conta, PERGUNTA de qual foi (nº ou nome). Guardrail no import (`routes/transacoes.js`) reconcilia `carteira_nome` → 'Dinheiro' se não existir. "quiosque" → Alimentação no `categorizar.js`.
+- ⚠️ **A ENTRADA ERA SÓ METADE — as SAÍDAS também criavam fantasma** (set/2026).
+  Relato: *"os lançamentos do WhatsApp não estão sincronizando"*. Medido na base
+  (484 carteiras, 14.740 transações): **20 transações órfãs, 10 nomes fantasma,
+  9 grupos**. E o padrão entregou a causa — o nome fantasma mais comum é
+  **"Dinheiro"**, que é o **fallback que o próprio código escreve**.
+  `transacoes.carteira_nome` é TEXTO, não FK: nada no banco impede o órfão, e a
+  linha órfã não mexe em saldo, não aparece no extrato da conta e some de
+  qualquer filtro por conta — pro usuário, "sumiu".
+  - **`services/carteiraGarantida.js`** (novo) concentra a regra. Comparação
+    **normalizada** (sem acento/caixa) porque o resto casa por `ilike`; falha de
+    LEITURA **não** cria carteira (criar às cegas duplicaria a conta).
+  - Três portas fechadas: o **cron de recorrências** (`jobs/index.js`, 2 inserts)
+    gravava `rec.carteira || 'Dinheiro'` **sem nunca criar a carteira** — era a
+    maior fonte; **`moverCarteira`** (`handlers/pendentes.js`) ajustava saldo só
+    se a carteira existisse mas gravava o nome **incondicionalmente**; e
+    `handlers/transacoes.js` criava, porém **descartava o erro** do upsert.
+  - ⚠️ Quando não dá pra garantir a carteira, a transação **fica na conta antiga**
+    (real) — e o **estorno de saldo já aplicado é desfeito** antes de sair, senão
+    a falha deixa o saldo da conta antiga errado, estrago maior que não mover.
+  - ⚠️ **Ao criar caminho novo que grave `carteira_nome`, use o helper.** O
+    guardrail do POST do painel e o do import cobrem só a ENTRADA.
+- **Fix "phone obrigatório" no Grow** (backend `routes/grow.js`, `saude.js`, `dados.js`): `requireGrow`/`requirePremiumGrow` NÃO exigem mais `phone` (o usuário vem do JWT via `req.authUser.id`); antes editar tarefa/consulta/Drive dava 400.
+- **Fix CLS na landing** (`components/landing/SocialProof.tsx`): depoimentos empilhados em grid ([grid-area:1/1]) + altura fixa dos avatares → sem pulo ao trocar de depoimento.
+- **Ícone da PWA no iOS** (`app/layout.tsx`): `apple-touch-icon` agora é `/sora-icon.png` (verde full-bleed) em vez de `/brands/sora.png` (círculo transparente → borda branca). iOS precisa REINSTALAR o PWA pra atualizar o ícone.
+- **Categorias v3 — taxonomia refeita** (migrations **084/085/086/087**): `criar_categorias_padrao` redefinida com a taxonomia nova (despesas + receitas), `unique(grupo_id, nome)` força nome único no grupo, e a **087 remapeia transações** das categorias antigas pras novas. A aba `/categorias` mostra **despesas E receitas juntas** com filtro (o botão de alternar saiu). ⚠️ O **categorizador é acoplado aos NOMES** (`categorizar.js`/`.ts` + `ia.js`) — renomear categoria exige mexer lá. Memória `project-categorias-v3`. Gotcha da 087: `for r in (values …) as t(...)` é inválido em PL/pgSQL — usar `for r in select … from (values …) as t(...)`.
+- **Marcas personalizadas** (migration **083** `marcas_personalizadas`): o usuário sobe a logo de uma loja e ela casa por nome na transação (igual iFood/Nike). `MarcasCustomContext` + `CategoriaIcon` (prioridade máxima no ícone) + gerenciador "Minhas marcas" na aba Categorias, com **zoom/enquadramento livre** da imagem dentro do círculo. Memória `project-marcas-personalizadas`.
+- **Import OFX robusto** (`components/transacoes/ImportarModal.tsx`): o parser agora fatia por `<STMTTRN>` (SGML sem tag de fechamento) e trata decimal com vírgula. Alguns bancos (ex.: **Mercado Pago**) exportam um "OFX" que na prática é PDF/extrato — o painel avisa isso na tela de importação. Nubank funciona.
+- **Importar PLANILHA — CSV ou Excel** (`lib/importar-tabela.ts`, set/2026, `eval:importar-tabela`).
+  Relato: cliente vindo do GestorMoney (arquivo **.xlsx**) não conseguia importar.
+  Três causas: (1) o menu "Importar" era `absolute` dentro do cabeçalho com
+  `overflow-hidden` — no desktop só aparecia a ponta do "Importar OFX"; hoje vai
+  pro body por **portal**, ancorado pela posição medida do botão. (2) no Android
+  o `accept=".csv"` vira filtro por MIME e o gerenciador do Redmi marca CSV como
+  outro tipo → arquivo **cinza, impossível de tocar**; hoje o `accept` lista os
+  MIMEs junto (o conteúdo é validado depois). (3) só lia CSV — agora lê **.xlsx**
+  (`read-excel-file`, import dinâmico: quem não importa Excel não baixa).
+  - ⚠️ **O parser antigo importava ERRADO em silêncio:** `"1234.56"` (ponto
+    decimal, comum em exportação de app) virava **123456**, e coluna **"Tipo" =
+    Despesa com valor positivo** entrava como **receita**. Os dois estão travados
+    no eval, junto com a **regressão zero** contra a cópia congelada do parser
+    antigo nos extratos de banco que já funcionavam.
+  - Cabeçalho é **procurado** nas 20 primeiras linhas (app exporta título e
+    período antes da tabela); entrada/saída em colunas separadas; "Tipo" só
+    decide o sinal se o CONTEÚDO for despesa/receita (não "Pix"/"Cartão").
+  - ⚠️ Data do Excel chega como **meia-noite UTC** — ler com `getDate()` local
+    jogaria tudo pro dia anterior no Brasil. Conferido com `.xlsx` real.
+  - CSV salvo pelo Excel em português vem em **Windows-1252**: tenta UTF-8 estrito
+    e cai pro 1252 (antes, "Descrição" virava "Descri��o").
+- **Importar FATURA de cartão (OFX/CSV/PDF) — nov/2026, relato com 3 defeitos:**
+  - ⚠️ **"0 importadas" no OFX:** a tela abre com a CONTA CORRENTE escolhida; a
+    fatura entrou lá, e a reimportação no cartão foi descartada inteira — o
+    FITID é conferido no GRUPO inteiro, e a prévia só procurava repetidos na
+    conta escolhida. Hoje: a prévia acha o FITID em qualquer conta e diz onde
+    está, com "Mover para <conta>" (`mover_fitids` no `POST /transacoes/bulk`,
+    `services/importacaoExtrato.js`, `eval:importacao-extrato` — só importado,
+    sem `of_tx_id`, sem mexer em saldo); a conta pode ser trocada NA REVISÃO
+    (reanalisa o arquivo); arquivo de cartão (`<CCSTMTRS>`, cabeçalho
+    `date,title,amount`, PDF com "fatura") numa conta que não é cartão avisa, e
+    com UM cartão só e conta não escolhida à mão vai sozinho pro cartão. O aviso
+    final diz importadas / movidas / puladas.
+  - ⚠️ **CSV do Nubank:** cabeçalho em inglês (`title` não era descrição → tudo
+    "Transação importada") e **compra POSITIVA** — lida como extrato, toda compra
+    viraria RECEITA. `analisarTabela`: arquivo de cartão (conta destino cartão ou
+    cabeçalho do Nubank) com ≥70% positivos → positivo = gasto. "Tipo" e
+    Entrada/Saída mandam sobre a regra. Fora do cartão nada muda (eval §6).
+  - ⚠️ **PDF:** a fatura usa "14 OUT" e o leitor só entendia "14/10" → zero
+    linhas → a tela dizia "PDF como imagem". `importar-pdf.ts` lê mês escrito
+    (abreviado ou inteiro, seguido de pausa — "LOJA 2 MARIAS" não vira 2/mar),
+    menos tipográfico (−R$) e tira "•••• 1234". `motivoPdfSemLancamentos`: só
+    diz "imagem" quando não há texto. ⚠️ Sem amostra real de PDF do Nubank: a
+    regra cobre o formato conhecido, não foi conferida com o arquivo dele.
+  - Pagamento da fatura dentro da fatura ("Pagamento recebido") fica DESMARCADO
+    na revisão (`ehPagamentoDaFatura`): pagar a fatura não é receita.
+- **Dívidas com imagem** (migration **088** `divida_imagem`): mesma organização por foto que já existia em metas.
+- **Fix do checkup de hábitos** (`app/grow/habitos/page.tsx`): marcar rápido 2 hábitos perdia um. Causa: otimista com `revalidate:false` sem reconciliar. Fix = **revalidação debounced (600ms)** no `finally` do toggle. Esse é o padrão pra qualquer toggle rápido.
+
+---
+
+## Lembrete de compromisso a cada MINUTO (nov/2026)
+
+Terceiro relato de "não recebi o lembrete" (aviso marcado pra 18:50, chamado
+às 18:54). As correções de set/out mexeram na supressão pelo briefing; a causa
+agora era o intervalo: o JOB 1J rodava de 15 em 15 e o aviso saiu às 19:00
+(a Meta confirma a entrega). 32 de 232 lembretes com hora tinham gatilho fora
+do quarto de hora. ⚠️ O node-cron 4 só executa no segundo :00 — disparo 1 s
+atrasado PULA a rodada.
+
+- Hoje: a cada minuto + `noOverlap`, reserva atômica
+  (`update … eq lembrete_enviado false select`), recusa provada da Meta desfaz a
+  marca e tenta até 3x, try por compromisso. Regra de tempo em
+  `services/lembreteCompromisso.js`; `eval:lembrete-compromisso` roda o cron.
+- **Provar se um aviso saiu:** `/webhook/meta/diag?key=…&metricas=<modelo>&meiahora=AAAA-MM-DD`
+  (métricas da Meta por modelo e por meia hora). O envio não tem outro rastro.
+- ⚠️ Briefing matinal só sai com item no dia, e a tela promete "toda manhã"
+  (70% de quem liga não recebeu nada em 3 dias medidos) — decisão pendente.
+
+## Agenda: conta fixa PAGA aparece como paga (out/2026)
+
+Pedido de cliente (Fábio): conta paga antes do vencimento seguia na Agenda
+como se fosse a pagar. Medido: as **362** contas fixas pagas em outubro
+apareciam todas em aberto.
+
+- ⚠️ **A Agenda tinha a 4ª cópia da pergunta "esta conta já foi resolvida?"**
+  — só o dia do vencimento, mês a mês (`ocorrenciasMensais`), sem baixa,
+  pulo, adiamento nem frequência. Hoje a regra é **fonte única** em
+  `sora-backend/src/services/ocorrenciasFixas.js`, usada pelo `agendaFeed` E
+  pelo "o que tenho pra pagar" do WhatsApp (de onde foi extraída).
+- **Paga não some:** o evento vem com `pago: true` e a tela mostra
+  **"✓ Paga" / "✓ Recebida"** (ícone + rótulo, card esmaecido). Pulada some;
+  adiada vai pra data nova com "adiada"; semanal sai toda semana; conta
+  encerrada (`data_fim`) para de aparecer.
+- ⚠️ **Falha de leitura de baixa/ajuste → aparece como antes (em aberto).**
+  Marcar "paga" ou esconder por falta de dado é o erro que não se perdoa.
+- ⚠️ **O dedup do fim do feed fundia a adiada com a do mês seguinte** (mesmo
+  título, dia e valor) e escondia a ainda não paga. A chave ganhou `pago` e o
+  id da adiada (nas outras fontes os campos não existem — chave igual).
+- `eval:ocorrencias-fixas` (backend): "a pagar" comparado com a cópia
+  congelada da lógica antiga em 4.000 casos; Agenda com banco falso; 17/18
+  mutações mortas. Simulação só leitura na base: nenhuma conta em aberto some
+  sem motivo (as que saem: antes de a conta existir, encerrada, semanal
+  redistribuída, pulada, adiada).
+
+## Agenda: a IA reescrevia a DATA do compromisso (set/2026)
+
+Relato de cliente: marcou consulta pra **25/09** pelo WhatsApp e a Sora salvou
+**24/09** — respondendo "Marquei!" com cara de sucesso.
+
+⚠️ **O parser local NÃO tinha bug** — perdi uma rodada inteira procurando ali.
+`parseDataPt` acerta "25/09" em qualquer fuso de servidor (é noon-anchored de
+propósito). O erro estava no caminho que só roda **quando o parser local não
+reconhece a frase**.
+
+- **Como se chega lá:** `pareceCompromisso` exige verbo no começo ("marca…") OU
+  uma palavra do catálogo (consulta/médico/dentista/reunião…). **"Dr.Aluísio
+  Cardiologista, 25/09 às 10:00" não tem nenhum dos dois** — "cardiologista"
+  não está na lista. Aí `handleGrow` percorre a cascata inteira sem casar nada
+  e cai no **fallback de IA** (`interpretarGrowComando` em `ia.js`), que traduz
+  a frase num comando canônico e **reexecuta `handleGrow` com ele**.
+- **A causa:** a IA devolveu `"marca Dr.Aluísio Cardiologista QUINTA 10h"` —
+  converteu a data numérica em dia da semana e **errou a conta** (25/09/2026 é
+  SEXTA). O parser local então calculou a próxima quinta, 24/09, corretamente.
+  Cada peça certa, resultado errado.
+- ⚠️ **O prompt pedia isso sem querer:** *"mantenha o dia em palavras
+  (amanhã/terça/dia 20)"* + o único exemplo de agenda usando **"quinta"**. Pra
+  uma entrada JÁ numérica, "manter em palavras" só se faz convertendo — e
+  converter dd/mm em dia da semana é aritmética de calendário, onde LLM falha.
+- ⚠️ **PROMPT NÃO É GARANTIA, e isso foi MEDIDO:** `"Dr. Aluísio"` (com espaço)
+  devolvia `"dia 25"` ✓ e `"Dr.Aluísio"` (sem espaço) devolvia `"quinta"` ✗ —
+  a mesma data, **um caractere** de diferença. Por isso a correção tem 3
+  camadas, e a que garante é código:
+  1. regra explícita de COPIAR a data como veio (número→número, palavra→palavra);
+  2. few-shot com data **numérica** (antes o modelo só tinha exemplo com dia da semana);
+  3. **`preservarDataOriginal`** (`handlers/grow.js`): data explícita escrita
+     pela pessoa (25/09, "dia 25") **vence** o comando da IA. Cobre também a IA
+     **PERDER** a data — sem isso o `dataISO = dt ? dt.iso : isoD(new Date())`
+     joga o compromisso pra **hoje**, em silêncio.
+- ⚠️ **Data RELATIVA fica de fora da trava de propósito** ("amanhã", "terça"):
+  ali a IA só repassa a palavra e quem faz a conta é o parser local. Trava
+  ampla demais brigaria com o caminho que funciona — travado no eval §5.
+- Medido depois: **14/14** no modelo real. `npm run eval:agenda-data-ia`
+  (5 mutações, 5 mortas). O eval **não chama a OpenAI**: o comando que a IA
+  devolveu entra como dado fixo, pra ser determinístico e de graça.
+
+> **Lacuna conhecida (não corrigida):** o catálogo de palavras da agenda é
+> curto — "cardiologista", "oftalmologista" etc. não estão nele, e é por isso
+> que a frase cai no fallback de IA em vez do parser local. Ampliar a lista
+> reduziria o uso da IA nesse caminho, mas não era a causa do bug.
+
+### Compromisso de MAIS DE UM DIA (nov/2026) — migration 204
+
+Pedido de cliente (Tatiane): um evento de dois dias seguidos teve de ser
+cadastrado duas vezes. `compromissos.data_fim` (opcional); **`data` segue
+sendo o INÍCIO** — lembrete (JOB 1J), briefingCobre e Planejamento Semanal
+olham `data`, então o lembrete sai antes do 1º dia e nada disso mudou.
+
+- Regra única: `sora-backend/src/services/compromissoPeriodo.js`
+  (`eval:compromisso-periodo`, 89 verificações, 21/21 mutações; roda feed,
+  rotas e o handler do WhatsApp reais). Até 60 dias; fim igual ao início =
+  um dia (`data_fim` nulo; o CHECK do banco exige fim > início).
+- ⚠️ **NENHUMA CONSULTA FILTRA POR `data_fim`.** Quem busca pede `data` desde
+  `inicioDaBusca(de)` (59 dias antes) e filtra no código — evento que começou
+  antes da janela aparece, e nada quebra antes da 204.
+- **Feed:** um evento POR DIA com `periodo: { dia, total, inicio, fim }` e o
+  mesmo `raw`; evento de um dia sai IGUAL a antes (mesmo id `comp-<id>`,
+  sem `periodo` — travado no eval). Briefing: "(dia 2 de 2)".
+- **Rotas:** POST só manda a coluna quando há fim; PUT que muda só o início
+  MANTÉM a duração (`fimAoMoverInicio`). Sem a 204: um dia grava como
+  sempre (o PUT tenta de novo sem a coluna); "até" → 503 sem jargão.
+- **WhatsApp:** "marca X de 27 a 28/11", "dias 27 e 28/11", "do dia 27 ao dia
+  30", "dia 27 a 29 de novembro". ⚠️ Exige sinal de DATA (mês ou "dia"):
+  "reunião de 9 a 11" segue horário; "dias 10 e 20" são dois dias soltos;
+  "a 30 minutos"/"2 a 3 pessoas" não viram período. `preservarDataOriginal`
+  impede a IA de resumir o período num dia. "minha agenda" mostra o evento
+  UMA vez ("até sáb, 28/11" / "dia 2 de 3, até…").
+- **Painel:** "Mais de um dia" + "Termina em" no formulário (mudar o início
+  leva o fim junto), selo "Dia 1 de 2 · até 28/11", excluir apaga o evento
+  inteiro; contagem da semana e "Próximos eventos" do dashboard contam UMA vez
+  (`lib/agenda-periodo.ts`, `eval:agenda-periodo` compara o "até" com o
+  backend em 88 casos).
+- Fora (anotado): Planejamento Semanal recebe só o 1º dia de evento com hora.
+- Testado em produção sem a 204 (API + tela); a parte com a 204 só depois de
+  rodar (script pronto: `teste-agenda-prod.mjs` no scratchpad da sessão).
+
+### Aniversários e datas comemorativas (nov/2026) — migration 205
+
+Pedido de cliente (Tatiane): aba na Agenda com datas que se repetem todo ano,
+lembrete UMA SEMANA antes (presente) e NO DIA. Tabela `aniversarios` (dia +
+mês + ano opcional pra idade; tipo aniversario/casamento/data; ideia de
+presente vai no aviso da semana). Pessoal (`user_id`), RLS ligada.
+
+- Regra: `sora-backend/src/services/aniversarios.js` (`eval:aniversarios`,
+  77 verificações, 25/25 mutações) + `lib/aniversarios.ts` no front (eval
+  compara 2.125 casos com o backend). ⚠️ 29/02 cai em 28/02 em ano comum.
+  Nascimento no futuro é recusado. Título sem "da/do" ("Aniversário: Ana").
+- **JOB 1U** (a cada 30 min, 9h–22h SP): lê SÓ as datas de hoje e de daqui a
+  7 dias (`paresDoDia`, inclui o 29/02 quando é 28/02 de ano comum). Cada aviso
+  sai UMA vez por ano (`aviso_semana_ano`/`aviso_dia_ano`, reserva atômica
+  antes de enviar); recusa provada da Meta desfaz a marca, falha ambígua não
+  repete. "No dia" com briefing ligado fica com o briefing (exceto data criada
+  hoje). Usa o modelo do lembrete de compromisso (`loki.compromissos`, já
+  aprovado) com `direto: true`.
+- Feed da Agenda: fonte `aniversario` (todo ano, `anos` = "faz 30 anos"),
+  `editavel: false` — a tela abre o formulário próprio pelo `source`. Briefing
+  mostra 🎂. "Só compromissos" mantém aniversários (`PESSOAIS`).
+- Tela: aba "Aniversários" (`components/agenda/Aniversarios.tsx`, portal),
+  botão do topo vira "Nova data" nela; mudar a data no PUT zera as marcas do
+  ano. Sem a 205: lista `liberado: false`, criar 503 sem jargão, cron calado.
+- Testado: evals + tela em produção com o servidor SIMULADO (backend estava
+  suspenso na Render). Falta o teste ponta a ponta depois da 205.
+- Fora (anotado): criar aniversário pelo WhatsApp ("marca aniversário da Ana
+  dia 5/12" ainda vira compromisso de um dia) e listá-los no "minha agenda".
+
+### Título do compromisso: grafia da pessoa e sem o "dia" (nov/2026)
+
+Relato (Bruno): "marca Reunião com Pedro dia 18/11 as 8h" salvava
+"Reunião com pedro dia". `eval:agenda-titulo` (handler real, 15/16 mutações).
+
+- O reconhecimento continua todo em minúsculas (dezenas de regexes dependem
+  disso). Só no fim `tituloCompromisso(base, dt, hr, grafia)` devolve a
+  grafia: `grafiaPorPalavra` (`services/descricaoTx.js`). Trecho contínuo →
+  fatia original, com pontuação ("Dr. Carlos"); data no meio → palavra a
+  palavra. Pelo fallback de IA, `opts.original` (a frase da pessoa) vence o
+  comando que a IA devolveu. Inicial maiúscula só se a 1ª palavra está toda
+  minúscula ("iPhone" fica).
+- Sai junto da data o que está COLADO nela ("dia", "no/na/pro/até",
+  "próxima", "feira", "que vem") e o "às" da hora, por PALAVRA INTEIRA — a
+  remoção por pedaço fazia "qua" (quarta) apagar o miolo de "quadra".
+- **"dia N de mês"** lê o mês (antes "dia 5 de janeiro" em novembro = 5/12;
+  sem ano, a próxima vez que a data acontece). Só o formato COM "dia": ele já
+  era data, então nenhuma frase muda de rumo (agenda × tarefa × nota) — o
+  eval compara com a cópia congelada do parser antigo em 1.050 frases. "5 de
+  dezembro" sem "dia" segue não sendo data ("Rua 25 de Março").
+- Tarefa já usava a frase original — só a Agenda perdia a grafia.
