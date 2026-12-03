@@ -981,3 +981,22 @@ blocked_amount ................. R$     0,00
 `has_reserved_balance` e as somas prontas. Use quando o saldo divergir do app do
 banco. O modo **completo** faz ~40 chamadas e estoura o timeout no par
 Vercel + Render free — daí os focos `cartoes` e `saldo`.
+
+## "Não consigo conectar" = limite de conexões do vitalício (03/12/2026)
+
+Relato (Tatiane): "não consigo conectar minha segunda conta do Inter PJ".
+
+- Ela é **vitalícia** com 2 conexões avulsas pagas → limite 2 (`acessoOpenFinance`:
+  vitalício não tem franquia, o limite é `of_conexoes_pagas`), e as 2 estavam em
+  uso (Itaú + Inter PJ). O `/conectar` recusa com 409 `limite_conexoes` e **não
+  grava linha** — não fica rastro no banco, só no log do Render.
+- O texto da tela dizia "Seu plano Premium permite 2… faça upgrade" (o Premium dá
+  3 e vitalício não tem upgrade). Agora, pra vitalício: "Você tem N conexões de
+  banco contratadas… Contrate mais uma logo abaixo" (no iPhone, só "desconecte").
+- ⚠️ Um consentimento pode cobrir **mais de uma conta** do mesmo banco; recurso
+  `ACCOUNT:UNAVAILABLE` (diag `&consent=`) = o banco não compartilha aquela conta
+  (doc: UNAVAILABLE indica encerramento; TEMPORARILY_ é que volta sozinho).
+  Outra empresa (outro CNPJ) exige OUTRO consentimento = outra vaga.
+- Itaú: alerta da Polp de 29/11 ("atualização dos consentimentos Itaú e Itaú
+  Empresas interrompida desde 27/11, sem previsão"; criar consentimento Itaú
+  suspenso). Em 03/12 ainda sem alerta de normalização; não reconectar.

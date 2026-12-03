@@ -315,9 +315,16 @@ export default function OpenFinancePage() {
 
   function abrirPicker() {
     if (noLimite) {
-      setErro(
-        `Seu plano ${PLANO_LABEL[plano] || ''} permite ${limiteConexoes} ${limiteConexoes === 1 ? 'conexão' : 'conexões'} de banco. ` +
-        'Desconecte um banco pra trocar, ou faça upgrade pra conectar mais.',
+      // ⚠️ VITALÍCIO não tem franquia: o limite dele é o que CONTRATOU. Dizer
+      // "seu plano Premium permite 2" (o Premium dá 3) e "faça upgrade" (não há
+      // upgrade pra quem é vitalício) mandava a pessoa pro lugar errado —
+      // chamado de 03/12/2026, que leu isso como "não consigo conectar".
+      const n = `${limiteConexoes} ${limiteConexoes === 1 ? 'conexão' : 'conexões'}`;
+      setErro(perfil?.vitalicio
+        ? `Você tem ${n} de banco contratada${limiteConexoes === 1 ? '' : 's'}, e ${limiteConexoes === 1 ? 'ela já está' : 'todas já estão'} em uso. ` +
+          (ehIos ? 'Desconecte um banco pra trocar.' : 'Contrate mais uma logo abaixo, ou desconecte um banco pra trocar.')
+        : `Seu plano ${PLANO_LABEL[plano] || ''} permite ${n} de banco. ` +
+          'Desconecte um banco pra trocar, ou faça upgrade pra conectar mais.',
       );
       return;
     }
