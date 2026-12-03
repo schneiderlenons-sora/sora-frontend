@@ -342,3 +342,18 @@ RECRIAÇÃO.** A rota `DELETE /wallets/:id` não tem trava nenhuma pra ela.
 - ⚠️ **Três condições estreitas**: a carteira precisa estar **sem lançamento**,
   **zerada** e **não ser a única do grupo**. Quem usa "Dinheiro" como conta de
   verdade tem saldo ou lançamento e nunca é tocado.
+
+## Limite mensal por categoria é HERDADO (dez/2026)
+
+- Chamado: "as metas por categoria somem no mês seguinte". Cada linha mensal de
+  `category_limits` vale do mês dela em diante, até outra da mesma categoria.
+  Régua em `services/limites.js` (`limitesDoMes`), porte em
+  `lib/limite-heranca.ts` (`eval:limites` lá, `eval:limite-heranca` aqui).
+- ⚠️ **Apagar não é `delete`:** grava no mês uma linha com teto 0
+  (`removerLimite`). Um `delete` faria o teto anterior voltar. Pausado
+  (`ativo:false`) é herdado pausado.
+- ⚠️ Herança só a partir de **2026-11** (antes, apagado não deixava rastro).
+  Anual não é herdado. Na visão do ano, mês futuro mostra só o gravado nele.
+- Aviso do WhatsApp: um por mês; ao avisar um teto herdado, nasce a linha do mês
+  (`marcarAlertaEnviado`). Sem migration.
+- ⚠️ Nunca filtrar `mes_referencia` mensal direto: usar `buscarLimitesDoMes`.

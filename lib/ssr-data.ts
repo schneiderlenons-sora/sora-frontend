@@ -1,4 +1,5 @@
 import { supabaseAdmin } from '@/lib/supabase-admin';
+import { limitesDoMes, INICIO_HERANCA } from './limite-heranca';
 import { ehPagamentoFatura, ehPagamentoFaturaLegado, ehAjusteSaldo } from './categorizar';
 import { proximoVencimento, hojeSP } from './vencimento-divida';
 import { normalizarMoeda, casasDaMoeda } from './moeda';
@@ -326,18 +327,20 @@ export async function categoriasDireto(grupoId: string) {
 
 // Porte fiel de GET /api/limites/:phone (routes/limites.js).
 export async function limitesDireto(grupoId: string, mes: string, userId: string) {
+  const piso = mes < INICIO_HERANCA ? mes : INICIO_HERANCA;
   const [{ data: user }, { data: limites }] = await Promise.all([
     supabaseAdmin.from('users')
       .select('meta_mensal, meta_mensal_ativo, meta_mensal_alerta_ativo, meta_mensal_alerta_pct')
       .eq('id', userId).maybeSingle(),
-    supabaseAdmin.from('category_limits').select('*').eq('grupo_id', grupoId).eq('mes_referencia', mes),
+    supabaseAdmin.from('category_limits').select('*').eq('grupo_id', grupoId)
+      .gte('mes_referencia', piso).lte('mes_referencia', mes),
   ]);
   return {
     meta_mensal:              (user as any)?.meta_mensal || 0,
     meta_mensal_ativo:        (user as any)?.meta_mensal_ativo ?? true,
     meta_mensal_alerta_ativo: (user as any)?.meta_mensal_alerta_ativo ?? true,
     meta_mensal_alerta_pct:   (user as any)?.meta_mensal_alerta_pct ?? 80,
-    categorias:               limites || [],
+    categorias:               limitesDoMes(limites, mes),
   };
 }
 

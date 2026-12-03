@@ -67,6 +67,23 @@ function anoDeReferencia(linhas: string[], hoje: Date): number {
   return hoje.getFullYear();
 }
 
+// ⚠️ BANCO INTER: a fatura tem a coluna "Beneficiário", que vazia sai como um
+// traço solto antes do valor ("SERTAO - R$ 34,68"); crédito vem com "+". Lido
+// como sinal negativo, TODA compra virava Recebimento e sumia dos gastos e da
+// fatura (chamado de 02/12/2026).
+const RE_COLUNAS_INTER = /movimenta[cç][aã]o\s+benefici[aá]rio/i;
+const RE_TRACO_SOLTO = /\s[-−–]\s+(?:\+\s*)?R\$\s*[\d.]+,\d{2}$/;
+
+/** O traço antes do valor é coluna vazia (e não sinal) neste PDF? */
+function tracoEhColuna(linhas: string[]): boolean {
+  if (linhas.some((l) => RE_COLUNAS_INTER.test(l))) return true;
+  if (!pdfEhFatura(linhas)) return false;
+  // Sem o cabeçalho: numa FATURA, quase tudo "negativo" não é crédito.
+  const lancs = linhas.map((l) => String(l || '').replace(/\s+/g, ' ').trim())
+    .filter((l) => !KW_IGNORAR.test(l) && dataDaLinha(l) && /\d,\d{2}$/.test(l));
+  return lancs.length >= 3 && lancs.filter((l) => RE_TRACO_SOLTO.test(l)).length / lancs.length >= 0.7;
+}
+
 /**
  * PURA. Linhas de texto do PDF → lançamentos. Uma linha vira transação só
  * quando tem DATA **e** VALOR **e** uma descrição real entre os dois.
@@ -79,6 +96,7 @@ export function parsePdfLinhas(linhas: string[], hojeISO?: string): TxParsed[] {
   const hojeStr = isoDia(hoje);
   const anoRef = anoDeReferencia(linhas || [], hoje);
   const out: TxParsed[] = [];
+  const colunaInter = tracoEhColuna(linhas || []);
 
   for (const raw of linhas || []) {
     const linha = String(raw || '').replace(/\s+/g, ' ').trim();
@@ -99,6 +117,7 @@ export function parsePdfLinhas(linhas: string[], hojeISO?: string): TxParsed[] {
     const desc = linha.slice(md.fim, fimDesc)
       .replace(/\s+/g, ' ').trim()
       .replace(/^(?:[•*·]{2,}\s*\d{4}\s*)/, '')
+      .replace(/(?:\s+[-−–+])+$/, '')                  // coluna vazia / sinal solto
       .replace(/^[-–−·.\s]+|[-–−·.\s]+$/g, '');
     if (desc.length < 2 || !/[a-zA-ZÀ-ÿ]/.test(desc)) continue;  // sem texto real → pula
 
@@ -114,9 +133,12 @@ export function parsePdfLinhas(linhas: string[], hojeISO?: string): TxParsed[] {
 
     // Tipo: compra (Gasto) por padrão; crédito/estorno/pagamento ou valor
     // negativo/sufixo "C" vira Recebimento (não conta como gasto).
-    const negativo = !!ultimo[1];
+    // O que vem antes do número: é onde moram o traço e o "+".
+    const antes = linha.slice(0, fimDesc + ultimo[0].indexOf(ultimo[2]));
+    const mais = colunaInter && /\+\s*(?:R\$)?\s*$/.test(antes);
+    const negativo = !!ultimo[1] && !(colunaInter && /\s[-−–]\s+(?:R\$)?\s*$/.test(antes));
     const credito = (ultimo[3] || '').toUpperCase() === 'C' || KW_CREDITO.test(desc);
-    const tipo: 'Gasto' | 'Recebimento' = (negativo || credito) ? 'Recebimento' : 'Gasto';
+    const tipo: 'Gasto' | 'Recebimento' = (negativo || credito || mais) ? 'Recebimento' : 'Gasto';
 
     out.push({ data: dataISO, observacao: desc.slice(0, 120), valor: valorNum, tipo });
   }

@@ -445,3 +445,13 @@ Relato (Bruno): "marca Reunião com Pedro dia 18/11 as 8h" salvava
   eval compara com a cópia congelada do parser antigo em 1.050 frases. "5 de
   dezembro" sem "dia" segue não sendo data ("Rua 25 de Março").
 - Tarefa já usava a frase original — só a Agenda perdia a grafia.
+
+## Fatura do Banco Inter em PDF entrava como receita (dez/2026)
+
+- A coluna "Beneficiário" vazia sai como traço antes do valor
+  (`SERTAO - R$ 34,68`) e era lida como sinal negativo: todas as compras viravam
+  Recebimento e sumiam dos gastos e da fatura. `tracoEhColuna` em
+  `lib/importar-pdf.ts`; crédito no Inter vem com "+" (`eval:importar-pdf` §10).
+- ⚠️ Sem o PDF real do Inter: a regra saiu dos lançamentos gravados.
+- ⚠️ PENDENTE: no Inter a parcela vem com a data da COMPRA ORIGINAL
+  ("Parcela 03 de 11"), então cai na fatura daquele mês, não na atual.
