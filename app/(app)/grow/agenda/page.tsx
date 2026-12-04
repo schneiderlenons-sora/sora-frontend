@@ -21,6 +21,7 @@ import type { Aniversario } from '@/lib/aniversarios';
 import {
   validarPeriodo, moverFim, somarDias, duracaoEmDias, umPorEvento, chaveDoEvento, rotuloDoDia, diaMes, MAX_DIAS,
 } from '@/lib/agenda-periodo';
+import { movimentacoesPorDia } from '@/lib/agenda-movimentacoes';
 
 const BRAND = 'hsl(var(--primary))';
 const STORAGE_KEY = 'sora-grow-agenda-view';
@@ -480,19 +481,15 @@ function ViewMes({ eventos, onAbrir, onDelete, onNovoNoDia }: any) {
   // receitas). Agenda vira chip/card; transação vira total do dia + lista no detalhe.
   const { porDiaAgenda, txPorDia } = useMemo(() => {
     const ag: Record<string, any[]> = {};
-    const tx: Record<string, { gasto: number; receita: number; net: number; itens: any[] }> = {};
+    const txs: any[] = [];
     for (const e of eventos as any[]) {
-      if (e.source === 'transacao') {
-        const d = (tx[e.data] = tx[e.data] || { gasto: 0, receita: 0, net: 0, itens: [] });
-        if (e.tipo === 'gasto') d.gasto += e.valor || 0; else d.receita += e.valor || 0;
-        d.itens.push(e);
-      } else {
-        (ag[e.data] = ag[e.data] || []).push(e);
-      }
+      if (e.source === 'transacao') txs.push(e);
+      else (ag[e.data] = ag[e.data] || []).push(e);
     }
     Object.values(ag).forEach(l => l.sort(ordenarDia));
-    Object.values(tx).forEach(d => { d.net = d.receita - d.gasto; d.itens.sort((a, b) => (b.valor || 0) - (a.valor || 0)); });
-    return { porDiaAgenda: ag, txPorDia: tx };
+    // Pagamento de fatura e transferência (`neutra`) ficam na lista sem entrar
+    // nas somas: a regra e o porquê estão em lib/agenda-movimentacoes.ts.
+    return { porDiaAgenda: ag, txPorDia: movimentacoesPorDia(txs) };
   }, [eventos]);
 
   const celulas = useMemo(() => matrizMes(refMes.ano, refMes.mes), [refMes]);
@@ -579,8 +576,10 @@ function ViewMes({ eventos, onAbrir, onDelete, onNovoNoDia }: any) {
                     )}
                   </div>
                 )}
-                {/* Total líquido do dia (transações) */}
-                {tx && (
+                {/* Total líquido do dia (transações). Dia só com pagamento de
+                    fatura/transferência não tem total: um "+0" no calendário
+                    leria como receita. */}
+                {tx && (tx.gasto > 0 || tx.receita > 0) && (
                   <div className="mt-auto flex items-center justify-center sm:justify-start px-0.5 pt-0.5">
                     <span className={`text-[9px] sm:text-[10px] font-bold tabular leading-none truncate ${tx.net < 0 ? 'text-red-500' : 'text-emerald-600 dark:text-emerald-400'}`}>
                       {tx.net < 0 ? '−' : '+'}{brlCompact(tx.net, simbolo)}
@@ -656,13 +655,32 @@ function MovimentacoesDoDia({ tx, onAbrir }: any) {
         {tx.itens.map((t: any) => (
           <button key={t.id} onClick={() => onAbrir(t)}
             className="w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg hover:bg-muted/50 transition-colors text-left">
-            <span className="flex items-center gap-2 min-w-0">
-              <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${t.tipo === 'gasto' ? 'bg-red-500' : 'bg-emerald-500'}`} />
-              <span className="text-xs text-foreground truncate">{t.titulo}</span>
-            </span>
-            <span className={`text-xs font-bold tabular flex-shrink-0 ${t.tipo === 'gasto' ? 'text-red-500' : 'text-emerald-600 dark:text-emerald-400'}`}>
-              {t.tipo === 'gasto' ? '−' : '+'}{brl(t.valor)}
-            </span>
+            {t.neutra ? (
+              // Pagamento de fatura / transferência: aparece, mas sem sinal e
+              // sem cor de gasto — a compra já foi contada (chamado de 01/12/2026).
+              <>
+                <span className="flex items-center gap-2 min-w-0">
+                  <span className="w-1.5 h-1.5 rounded-full flex-shrink-0 bg-muted-foreground/50" />
+                  <span className="min-w-0">
+                    <span className="block text-xs text-muted-foreground truncate">{t.titulo}</span>
+                    <span className="block text-[10px] text-muted-foreground/80">não entra no total</span>
+                  </span>
+                </span>
+                <span className="text-xs font-semibold tabular flex-shrink-0 text-muted-foreground">
+                  {brl(t.valor)}
+                </span>
+              </>
+            ) : (
+              <>
+                <span className="flex items-center gap-2 min-w-0">
+                  <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${t.tipo === 'gasto' ? 'bg-red-500' : 'bg-emerald-500'}`} />
+                  <span className="text-xs text-foreground truncate">{t.titulo}</span>
+                </span>
+                <span className={`text-xs font-bold tabular flex-shrink-0 ${t.tipo === 'gasto' ? 'text-red-500' : 'text-emerald-600 dark:text-emerald-400'}`}>
+                  {t.tipo === 'gasto' ? '−' : '+'}{brl(t.valor)}
+                </span>
+              </>
+            )}
           </button>
         ))}
       </div>

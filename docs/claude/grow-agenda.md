@@ -455,3 +455,18 @@ Relato (Bruno): "marca Reunião com Pedro dia 18/11 as 8h" salvava
 - ⚠️ Sem o PDF real do Inter: a regra saiu dos lançamentos gravados.
 - ⚠️ PENDENTE: no Inter a parcela vem com a data da COMPRA ORIGINAL
   ("Parcela 03 de 11"), então cai na fatura daquele mês, não na atual.
+
+## Movimentações do dia × pagamento de fatura (04/12/2026)
+
+Relato (Renato): "comprei 100 no crédito, registrei 'paguei a fatura', e a
+agenda mostra débito de 200" (dia dele: Agenda −4.199,04 × Transações −2.474,52).
+
+- O feed (`services/agendaFeed.js`, fonte 8, `incluirTransacoes`) somava TODA
+  transação, inclusive pagamento de fatura (`transferencia=true`): a compra no
+  cartão entrava e o pagamento dela também.
+- Agora cada evento sai com `neutra` = `ehTransferencia` de
+  `resumoTransacoes.js` (a MESMA regra do resumo: fatura, transferência, ajuste
+  de saldo, "não considerar"), e as arquivadas ficam de fora (backend ed1c6c2).
+- Tela: `lib/agenda-movimentacoes.ts` (`eval:agenda-movimentacoes`) soma só o
+  que não é neutro; a linha neutra continua na lista, cinza, "não entra no
+  total". Dia só com neutras não mostra total na célula do calendário.
