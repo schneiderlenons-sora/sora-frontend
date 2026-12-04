@@ -89,6 +89,9 @@ export function EmpresaProvider({ children }: { children: React.ReactNode }) {
             recarregar();
             trocar(e); // empresa recém-criada já vira a ativa — é o que ele quer ver
           }}
+          // A lista volta sem ela; a empresa ativa cai sozinha na próxima
+          // (a escolhida/salva não é mais encontrada → a primeira da lista).
+          onExcluida={() => { setCadastro(undefined); recarregar(); }}
         />
       )}
     </EmpresaCtx.Provider>

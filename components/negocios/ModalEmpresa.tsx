@@ -16,11 +16,12 @@ const V = 200;
 const OUT = 256;
 
 export default function ModalEmpresa({
-  empresa, onClose, onSalvo,
+  empresa, onClose, onSalvo, onExcluida,
 }: {
   empresa?: Empresa | null;      // ausente = criar
   onClose: () => void;
   onSalvo: (e: Empresa) => void;
+  onExcluida?: () => void;
 }) {
   const editando = !!empresa?.id;
 
@@ -32,6 +33,29 @@ export default function ModalEmpresa({
 
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState('');
+
+  // ── Excluir (arquiva no servidor: o histórico fica guardado) ──
+  // Chamado de 04/12/2026 (Sebastião): "não tem nenhuma ferramenta dizendo
+  // apagar ou excluir". A rota existia, a tela nunca a chamou. Só o DONO vê
+  // (o servidor também recusa o resto); `dono` ausente = payload antigo, que
+  // só trazia as próprias empresas.
+  const podeExcluir = editando && empresa?.dono !== false;
+  const [confirmarExclusao, setConfirmarExclusao] = useState(false);
+  const ocupado = salvando;
+
+  async function excluir() {
+    if (salvando || !empresa?.id) return;
+    setErro('');
+    setSalvando(true);
+    try {
+      await api.negocios.empresas.arquivar(empresa.id);
+      onExcluida?.();
+      onClose();
+    } catch (e) {
+      setErro((e instanceof Error && e.message) || 'Não consegui excluir agora. Tente de novo.');
+      setSalvando(false);
+    }
+  }
 
   // ── Recorte da logo (mesmo padrão das marcas: arrasta + zoom + canvas) ──
   const [srcUrl, setSrcUrl] = useState<string | null>(null);
@@ -262,6 +286,37 @@ export default function ModalEmpresa({
             <input id="emp-cnpj" value={cnpj} onChange={e => setCnpj(e.target.value)}
                    inputMode="numeric" className="input w-full tabular" placeholder="00.000.000/0000-00" />
           </div>
+
+          {podeExcluir && (
+            <div className="rounded-2xl border border-red-200/70 dark:border-red-900/50 p-4">
+              {!confirmarExclusao ? (
+                <button onClick={() => { setErro(''); setConfirmarExclusao(true); }} disabled={ocupado}
+                        className="inline-flex items-center gap-2 h-11 text-sm font-semibold text-red-600 dark:text-red-400 disabled:opacity-60">
+                  <Trash2 size={15} /> Excluir empresa
+                </button>
+              ) : (
+                <div className="space-y-3" role="group" aria-label="Confirmar exclusão da empresa">
+                  <p className="text-sm font-bold text-foreground">Excluir “{empresa?.nome}”?</p>
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    A empresa sai do Sora Negócios, com o caixa, as contas e os relatórios dela, pra você e pra
+                    quem tem acesso. Se uma conta do banco estiver ligada a ela, as movimentações voltam pras
+                    suas finanças pessoais. Não dá pra desfazer por aqui.
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <button onClick={() => setConfirmarExclusao(false)} disabled={ocupado}
+                            className="btn-ghost px-4 h-11 text-sm">
+                      Manter
+                    </button>
+                    <button onClick={excluir} disabled={ocupado}
+                            className="inline-flex items-center gap-2 px-4 h-11 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-bold disabled:opacity-60 transition-colors">
+                      {salvando ? <Loader2 size={15} className="animate-spin" /> : <Trash2 size={15} />}
+                      Sim, excluir
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
 
           {erro && (
             <div role="alert" className="flex items-start gap-2 p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60">
