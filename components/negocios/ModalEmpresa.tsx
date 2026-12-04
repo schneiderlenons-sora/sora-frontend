@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { X, Check, Loader2, AlertCircle, Camera, Trash2, Store, Laptop, Building2 } from 'lucide-react';
 import { api } from '@/lib/api';
 import {
@@ -42,6 +42,12 @@ export default function ModalEmpresa({
   const podeExcluir = editando && empresa?.dono !== false;
   const [confirmarExclusao, setConfirmarExclusao] = useState(false);
   const ocupado = salvando;
+  // A confirmação nasce no fim do formulário: sem rolar até ela, "Sim,
+  // excluir" ficava escondido sob o rodapé fixo. `scroll-mb` desconta o rodapé.
+  const confirmacaoRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (confirmarExclusao) confirmacaoRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [confirmarExclusao]);
 
   async function excluir() {
     if (salvando || !empresa?.id) return;
@@ -295,7 +301,7 @@ export default function ModalEmpresa({
                   <Trash2 size={15} /> Excluir empresa
                 </button>
               ) : (
-                <div className="space-y-3" role="group" aria-label="Confirmar exclusão da empresa">
+                <div ref={confirmacaoRef} className="space-y-3 scroll-mb-28" role="group" aria-label="Confirmar exclusão da empresa">
                   <p className="text-sm font-bold text-foreground">Excluir “{empresa?.nome}”?</p>
                   <p className="text-xs text-muted-foreground leading-relaxed">
                     A empresa sai do Sora Negócios, com o caixa, as contas e os relatórios dela, pra você e pra
@@ -327,7 +333,7 @@ export default function ModalEmpresa({
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-end gap-2 px-5 py-4 border-t border-border bg-muted/20 sticky bottom-0">
+        <div className="flex items-center justify-end gap-2 px-5 py-4 border-t border-border bg-card sticky bottom-0">
           <button onClick={() => !salvando && onClose()} className="btn-ghost px-4 h-11 text-sm">Cancelar</button>
           <button onClick={salvar} disabled={salvando}
                   className="inline-flex items-center gap-2 px-5 h-11 rounded-xl text-white text-sm font-bold disabled:opacity-60 transition-opacity"

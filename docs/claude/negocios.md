@@ -185,3 +185,18 @@ só naquele dia, todas com data e conta certas) — a tela é que não a mostrav
   (`/indicadores` → `contas`) — decisão do dono.
 - ⚠️ `VendasDigital` (`app/negocios/vendas/page.tsx`) e o seletor de período do
   Painel digital seguem com o mês fixado ao abrir (fora do relato).
+
+## Excluir empresa (04/12/2026)
+
+Relato (Sebastião): "não tem nenhuma ferramenta dizendo apagar ou excluir".
+
+- A rota `DELETE /api/negocios/empresas/:id` existia (arquiva: `ativa=false`,
+  histórico guardado, só o DONO) e `api.negocios.empresas.arquivar` também,
+  mas NENHUMA tela chamava. Agora: botão "Excluir empresa" no modal Editar
+  empresa (`ModalEmpresa`, só com `dono !== false`), confirmação no próprio
+  modal; a lista recarrega e a empresa ativa cai na próxima sozinha.
+- ⚠️ Antes de arquivar, a rota solta as contas ligadas ao banco
+  (`aplicarForaDoPessoal(false)` + `wallet_id=null`, igual ao DELETE
+  /contas/:id). Sem isso a carteira "só da empresa" sumia do pessoal E do
+  Negócios (backend da62737).
+- Não há "restaurar" na tela: volta só pelo banco (`ativa=true`).
