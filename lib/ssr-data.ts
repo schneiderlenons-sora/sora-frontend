@@ -2,6 +2,7 @@ import { supabaseAdmin } from '@/lib/supabase-admin';
 import { limitesDoMes, INICIO_HERANCA } from './limite-heranca';
 import { ehPagamentoFatura, ehPagamentoFaturaLegado, ehAjusteSaldo } from './categorizar';
 import { proximoVencimento, hojeSP } from './vencimento-divida';
+import { usaValorPago, saldoDaDivida, proximaParcela } from './saldo-divida';
 import { normalizarMoeda, casasDaMoeda } from './moeda';
 
 // =============================================================================
@@ -357,28 +358,36 @@ export async function dividasDireto(grupoId: string, userId: string) {
   // (não anda parcela). Espelha o GET do backend.
   if (lista.length) {
     const { data: pgs } = await supabaseAdmin.from('divida_pagamentos')
-      .select('divida_id, data_pagamento, tipo')
+      .select('divida_id, data_pagamento, tipo, valor')
       .in('divida_id', lista.map((d) => d.id))
       .neq('tipo', 'juros_atraso');
     const mapa: Record<string, string> = {};
+    // Pago a mais/a menos que a parcela — só parcelamento manual (porte de
+    // services/saldoDivida.js `ajustePorDivida`; lib/saldo-divida.ts).
+    const ajuste: Record<string, number> = {};
+    const porId = Object.fromEntries(lista.map((d) => [d.id, d]));
     for (const p of pgs || []) {
+      const pid = (p as any).divida_id;
       const dt = String((p as any).data_pagamento || '').slice(0, 10);
-      if (dt && (!mapa[(p as any).divida_id] || dt > mapa[(p as any).divida_id])) {
-        mapa[(p as any).divida_id] = dt;
+      if (dt && (!mapa[pid] || dt > mapa[pid])) {
+        mapa[pid] = dt;
+      }
+      const d = porId[pid];
+      if (d && usaValorPago(d) && ['parcela', 'antecipacao'].includes((p as any).tipo || 'parcela')) {
+        ajuste[pid] = (ajuste[pid] || 0) + ((Number((p as any).valor) || 0) - (Number(d.valor_parcela) || 0));
       }
     }
-    for (const d of lista) d.ultimo_pagamento = mapa[d.id] || null;
+    for (const d of lista) {
+      d.ultimo_pagamento = mapa[d.id] || null;
+      d.ajuste_pagamentos = Math.round((ajuste[d.id] || 0) * 100) / 100;
+    }
   }
 
   const ativas = lista.filter((d) => d.status === 'ativa' || d.status === 'em_atraso');
-  const total_devido = ativas.reduce((s, d) => {
-    // Espelha routes/dividas.js: saldo do BANCO primeiro (migration 155); a
-    // conta local só entra em dívida manual, que não tem o campo.
-    if (d.saldo_devedor != null) return s + Number(d.saldo_devedor);
-    const restantes = Math.max(0, (d.parcelas_total || 0) - (d.parcelas_pagas || 0));
-    const saldo = restantes * (d.valor_parcela || 0);
-    return s + (saldo || d.valor_total || 0);
-  }, 0);
+  // Espelha routes/dividas.js: saldo do BANCO primeiro (migration 155); a
+  // conta local só entra em dívida manual, que não tem o campo — e, no
+  // parcelamento manual, conta o que foi pago a mais/a menos (saldo-divida.ts).
+  const total_devido = ativas.reduce((s, d) => s + saldoDaDivida(d), 0);
   const total_quitado = lista.filter((d) => d.status === 'quitada').length;
 
   const hojeStr = hojeSP();
@@ -387,10 +396,10 @@ export async function dividasDireto(grupoId: string, userId: string) {
     const v = proximoVencimento(d, hojeStr);
     if (!v) return;
     if (!proxima || v.dias < proxima.dias) {
-      proxima = { divida_id: d.id, titulo: d.titulo, valor: d.valor_parcela, data: v.data, dias: v.dias };
+      proxima = { divida_id: d.id, titulo: d.titulo, valor: proximaParcela(d), data: v.data, dias: v.dias };
     }
   });
-  const parcelas_mes_valor = ativas.reduce((s, d) => s + (d.valor_parcela || 0), 0);
+  const parcelas_mes_valor = ativas.reduce((s, d) => s + proximaParcela(d), 0);
 
   return {
     dividas: lista,

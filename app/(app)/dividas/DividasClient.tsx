@@ -17,6 +17,7 @@ import {
   AlertTriangle, MoreVertical, Bell, BellOff, Trophy, Tag,
 } from 'lucide-react';
 import { tipoDaDivida } from '@/lib/tipos-divida';
+import { usaValorPago, saldoDaDivida, proximaParcela } from '@/lib/saldo-divida';
 import { useValores } from '@/lib/valores-ocultos';
 import BotaoOlhoValores from '@/components/ui/BotaoOlhoValores';
 import { useDinheiro } from '@/lib/moeda-base';
@@ -409,10 +410,12 @@ function DividaCard({ divida, ocultar, delay, onPagar, onEditar, onExcluir, onTo
   // um contrato cuja 1ª parcela ainda nem venceu chega com "11 de 48 pagas".
   // Medido: R$ 28.165,88 aqui contra R$ 9.069,95 que o banco informa.
   //
-  // Dívida manual não tem o campo e segue na conta local, sem mudança.
+  // Dívida manual não tem o campo e segue na conta local, sem mudança —
+  // salvo o PARCELAMENTO manual, que conta o valor pago a mais/a menos
+  // (relato da Tatiane, dez/2026; regra em lib/saldo-divida.ts).
   const saldoDevedor = divida.saldo_devedor != null
     ? Number(divida.saldo_devedor)
-    : restantes * (divida.valor_parcela || 0);
+    : usaValorPago(divida) ? saldoDaDivida(divida) : restantes * (divida.valor_parcela || 0);
 
   const concluida = divida.status === 'quitada';
 
@@ -625,7 +628,7 @@ function DividaCard({ divida, ocultar, delay, onPagar, onEditar, onExcluir, onTo
              <>Próxima parcela <strong>em {proxVenc.dias} dia{proxVenc.dias === 1 ? '' : 's'}</strong>:</>}
             {' '}
             <strong className="text-foreground tabular">
-              {ocultar ? '•••' : fmt(divida.valor_parcela || 0)}
+              {ocultar ? '•••' : fmt(proximaParcela(divida))}
             </strong>
           </p>
         </div>

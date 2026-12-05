@@ -1,7 +1,7 @@
 'use client';
 
-import { useState } from 'react';
-import { X, Loader2, AlertCircle, Check, Receipt, Zap, Calendar, ArrowDownRight, Landmark } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { X, Loader2, AlertCircle, Check, Receipt, Zap, Calendar, ArrowDownRight, Landmark, Search } from 'lucide-react';
 import { api } from '@/lib/api';
 import ContaDebitoSelect from '@/components/ui/ContaDebitoSelect';
 import { useDinheiro, useSimboloMoeda, useMoedaBase } from '@/lib/moeda-base';
@@ -10,6 +10,8 @@ import { useConciliacaoDividas, diaMes } from '@/components/dividas/SugestoesBai
 import type { DebitoEmprestimo } from '@/lib/api';
 // Dia de São Paulo, nunca toISOString (UTC: depois das 21h já é amanhã).
 import { hojeSP } from '@/lib/vencimento-divida';
+// Parcelamento pago a mais: a última parcela é o que sobrou (lib/saldo-divida.ts).
+import { proximaParcela } from '@/lib/saldo-divida';
 
 const TIPOS_PAGAMENTO = [
   { v: 'parcela',       l: 'Parcela',         desc: 'Pagamento mensal regular',     icon: Receipt },
@@ -28,7 +30,8 @@ export default function PagarParcelaModal({ phone, divida, onClose, onSuccess }:
   const fmt = useDinheiro({ entrada: 'ouZero' });
   const simbolo = useSimboloMoeda();
   const moeda = useMoedaBase();
-  const valorPadrao = divida.valor_parcela || 0;
+  // A parcela — ou, num parcelamento manual pago a mais, o que sobrou dele.
+  const valorPadrao = proximaParcela(divida);
   const [valorRaw, setValorRaw] = useState<string>(
     valorPadrao ? String(unidadesDoValor(valorPadrao, moeda)) : ''
   );
@@ -43,17 +46,35 @@ export default function PagarParcelaModal({ phone, divida, onClose, onSuccess }:
   const debitos: DebitoEmprestimo[] = (conc?.debitos || [])
     .filter((d) => !d.ligado_ids?.includes(divida.id))
     .slice(0, 8);
+
+  // ── "Procurar outro lançamento" ─────────────────────────────────────────
+  // A lista acima só traz débitos com CARA de empréstimo. Relato (Tatiane,
+  // dez/2026): o Pix que pagou o parcelamento veio do banco como "Óculos
+  // grau" e nunca aparecia, então não havia como ligar. A busca olha qualquer
+  // débito de conta e só roda quando ela abre (GET /dividas/debitos).
+  const [buscaAberta, setBuscaAberta] = useState(false);
+  const [q, setQ] = useState('');
+  const [achados, setAchados] = useState<DebitoEmprestimo[]>([]);
+  const [buscando, setBuscando] = useState(false);
+  // O item escolhido na busca fica guardado: a lista muda a cada letra.
+  const [escolhidoBusca, setEscolhidoBusca] = useState<DebitoEmprestimo | null>(null);
+
   // Juros de atraso não paga parcela: ali o débito escolhido deixa de valer.
   const txAtivo = tipo === 'juros_atraso' ? null : txId;
-  const debitoEscolhido = debitos.find((d) => d.id === txAtivo) || null;
+  const debitoEscolhido = debitos.find((d) => d.id === txAtivo)
+    || (escolhidoBusca && escolhidoBusca.id === txAtivo ? escolhidoBusca : null);
   // Débito bem maior que a parcela costuma pagar várias dívidas de uma vez
   // (a Cooperforte debita R$ 1.000,08 por três empréstimos).
   const debitoCobreMais = !!debitoEscolhido && valorPadrao > 0 && debitoEscolhido.valor > valorPadrao * 1.05;
 
-  function escolherDebito(d: DebitoEmprestimo) {
-    if (txId === d.id) { setTxId(null); return; }
+  function escolherDebito(d: DebitoEmprestimo, daBusca = false) {
+    if (txId === d.id) { setTxId(null); setEscolhidoBusca(null); return; }
     setTxId(d.id);
+    setEscolhidoBusca(daBusca ? d : null);
     setData(d.data);
+    // Achado na busca: foi ela quem apontou o lançamento, então o valor pago é
+    // o dele (dá pra corrigir no campo).
+    if (daBusca) { setValorRaw(String(unidadesDoValor(d.valor, moeda))); return; }
     // Valor do débito só quando ele É desta parcela (até 5%); senão fica o da
     // parcela, que é a parte desta dívida no débito maior.
     if (valorPadrao > 0 && Math.abs(d.valor - valorPadrao) <= valorPadrao * 0.05) {
@@ -62,6 +83,23 @@ export default function PagarParcelaModal({ phone, divida, onClose, onSuccess }:
   }
   const [loading, setLoading] = useState(false);
   const [erro,    setErro]    = useState('');
+
+  const valorDigitado = valorDasUnidades(parseInt(valorRaw || '0', 10), moeda);
+  useEffect(() => {
+    if (!buscaAberta) return;
+    let vivo = true;
+    const t = setTimeout(async () => {
+      setBuscando(true);
+      try {
+        const r = await api.dividas.debitos(phone, { q: q.trim(), valor: valorDigitado || undefined, divida: divida.id });
+        if (vivo) setAchados((r?.debitos || []).filter((d) => !debitos.some((x) => x.id === d.id)));
+      } catch { if (vivo) setAchados([]); }
+      finally { if (vivo) setBuscando(false); }
+    }, q ? 350 : 0);
+    return () => { vivo = false; clearTimeout(t); };
+    // O valor só ordena a 1ª lista; mudar o valor depois não refaz a busca.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [buscaAberta, q, phone, divida.id]);
 
   const parcelasPagas = divida.parcelas_pagas || 0;
   const parcelasTotal = divida.parcelas_total || 0;
@@ -222,19 +260,26 @@ export default function PagarParcelaModal({ phone, divida, onClose, onSuccess }:
           </div>
 
           {/* Já saiu do extrato? — liga o débito do banco a esta parcela */}
-          {debitos.length > 0 && tipo !== 'juros_atraso' && (
+          {tipo !== 'juros_atraso' && (
             <div>
               <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1 flex items-center gap-1.5">
                 <Landmark size={12} /> Já saiu do extrato?
               </p>
               <p className="text-[11px] text-muted-foreground mb-2 leading-relaxed">
-                Escolha o débito que pagou esta parcela. Ela fica paga sem descontar de novo do saldo.
+                {debitos.length > 0
+                  ? 'Escolha o débito que pagou esta parcela. Ela fica paga sem descontar de novo do saldo.'
+                  : 'Se o pagamento já aparece nos seus lançamentos, ligue-o aqui. A parcela fica paga sem descontar de novo do saldo.'}
               </p>
               <div className="space-y-1.5" role="radiogroup" aria-label="Débito que pagou a parcela">
-                {debitos.map((d) => {
+                {[...debitos.map((d) => ({ d, daBusca: false })),
+                  // O escolhido na busca continua à vista mesmo se a busca mudar.
+                  ...(escolhidoBusca && !achados.some((a) => a.id === escolhidoBusca.id) && txId === escolhidoBusca.id
+                    ? [{ d: escolhidoBusca, daBusca: true }] : []),
+                  ...(buscaAberta ? achados.map((d) => ({ d, daBusca: true })) : []),
+                ].map(({ d, daBusca }) => {
                   const sel = txId === d.id;
                   return (
-                    <button key={d.id} type="button" role="radio" aria-checked={sel} onClick={() => escolherDebito(d)}
+                    <button key={d.id} type="button" role="radio" aria-checked={sel} onClick={() => escolherDebito(d, daBusca)}
                       className={`w-full text-left rounded-xl px-3 py-2.5 min-h-[44px] flex items-center gap-2.5 transition-colors ${
                         sel ? 'bg-primary/10 ring-1 ring-primary/40' : 'bg-muted/30 hover:bg-muted/60'}`}>
                       <span className={`w-4 h-4 rounded-full flex-shrink-0 flex items-center justify-center ${sel ? 'bg-primary' : ''}`}
@@ -255,6 +300,31 @@ export default function PagarParcelaModal({ phone, divida, onClose, onSuccess }:
                   );
                 })}
               </div>
+              {buscaAberta ? (
+                <div className="mt-2">
+                  <div className="relative">
+                    <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
+                    <input
+                      value={q}
+                      onChange={(e) => setQ(e.target.value)}
+                      placeholder="Procurar por nome ou valor"
+                      aria-label="Procurar lançamento"
+                      maxLength={60}
+                      className="input pl-9"
+                    />
+                  </div>
+                  <p className="text-[11px] text-muted-foreground mt-1.5 min-h-[16px]" aria-live="polite">
+                    {buscando ? 'Procurando…'
+                      : achados.length === 0 ? (q ? 'Nada encontrado nos últimos 4 meses.' : 'Nenhum lançamento de conta nos últimos 4 meses.')
+                      : q ? null : 'Os de valor mais perto aparecem primeiro.'}
+                  </p>
+                </div>
+              ) : (
+                <button type="button" onClick={() => setBuscaAberta(true)}
+                  className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline min-h-[32px]">
+                  <Search size={13} /> {debitos.length > 0 ? 'Procurar outro lançamento' : 'Procurar o lançamento'}
+                </button>
+              )}
               {debitoCobreMais && (
                 <p className="text-[11px] text-muted-foreground mt-2 leading-relaxed">
                   Este débito é maior que a parcela. Se ele paga mais de uma dívida, registre aqui só a parte desta

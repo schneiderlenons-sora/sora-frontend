@@ -957,6 +957,15 @@ export const api = {
     // Débitos do extrato que parecem parcelas (sugestões) + débitos recentes de empréstimo (ligar à mão).
     conciliacao: (phone: string) =>
       req<{ sugestoes: SugestaoBaixaDivida[]; debitos: DebitoEmprestimo[] }>(`/api/dividas/conciliacao/${phone}`),
+    // QUALQUER débito de conta (não só os com cara de empréstimo) — só quando a
+    // pessoa abre "Procurar outro lançamento" no Pagar parcela.
+    debitos: (phone: string, p: { q?: string; valor?: number; divida?: string }) => {
+      const qs = new URLSearchParams();
+      if (p.q) qs.set('q', p.q);
+      if (p.valor) qs.set('valor', String(p.valor));
+      if (p.divida) qs.set('divida', p.divida);
+      return req<{ debitos: DebitoEmprestimo[] }>(`/api/dividas/debitos/${phone}?${qs.toString()}`);
+    },
     toggleLembrete: (id: string, body: { phone: string; ativo: boolean }) =>
       req<any>(`/api/dividas/${id}/lembrete`, { method: 'PATCH', body: JSON.stringify(body) }),
     toggleLembretesGlobal: (phone: string, ativo: boolean) =>
