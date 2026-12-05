@@ -1000,3 +1000,26 @@ Relato (Tatiane): "não consigo conectar minha segunda conta do Inter PJ".
 - Itaú: alerta da Polp de 29/11 ("atualização dos consentimentos Itaú e Itaú
   Empresas interrompida desde 27/11, sem previsão"; criar consentimento Itaú
   suspenso). Em 03/12 ainda sem alerta de normalização; não reconectar.
+
+## Aumento de conexão RECUSADO zerava as já pagas e o "contratar" DIMINUÍA (05/12/2026)
+
+Relato (Tatiane, vitalícia, mensal): "só posso 1 conta mesmo pagando cada uma?".
+Linha do tempo no Stripe (04/12): pagava 2 → pediu a 3ª às 22:59 → a cobrança
+proporcional (R$ 4,12) foi recusada (`insufficient_funds`) → assinatura
+`past_due` → o webhook (`gravarConexoesPagas`) ZEROU `of_conexoes_pagas`
+(mensal não ativo = 0) → a tela mostrou 0 → ela tocou em contratar → o POST
+mandou `atual + 1 = 1` → a assinatura DESCEU de 3 pra 1 (23:08) → aviso
+"plano inclui 1, você tem 2". Ela tocou "Manter conectado" duas vezes e voltou
+a 3 (pago com o crédito da redução).
+
+- `past_due`: mantém a quantidade da última fatura PAGA ainda em vigor (criação,
+  ciclo ou aumento já pago), até o fim do período pago
+  (`quantidadePagaEmVigor` em `lib/conexao-of-encerramento.ts`, casos 8 do
+  `eval:conexao-encerramento` com as faturas dela). Nunca acima da quantidade
+  da assinatura; período acabado → 0 como antes.
+- `POST /api/stripe/conexao-of` com assinatura existente: quantidade = a do
+  STRIPE + 1, nunca o número da tela. Com `past_due`/`unpaid`/`incomplete`
+  responde 409 pedindo pra atualizar o cartão ("Gerenciar cobrança").
+- ⚠️ Ficou uma fatura ABERTA dela de R$ 4,12 (in_1Uj8GDQlbb8xkB6tAyzIoECK, a do
+  aumento recusado). Não é cobrança em dobro: o crédito da redução das 23:08
+  já descontou esse valor como se tivesse sido pago.
