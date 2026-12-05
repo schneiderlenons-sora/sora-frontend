@@ -49,3 +49,40 @@ export function decidirEncerramentoConexao({ intervalo, pagoAteMs, quantidadePag
   }
   return { of_conexoes_pagas: 0, of_conexoes_pagas_ate: null };
 }
+
+// =============================================================================
+// PAGAMENTO ATRASADO (`past_due`) DE UM AUMENTO: o que já estava pago continua.
+//
+// RELATO (Tatiane, 04/12/2026, vitalícia, MENSAL): pagava 2 conexões. Pediu a
+// 3ª; a cobrança proporcional (R$ 4,12) foi RECUSADA pelo cartão, a assinatura
+// foi a `past_due` e o webhook ZEROU `of_conexoes_pagas` (a regra acima: mensal
+// não ativo → 0). A tela passou a dizer "você paga 0", ela tocou em contratar,
+// a rota mandou quantidade 1 (0 + 1) e a assinatura DESCEU de 3 pra 1. Daí o
+// aviso "Uma conexão não está mais coberta". Mesma família do caso anual
+// (gilberto/davidson): o aumento que falhou levava junto o que já estava pago.
+//
+// A regra: a quantidade da ÚLTIMA fatura PAGA cujo período ainda não acabou —
+// qualquer motivo (criação, ciclo ou aumento proporcional já pago). Só conta
+// linha de cobrança (valor ≥ 0); o crédito de "Unused time" (negativo) não.
+// Não dá conexão de graça: tudo o que entra foi pago, e só até o fim do
+// período pago (`of_conexoes_pagas_ate`, que `acessoOpenFinance` respeita).
+// =============================================================================
+export type FaturaPaga = {
+  created: number;   // segundos (Stripe)
+  lines: { amount: number; quantity?: number | null; period?: { end?: number | null } | null }[];
+};
+
+export function quantidadePagaEmVigor(faturas: FaturaPaga[], agoraMs: number): { quantidade: number; ateMs: number | null } {
+  const ordenadas = (faturas || []).slice().sort((a, b) => (b.created || 0) - (a.created || 0));
+  for (const f of ordenadas) {
+    let qtd = 0, ate = 0;
+    for (const ln of f.lines || []) {
+      const fim = (Number(ln.period?.end) || 0) * 1000;
+      if (Number(ln.amount) < 0 || !(fim > agoraMs)) continue;
+      const q = Math.floor(Number(ln.quantity) || 0);
+      if (q > qtd) { qtd = q; ate = fim; }
+    }
+    if (qtd > 0) return { quantidade: qtd, ateMs: ate };
+  }
+  return { quantidade: 0, ateMs: null };
+}

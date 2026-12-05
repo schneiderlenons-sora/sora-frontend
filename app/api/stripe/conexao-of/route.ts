@@ -62,14 +62,33 @@ export async function POST(req: NextRequest) {
       const sub = await stripe.subscriptions.retrieve(perfil.of_assinatura_id);
       const item = sub.items.data[0];
       if (item) {
+        // ⚠️ PAGAMENTO PENDENTE: não soma mais nada. Relato (Tatiane, 04/12/2026):
+        // a cobrança do aumento foi recusada; somar de novo só empilha outra
+        // cobrança que vai falhar. Primeiro o cartão.
+        if (sub.status === 'past_due' || sub.status === 'unpaid' || sub.status === 'incomplete') {
+          return NextResponse.json({
+            erro: 'O último pagamento da sua conexão não passou no cartão. Toque em "Gerenciar cobrança" para atualizar o cartão e depois tente de novo.',
+            pendente: true,
+          }, { status: 409 });
+        }
+        // ⚠️ "CONTRATAR MAIS UMA" É SEMPRE A QUANTIDADE DO STRIPE + 1, NUNCA O
+        // NÚMERO DA TELA. A tela manda `atual + 1` com o `of_conexoes_pagas` do
+        // banco, que pode estar velho ou zerado (o webhook zera quando um
+        // pagamento falha). No caso da Tatiane a tela tinha 0, mandou 1, e a
+        // assinatura DESCEU de 3 pra 1 — o aviso de "conexão não coberta" veio
+        // daí. Diminuir é só pelo "Gerenciar cobrança" (portal do Stripe).
+        const novaQtd = Math.min((item.quantity || 0) + 1, MAX_CONEXOES);
+        if (novaQtd <= (item.quantity || 0)) {
+          return NextResponse.json({ erro: `O limite é de ${MAX_CONEXOES} conexões.` }, { status: 400 });
+        }
         await stripe.subscriptionItems.update(item.id, {
-          quantity: qtd,
+          quantity: novaQtd,
           proration_behavior: 'always_invoice',
         });
         // O webhook grava o valor definitivo; isto é só pra tela não esperar.
         await supabaseAdmin.from('users')
-          .update({ of_conexoes_pagas: qtd }).eq('id', user.id);
-        return NextResponse.json({ ok: true, atualizado: true, quantidade: qtd });
+          .update({ of_conexoes_pagas: novaQtd }).eq('id', user.id);
+        return NextResponse.json({ ok: true, atualizado: true, quantidade: novaQtd });
       }
     }
 

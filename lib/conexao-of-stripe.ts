@@ -9,7 +9,7 @@
 // =============================================================================
 import Stripe from 'stripe';
 import { stripe, ehPriceConexaoOf } from '@/lib/stripe';
-import { decidirEncerramentoConexao } from '@/lib/conexao-of-encerramento';
+import { decidirEncerramentoConexao, quantidadePagaEmVigor } from '@/lib/conexao-of-encerramento';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 
 // ── Add-on de conexão do Open Finance ───────────────────────────────────────
@@ -49,6 +49,19 @@ export async function periodoPagoDaConexao(sub: Stripe.Subscription): Promise<{ 
   }
 }
 
+/** IO de `quantidadePagaEmVigor`: lê as faturas PAGAS (qualquer motivo). Erro → 0 (lado seguro). */
+async function quantidadePagaEmVigorDaAssinatura(sub: Stripe.Subscription): Promise<{ quantidade: number; ateMs: number | null }> {
+  try {
+    const invs = await stripe.invoices.list({ subscription: sub.id, status: 'paid', limit: 12 });
+    return quantidadePagaEmVigor(invs.data.map((inv) => ({
+      created: inv.created,
+      lines: (inv.lines?.data || []).map((ln) => ({ amount: ln.amount, quantity: ln.quantity, period: ln.period })),
+    })), Date.now());
+  } catch {
+    return { quantidade: 0, ateMs: null };
+  }
+}
+
 export async function gravarConexoesPagas(userId: string, sub: Stripe.Subscription) {
   const item = sub.items.data.find((i) => ehPriceConexaoOf(i.price?.id)) || sub.items.data[0];
   const ativa = sub.status === 'active' || sub.status === 'trialing';
@@ -65,6 +78,20 @@ export async function gravarConexoesPagas(userId: string, sub: Stripe.Subscripti
     const { pagoAteMs, quantidadePaga } = await periodoPagoDaConexao(sub);
     ({ of_conexoes_pagas: qtd, of_conexoes_pagas_ate: ate } =
       decidirEncerramentoConexao({ intervalo, pagoAteMs, quantidadePaga, agoraMs: Date.now() }));
+
+    // PAGAMENTO ATRASADO (o Stripe ainda vai tentar de novo): o que JÁ ESTAVA
+    // PAGO continua valendo até o fim do período pago. Relato da Tatiane
+    // (04/12/2026): o aumento 2→3 foi recusado e zerava as 2 que ela pagou —
+    // ver `quantidadePagaEmVigor`. Nunca passa da quantidade da assinatura.
+    if (sub.status === 'past_due') {
+      const emVigor = await quantidadePagaEmVigorDaAssinatura(sub);
+      const teto = item?.quantity ?? 0;
+      const q = Math.min(emVigor.quantidade, teto);
+      if (q > qtd && emVigor.ateMs) {
+        qtd = q;
+        ate = new Date(emVigor.ateMs).toISOString();
+      }
+    }
   }
 
   try {
