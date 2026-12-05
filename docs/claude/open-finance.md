@@ -1020,6 +1020,7 @@ a 3 (pago com o crédito da redução).
 - `POST /api/stripe/conexao-of` com assinatura existente: quantidade = a do
   STRIPE + 1, nunca o número da tela. Com `past_due`/`unpaid`/`incomplete`
   responde 409 pedindo pra atualizar o cartão ("Gerenciar cobrança").
-- ⚠️ Ficou uma fatura ABERTA dela de R$ 4,12 (in_1Uj8GDQlbb8xkB6tAyzIoECK, a do
+- ⚠️ Em DINHEIRO ela pagou só 2 conexões (R$ 10,98); o Stripe conta 3 porque o
+  crédito da redução das 23:08 incluiu a 3ª, nunca paga. Ficou uma fatura ABERTA de R$ 4,12 (in_1Uj8GDQlbb8xkB6tAyzIoECK, a do
   aumento recusado). Não é cobrança em dobro: o crédito da redução das 23:08
   já descontou esse valor como se tivesse sido pago.
