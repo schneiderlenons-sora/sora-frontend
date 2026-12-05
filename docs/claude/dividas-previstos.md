@@ -735,3 +735,28 @@ e a **contemplação** (divide a cota em antes e depois). Migration **125** com
   duas colunas pro mesmo número dariam divergência.
 - Os campos só vão no payload quando o tipo É consórcio, então trocar de tipo
   não deixa carta órfã.
+
+## Parcelamento pago a mais: o saldo conta o VALOR pago (dez/2026)
+
+Relato (Tatiane): 2× de R$ 193,50, pagou R$ 200 na 1ª; saldo e "próxima
+parcela" seguiam R$ 193,50 (certo: R$ 187). A conta só olhava `parcelas_pagas`.
+
+- Regra única: `sora-backend/src/services/saldoDivida.js` (porte fiel em
+  `lib/saldo-divida.ts`; `eval:saldo-divida` nos dois, o do front compara com
+  o backend). `saldo = restantes × parcela − Σ(pago − parcela)` dos pagamentos
+  `parcela`/`antecipacao`; próxima parcela = `min(parcela, saldo)`.
+- ⚠️ **Só `tipo = 'parcelamento'` manual.** Nunca com `of_id` ou
+  `saldo_devedor` (saldo do banco). Empréstimo/financiamento manual também não:
+  ali a diferença paga é juros/IOF. Medido em 05/12/2026: das 154 dívidas do
+  Open Finance ativas, 0 mudaram; só 3 parcelamentos manuais mudaram.
+- A rota `GET /dividas/:phone` (e `dividasDireto` do SSR) anexa
+  `ajuste_pagamentos` em cada dívida (0 fora da regra). Usam: card, total
+  devido, próxima parcela, valor padrão do "Pagar parcela", `/quitar` sem
+  valor, WhatsApp (minhas dívidas, pagar, quitar, bloco do resumo).
+- `/pagar` (painel e WhatsApp): parcelamento manual cujo pago cobre o total
+  vira `quitada` mesmo antes de a contagem fechar.
+- **Ligar qualquer lançamento ao pagamento:** `GET /dividas/debitos/:phone?q=&valor=&divida=`
+  busca débitos de conta (120 dias, sem cartão/transferência/arquivada). Só
+  roda quando a pessoa abre "Procurar o lançamento" no modal. A lista do
+  `/conciliacao` (cara de empréstimo, alimenta as sugestões) NÃO mudou.
+  Sem a migration 190 o pagamento grava sem o vínculo (`semVinculo`).
