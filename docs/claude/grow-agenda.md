@@ -415,6 +415,30 @@ ele queria a cada 14 dias (01, 15 e 29/12). `compromissos.intervalo_dias`
 - `eval:compromisso-periodo` §4b (força bruta) e `eval:lembrete-compromisso`
   §11 (dezembro inteiro pelo cron real: 3 avisos, um por data).
 
+### Google Agenda, Sora → Google (06/12/2026) — migration 214
+
+Pedido de cliente (Cleiton): ser avisado pelo Google. Passo a passo do dono em
+`docs/GOOGLE-AGENDA.md` (projeto `sora-play-512223`). ⏳ Só aparece com as
+variáveis do Google no Render e, até `GOOGLE_AGENDA_LIBERADA=1`, só pra conta de testes.
+
+- MÃO ÚNICA, num calendário "Sora" criado por nós. Escopo mínimo
+  (`calendar.app.created`): não vê os outros calendários. Gmail ficou de fora.
+- Backend: `services/googleAgendaEventos.js` (puro), `googleAgenda.js`,
+  `routes/googleAgenda.js`, JOB 1X (a cada minuto). Painel:
+  `components/agenda/GoogleAgendaCard.tsx`, `app/api/google-agenda/callback`,
+  `app/oauth/google-agenda` (pública: no iPhone abre no Safari, sem login).
+- ⚠️ **Leitura ESTRITA, nunca `montarFeed`:** ele engole erro e devolve vazio, e
+  vazio aqui é "apague do Google". Só as CONTAS vêm dele, e por isso só saem se
+  vierem pagas ou ausentes por mais de 1 hora.
+- ⚠️ Gatilhos no banco adiantam `sync_em` de quem conectou; sem mudança não há
+  leitura (egress). Campo novo que vá pro Google entra na lista do gatilho.
+  Contas não têm gatilho: a cada 3 horas.
+- Id do evento é fixo (hash de usuário + item): repetir nunca duplica. Evento
+  que já passou fica no Google.
+- Dia inteiro: o Google não avisa depois da meia-noite do dia, então o aviso vai
+  pra véspera (18h, ou 9h quando é "1 dia antes").
+- `eval:google-agenda` (banco e Google de mentira).
+
 ### Aniversários e datas comemorativas (nov/2026) — migration 205
 
 Pedido de cliente (Tatiane): aba na Agenda com datas que se repetem todo ano,

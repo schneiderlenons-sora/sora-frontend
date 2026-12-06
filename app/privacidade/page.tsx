@@ -9,7 +9,7 @@ export default function PrivacidadePage() {
       <div className="max-w-3xl mx-auto px-5 sm:px-8 py-16">
         <Link href="/" className="text-sm font-semibold" style={{ color: 'hsl(var(--primary))' }}>← Voltar</Link>
         <h1 className="text-3xl sm:text-4xl font-bold tracking-tight mt-6 mb-2">Política de Privacidade</h1>
-        <p className="text-sm text-zinc-500 dark:text-white/50 mb-10">Última atualização: 18/11/2026 · Conforme a LGPD (Lei 13.709/2018)</p>
+        <p className="text-sm text-zinc-500 dark:text-white/50 mb-10">Última atualização: 06/12/2026 · Conforme a LGPD (Lei 13.709/2018)</p>
 
         <div className="space-y-8 text-[15px] leading-relaxed text-zinc-700 dark:text-white/75">
           <section>
@@ -33,6 +33,8 @@ export default function PrivacidadePage() {
               <li><strong>Stripe</strong>, <strong>Mercado Pago</strong> e <strong>Google Play</strong> — processamento de pagamentos e assinaturas;</li>
               <li><strong>Meta</strong> e <strong>TikTok</strong> — medição de campanhas, apenas no site (ver item 1).</li>
             </ul>
+            <p className="mt-2"><strong>Conexão com o Google Agenda (opcional).</strong> Se você conectar a sua conta Google, a Sora cria nela um calendário chamado &quot;Sora&quot; e grava ali os itens da sua Agenda que você escolher: compromissos, consultas, tarefas, aniversários e, só se você ligar, contas a pagar. A Sora acessa <strong>apenas esse calendário</strong>: não lê nem altera os seus outros calendários, e-mails ou contatos. Do Google guardamos só o seu e-mail (para mostrar qual conta está conectada), o identificador do calendário e a autorização de acesso, que fica criptografada. Você desconecta quando quiser na Agenda; a autorização é apagada na hora, e você escolhe se o calendário também é.</p>
+            <p className="mt-2">O uso de informações recebidas das APIs do Google pela Sora segue a <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener noreferrer" className="font-semibold underline" style={{ color: 'hsl(var(--primary))' }}>Política de Dados do Usuário dos Serviços de API do Google</a>, inclusive os requisitos de Uso Limitado. Esses dados não são vendidos, não são usados em publicidade e não treinam modelos de IA.</p>
             <p className="mt-2">Não vendemos seus dados.</p>
           </section>
           <section>

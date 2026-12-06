@@ -14,6 +14,12 @@ import type { DivisaoPedido, AcertoDivisao } from '@/lib/divisao';
 
 const BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
 
+export type GoogleAgendaOpcoes = { consultas: boolean; tarefas: boolean; aniversarios: boolean; contas: boolean; valores: boolean };
+export type GoogleAgendaStatus = {
+  disponivel: boolean; conectado?: boolean; status?: 'ativa' | 'reconectar' | 'sem_calendario' | null;
+  email?: string | null; opcoes?: GoogleAgendaOpcoes; ultima_sync?: string | null;
+};
+
 /**
  * Query string a partir de um objeto, DESCARTANDO chave sem valor.
  *
@@ -1247,6 +1253,14 @@ export const api = {
           req<{ ok: boolean }>('/api/grow/agenda/briefing', { method: 'POST', body: JSON.stringify(body) }),
       },
     },
+  },
+
+  // ── GOOGLE AGENDA (migration 214) ────────────────────────────
+  googleAgenda: {
+    status: () => req<GoogleAgendaStatus>('/api/google-agenda/status'),
+    conectar: () => req<{ url: string }>('/api/google-agenda/conectar', { method: 'POST', body: '{}' }),
+    opcoes: (body: Partial<GoogleAgendaOpcoes>) => req<{ opcoes: GoogleAgendaOpcoes }>('/api/google-agenda/opcoes', { method: 'PUT', body: JSON.stringify(body) }),
+    desconectar: (apagar: boolean) => req<{ ok: boolean; apagado: boolean }>('/api/google-agenda', { method: 'DELETE', body: JSON.stringify({ apagar }) }),
   },
 
   // ── SAÚDE & CORPO (sub-aba do Sora Grow) ─────────────────────

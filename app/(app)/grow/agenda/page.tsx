@@ -18,6 +18,7 @@ import { useDinheiro, useSimboloMoeda } from '@/lib/moeda-base';
 import { useSWRConfig } from 'swr';
 import { ViewAniversarios, ModalAniversario, chaveAniversarios } from '@/components/agenda/Aniversarios';
 import type { Aniversario } from '@/lib/aniversarios';
+import GoogleAgendaCard from '@/components/agenda/GoogleAgendaCard';
 import {
   validarRepeticao, datasDaRepeticao, MIN_INTERVALO, MAX_INTERVALO, MAX_DIAS_REPETICAO, moverFim, somarDias, duracaoEmDias, umPorEvento, chaveDoEvento, rotuloDoDia, diaMes, MAX_DIAS,
 } from '@/lib/agenda-periodo';
@@ -303,6 +304,7 @@ export default function AgendaPage() {
 
       {/* Briefing matinal */}
       {phone && <BriefingCard phone={phone} />}
+      <GoogleAgendaCard />
 
       {loading ? (
         <SectionSkeleton />
