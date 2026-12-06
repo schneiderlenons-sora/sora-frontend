@@ -1024,3 +1024,9 @@ a 3 (pago com o crédito da redução).
   crédito da redução das 23:08 incluiu a 3ª, nunca paga. Ficou uma fatura ABERTA de R$ 4,12 (in_1Uj8GDQlbb8xkB6tAyzIoECK, a do
   aumento recusado). Não é cobrança em dobro: o crédito da redução das 23:08
   já descontou esse valor como se tivesse sido pago.
+- Desfecho (06/12): ela desistiu da 3ª. Fatura de R$ 4,12 ANULADA e assinatura
+  baixada pra 2 com `proration_behavior: 'none'` (a 3ª nunca foi paga em
+  dinheiro; crédito proporcional seria desconto sobre o que não pagou). O Stripe
+  NÃO volta sozinho de `past_due` ao anular uma fatura que não é a última: fica
+  assim até a próxima paga. A regra `quantidadePagaEmVigor` segurou as 2 no
+  banco (teto = quantidade da assinatura).
