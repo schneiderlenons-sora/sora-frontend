@@ -940,6 +940,14 @@ export const api = {
     }) => req<{ ok: true; acerto: AcertoDivisao; transacao_id?: string }>('/api/divisoes/acertos', { method: 'POST', body: JSON.stringify(body) }),
     desfazerAcerto: (id: string) =>
       req<{ ok: true; aviso?: string }>(`/api/divisoes/acertos/${id}`, { method: 'DELETE' }),
+    /** A divisão de cada conta fixa do grupo (migration 212). */
+    recorrencias: () =>
+      req<{ recorrencias: { id: string; dividida_com: string; divisao_modo: 'metade' | 'valor'; divisao_valor: number | null; divisao_desde: string }[]; liberado: boolean }>(
+        '/api/divisoes/recorrencias'),
+    /** Divide (ou tira, com `divisao: null`) uma conta fixa. Vale do mês atual em diante. */
+    dividirRecorrencia: (id: string, divisao: DivisaoPedido | null) =>
+      req<{ ok: true; mudou: boolean; divididas: number }>(
+        `/api/divisoes/recorrencia/${id}`, { method: 'PUT', body: JSON.stringify({ divisao }) }),
   },
 
   // ── DÍVIDAS (empréstimos, financiamentos, crediário) ─────────

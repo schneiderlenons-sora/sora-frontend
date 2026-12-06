@@ -104,6 +104,7 @@ sql/207_medicao_fatura_aberta.sql — MEDIÇÃO da fatura em aberto (tela × mar
 sql/209_afiliados.sql — afiliados, afiliado_indicados e afiliado_comissoes. **OBRIGATÓRIA pra aprovar afiliado**; sem ela a aba avisa e os checkouts seguem iguais.
 sql/210_tarefa_hora.sql — tarefas.hora (horário opcional da tarefa). Sem ela tudo funciona; salvar COM horário responde "ainda está sendo liberado".
 sql/211_divisao_gasto_conta.sql — divisoes_acertos.gasto_id + cartao_id/competencia opcionais (CHECK: fatura OU gasto): acerto de gasto de CONTA dividido. Sem ela dividir funciona; registrar o pagamento do gasto responde "ainda está sendo liberado". ✅ RODADA em 06/12/2026 (testada em produção: 17/17 conta + 10/10 regressão do cartão).
+sql/212_divisao_conta_fixa.sql — recorrencias.dividida_com/divisao_modo/divisao_valor/divisao_desde (CHECK) + transacoes.divisao_fixa_aplicada: conta fixa dividida (JOB 1W). Sem ela o job não faz nada e a opção não aparece no formulário. ⏳ A RODAR.
 sql/208_transacao_data_travada.sql — transacoes.data_travada (a reconciliação de parcelas não reescreve a linha) + trava as 4 parcelas corrigidas do PicPay do relato de 27/11. Sem ela a reconciliação segue como antes — e o "Atualizar" (180 dias) desfaria a correção.
 ```
 

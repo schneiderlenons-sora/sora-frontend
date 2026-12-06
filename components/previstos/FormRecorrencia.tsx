@@ -17,6 +17,9 @@ import Link from 'next/link';
 import { criarPrevistoUnico } from '@/lib/previsto-unico';
 import { categorizarDescricao, ajustarPorDirecao } from '@/lib/categorizar';
 import { useDinheiro, useMoedaBase } from '@/lib/moeda-base';
+import CamposDivisao, { DIVISAO_VAZIA, valorDoEstado, type EstadoDivisao } from '@/components/divisao/CamposDivisao';
+import { pedidoDoFormulario, type DivisaoPedido } from '@/lib/divisao';
+import { useAvisar } from '@/contexts/ConfirmContext';
 
 /**
  * Formulário de conta fixa — frequência, duração e antecedência do aviso.
@@ -399,6 +402,29 @@ export default function FormRecorrencia({
   const valorNum = valorDasUnidades(centavos, moedaConta);
   const temValor = centavos > 0;
 
+  // ── Dividir com alguém (migration 212, Arisson 06/12/2026) ───────────────
+  // A divisão mora em rota própria (/api/divisoes/recorrencia), não no PUT da
+  // conta fixa: salvar a conta fixa continua exatamente como era. Sem a 212 o
+  // servidor responde `liberado: false` e o bloco não aparece. Em outra moeda
+  // também não (a divisão é na moeda do grupo).
+  const avisar = useAvisar();
+  const { data: divData } = useSWR(phone ? 'd:divisoes-recorrencias' : null, () => api.divisoes.recorrencias(), { revalidateOnFocus: false });
+  const idEditado = editItem?.id;
+  const divGravada = useMemo<DivisaoPedido | null>(() => {
+    const r = idEditado ? divData?.recorrencias.find((x) => x.id === idEditado) : undefined;
+    if (!r?.dividida_com) return null;
+    return r.divisao_modo === 'valor' && Number(r.divisao_valor) > 0
+      ? { com: r.dividida_com, modo: 'valor', valor: Number(r.divisao_valor) }
+      : { com: r.dividida_com, modo: 'metade' };
+  }, [divData, idEditado]);
+  const [divEditada, setDivEditada] = useState<EstadoDivisao | null>(null);
+  // Enquanto a pessoa não mexe, o bloco mostra o que está gravado (chega depois,
+  // pelo SWR) — sem copiar pra estado num efeito.
+  const estadoDiv: EstadoDivisao = divEditada ?? (divGravada
+    ? { ativo: true, com: divGravada.com, modo: divGravada.modo, valorRaw: divGravada.modo === 'valor' && divGravada.valor ? String(unidadesDoValor(divGravada.valor, moedaBase)) : '' }
+    : DIVISAO_VAZIA);
+  const podeDividirFixa = tipo === 'Gasto' && !unica && !contaEstrangeira && divData?.liberado === true;
+
   // Conta fixa IGUAL já cadastrada (chamado de 03/12/2026: "Boxe" duas vezes,
   // lançado em dobro). Só avisa; a lista vem da mesma chave das outras telas.
   const { data: recsExistentes } = useSWR(phone ? chave.recorrencias(phone) : null,
@@ -468,6 +494,21 @@ export default function FormRecorrencia({
   async function salvar() {
     if (!valido || !phone) return;
     setErro('');
+
+    // Divisão: confere ANTES de gravar qualquer coisa (erro aqui não pode
+    // deixar a conta fixa salva pela metade).
+    let pedidoDiv: DivisaoPedido | null = null;
+    if (podeDividirFixa && estadoDiv.ativo) {
+      const p = pedidoDoFormulario({ ...estadoDiv, valor: valorDoEstado(estadoDiv, moedaBase) });
+      if (!p.ok) { setErro(p.erro); return; }
+      pedidoDiv = p.divisao;
+      if (pedidoDiv?.modo === 'valor' && !valorVariavel && temValor && (pedidoDiv.valor || 0) > valorNum) {
+        setErro('A parte da outra pessoa não pode ser maior que a conta.');
+        return;
+      }
+    }
+    const divMudou = podeDividirFixa && JSON.stringify(pedidoDiv) !== JSON.stringify(divGravada);
+
     setSalvando(true);
 
     if (unica && !editando) {
@@ -505,15 +546,33 @@ export default function FormRecorrencia({
       lembrete_dias:  querAviso ? avisoDias : 0,
     };
     try {
+      let idRec: string | undefined = editItem?.id;
       if (editando && editItem) {
         const r: { propagadas?: number } = await api.recorrencias.editar(editItem.id, comum);
         // O backend propaga a categoria nova pro lançamento deste mês; sem
         // invalidar, a lista de transações continuaria com a antiga.
         if (r?.propagadas) mutateGlobal(() => true, undefined, { revalidate: true });
       } else {
-        await api.recorrencias.criar({ phone, tipo, valor_variavel: valorVariavel, ...comum });
+        const novo: { id?: string } = await api.recorrencias.criar({ phone, tipo, valor_variavel: valorVariavel, ...comum });
+        idRec = novo?.id;
+      }
+      // ⚠️ A conta fixa JÁ está salva: daqui pra baixo nada pode reabrir o
+      // formulário (salvar de novo criaria outra conta fixa). Falha na divisão
+      // vira aviso, e a pessoa ajusta editando.
+      let divisaoFalhou = false;
+      if (divMudou && idRec) {
+        try {
+          const rd = await api.divisoes.dividirRecorrencia(idRec, pedidoDiv);
+          mutateGlobal('d:divisoes-recorrencias');
+          if (rd?.divididas) mutateGlobal(() => true, undefined, { revalidate: true });
+        } catch {
+          divisaoFalhou = true;
+        }
       }
       onSaved();
+      if (divisaoFalhou) {
+        void avisar({ titulo: 'Divisão não salva', mensagem: 'A conta fixa foi salva, mas não consegui salvar a divisão agora. Abra a conta fixa e salve de novo.' });
+      }
     } catch {
       setErro('Não consegui salvar. Tente de novo.');
     } finally {
@@ -926,6 +985,18 @@ export default function FormRecorrencia({
                 Nesta conta a Sora prevê no dia e o banco confirma quando cobrar — sem contar duas vezes.
               </span>
             </p>
+          )}
+
+          {/* ── DIVIDIR COM ALGUÉM (migration 212) ───────────────────────── */}
+          {podeDividirFixa && (
+            <CamposDivisao
+              estado={estadoDiv}
+              onChange={(patch) => { setSujo(true); setDivEditada({ ...estadoDiv, ...patch }); }}
+              valorLinha={temValor ? valorNum : 0}
+              moeda={moedaBase}
+              naConta
+              ajuda="Todo mês, a partir deste, o lançamento desta conta sai dividido. A conta fica inteira; a parte da outra pessoa fica a receber."
+            />
           )}
 
           {/* ── O que vai acontecer ────────────────────────────────────────

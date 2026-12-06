@@ -22,10 +22,12 @@ export function valorDoEstado(e: EstadoDivisao, moeda: string): number {
 }
 
 export default function CamposDivisao({
-  estado, onChange, valorLinha, moeda, parcelado = false, permitirDesligar = true, naConta = false,
+  estado, onChange, valorLinha, moeda, parcelado = false, permitirDesligar = true, naConta = false, ajuda,
 }: {
   /** Gasto de conta (211): não há fatura — o texto fala do gasto. */
   naConta?: boolean;
+  /** Texto sob "Dividir com alguém" quando nenhum dos dois serve (conta fixa, 212). */
+  ajuda?: string;
   estado: EstadoDivisao;
   onChange: (patch: Partial<EstadoDivisao>) => void;
   /** Valor da compra (ou de CADA parcela), na moeda do grupo. */
@@ -61,7 +63,7 @@ export default function CamposDivisao({
             <span className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center flex-shrink-0"><Users size={15} aria-hidden /></span>
             <span className="min-w-0">
               <span className="block text-sm font-semibold text-foreground">Dividir com alguém</span>
-              <span className="block text-[11px] text-muted-foreground">{naConta ? 'O gasto fica inteiro' : 'A fatura fica inteira'}; a parte da outra pessoa fica como valor a receber.</span>
+              <span className="block text-[11px] text-muted-foreground">{ajuda ?? `${naConta ? 'O gasto fica inteiro' : 'A fatura fica inteira'}; a parte da outra pessoa fica como valor a receber.`}</span>
             </span>
           </span>
           <span className="relative w-9 h-5 rounded-full flex-shrink-0 transition-colors" style={{ background: estado.ativo ? 'hsl(var(--primary))' : 'hsl(var(--fg-muted) / .3)' }}>

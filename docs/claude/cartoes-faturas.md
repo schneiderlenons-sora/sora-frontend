@@ -626,7 +626,37 @@ pagar, o crédito aparece na conta". Mesma máquina da 206, estendida:
   o acerto ficaria solto. Primeiro é preciso desfazer o pagamento.
 - Sem a 211: dividir funciona; o bloco de pagamento some (`liberado: false`) e
   o POST responde 503 ANTES de lançar qualquer dinheiro.
-- ⚠️ **NÃO FEITO (fase B, decisão do dono):** a conta FIXA não leva a divisão
-  para os meses seguintes, e é preciso dividir cada mês pelo menu. Também não
-  foi feito: o reprocesso do agregador (`dedupReprocesso`) apaga a cópia velha
-  do banco sem levar `dividida_com`/acertos. Esse risco já existia no cartão.
+- ⚠️ **Não feito:** o reprocesso do agregador (`dedupReprocesso`) apaga a cópia
+  velha do banco sem levar `dividida_com`/acertos. Esse risco já existia no
+  cartão.
+
+## CONTA FIXA dividida (06/12/2026) — migration 212
+
+A conta fixa guarda a divisão (`recorrencias.dividida_com`, `divisao_modo`,
+`divisao_valor`, `divisao_desde`), e os lançamentos dela saem divididos.
+
+- ⚠️ **NENHUM caminho que lança conta fixa foi mexido** (JOB 1, "paguei",
+  baixa automática, vínculo na criação, fusão). O **JOB 1W**
+  (`services/divisaoFixa.js`, a cada 15 min, separado do JOB 1) acha os
+  lançamentos pelo vínculo `recorrencia_id + competencia`, que todos esses
+  caminhos já gravam, e divide. Falhar ali nunca impede um lançamento.
+- Regras (`node evals/divisaoFixa.eval.js`):
+  - vale de `divisao_desde` (o mês em que foi ligada) em diante;
+  - cada lançamento passa UMA vez (`transacoes.divisao_fixa_aplicada`): quem
+    tira a divisão de um mês não a vê voltar;
+  - lançamento já dividido à mão é respeitado;
+  - pendente e manual em conta do banco esperam SEM marcar: entram quando
+    forem pagos, ou quando o lançamento do banco herdar o vínculo na fusão;
+  - valor fixo maior que a conta daquele mês: não divide, só marca;
+  - o update tem trava de corrida (`is dividida_com null`).
+- Tela: o bloco "Dividir com alguém" fica no `FormRecorrencia`, só para gasto
+  fixo, não único, na moeda do grupo e com a 212 rodada. Salvar a conta fixa
+  continua igual; a divisão vai depois, por
+  `PUT /api/divisoes/recorrencia/:id`, que divide na hora o lançamento deste
+  mês. A rota da conta fixa (`routes/recorrencias.js`) não foi tocada.
+  Salvar a MESMA divisão não move o `desde`.
+- Sem a 212: o job não acha as colunas e não faz nada; o GET responde
+  `liberado: false` e o bloco some.
+- ⚠️ Editar o VALOR de um lançamento já dividido não recalcula a parte (vale
+  para qualquer divisão, inclusive a do cartão). Conta de valor variável nasce
+  pendente e só é dividida depois de confirmada, já com o valor real.
