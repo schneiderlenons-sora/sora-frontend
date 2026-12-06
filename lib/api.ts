@@ -1226,9 +1226,9 @@ export const api = {
         const q = qs.toString();
         return req<{ itens: any[] }>(`/api/grow/compromissos/${phone}${q ? `?${q}` : ''}`);
       },
-      adicionar: (body: { phone: string; titulo: string; descricao?: string; data: string; hora?: string | null; local?: string; categoria?: string; cor?: string; lembrete_ativo?: boolean; lembrete_antecedencia?: number }) =>
+      adicionar: (body: { phone: string; titulo: string; descricao?: string; data: string; data_fim?: string | null; intervalo_dias?: number | null; hora?: string | null; local?: string; categoria?: string; cor?: string; lembrete_ativo?: boolean; lembrete_antecedencia?: number }) =>
         req<any>('/api/grow/compromissos', { method: 'POST', body: JSON.stringify(body) }),
-      atualizar: (id: string, body: { phone: string; titulo?: string; descricao?: string; data?: string; hora?: string | null; local?: string; categoria?: string; cor?: string; lembrete_ativo?: boolean; lembrete_antecedencia?: number }) =>
+      atualizar: (id: string, body: { phone: string; titulo?: string; descricao?: string; data?: string; data_fim?: string | null; intervalo_dias?: number | null; hora?: string | null; local?: string; categoria?: string; cor?: string; lembrete_ativo?: boolean; lembrete_antecedencia?: number }) =>
         req<any>(`/api/grow/compromissos/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
       deletar: (id: string, phone: string) =>
         req(`/api/grow/compromissos/${id}`, { method: 'DELETE', body: JSON.stringify({ phone }) }),

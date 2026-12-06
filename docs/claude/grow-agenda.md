@@ -395,6 +395,26 @@ olham `data`, então o lembrete sai antes do 1º dia e nada disso mudou.
 - Testado em produção sem a 204 (API + tela); a parte com a 204 só depois de
   rodar (script pronto: `teste-agenda-prod.mjs` no scratchpad da sessão).
 
+### Compromisso que SE REPETE a cada X dias (06/12/2026) — migration 213
+
+Pedido de cliente (Renato): 01/12 a 30/12 aparecia no resumo da manhã TODO dia;
+ele queria a cada 14 dias (01, 15 e 29/12). `compromissos.intervalo_dias`
+(2 a 180; nulo = como sempre) com `data` e `data_fim` (até 1 ano).
+
+- Regra no mesmo `compromissoPeriodo.js` (`validarRepeticao`,
+  `proximaOcorrencia`, `marcasDoLembrete`); espelho em `lib/agenda-periodo.ts`.
+  Feed, resumo da manhã e "minha agenda" só trazem as datas da série.
+- ⚠️ **O lembrete sai antes de CADA data**, por marca própria:
+  `lembrete_proximo` = próxima data a avisar; o JOB 1J avança de forma atômica.
+  `lembrete_enviado` fica SEMPRE true num repetido, pra consulta comum do job
+  não avisar em dobro. Quem gravar lembrete fora da rota usa `marcasDoLembrete`.
+- ⚠️ `inicioDaBusca` passou de 59 pra 365 dias antes (série de 1 ano).
+- Sem a 213: tudo como antes; só marcar "Repetir" responde 503 sem jargão.
+- Fora (anotado): criar repetido por frase no WhatsApp; excluir uma data só da
+  série; o Planejamento Semanal recebe só a 1ª data.
+- `eval:compromisso-periodo` §4b (força bruta) e `eval:lembrete-compromisso`
+  §11 (dezembro inteiro pelo cron real: 3 avisos, um por data).
+
 ### Aniversários e datas comemorativas (nov/2026) — migration 205
 
 Pedido de cliente (Tatiane): aba na Agenda com datas que se repetem todo ano,

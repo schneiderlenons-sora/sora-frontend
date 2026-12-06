@@ -19,7 +19,7 @@ import { useSWRConfig } from 'swr';
 import { ViewAniversarios, ModalAniversario, chaveAniversarios } from '@/components/agenda/Aniversarios';
 import type { Aniversario } from '@/lib/aniversarios';
 import {
-  validarPeriodo, moverFim, somarDias, duracaoEmDias, umPorEvento, chaveDoEvento, rotuloDoDia, diaMes, MAX_DIAS,
+  validarRepeticao, datasDaRepeticao, MIN_INTERVALO, MAX_INTERVALO, MAX_DIAS_REPETICAO, moverFim, somarDias, duracaoEmDias, umPorEvento, chaveDoEvento, rotuloDoDia, diaMes, MAX_DIAS,
 } from '@/lib/agenda-periodo';
 import { movimentacoesPorDia } from '@/lib/agenda-movimentacoes';
 
@@ -220,7 +220,7 @@ export default function AgendaPage() {
   async function deletar(e: any) {
     if (!e.editavel) return;
     // Vários dias: excluir apaga o evento inteiro — e a pergunta diz isso.
-    if (!confirm(`Excluir "${e.titulo}"${e.periodo ? ` (os ${e.periodo.total} dias)` : ''}?`)) return;
+    if (!confirm(`Excluir "${e.titulo}"${e.periodo?.intervalo ? ` (as ${e.periodo.total} datas)` : e.periodo ? ` (os ${e.periodo.total} dias)` : ''}?`)) return;
     const alvo = chaveDoEvento(e);
     // Remoção otimista via SWR (todos os dias do mesmo compromisso).
     try {
@@ -706,22 +706,37 @@ function ModalCompromisso({ phone, item, dataPrefill, onClose, onSaved }: any) {
   const [lembrete, setLembrete] = useState<boolean>(item?.lembrete_ativo ?? true);
   const [antec, setAntec]     = useState<number>(item?.lembrete_antecedencia ?? 60);
   // Mais de um dia (migration 204): `data` é o início, `fim` o último dia.
-  const [variosDias, setVariosDias] = useState<boolean>(!!item?.data_fim);
+  const [variosDias, setVariosDias] = useState<boolean>(!!item?.data_fim && !item?.intervalo_dias);
+  // Repetir a cada X dias (migration 213), de `data` até `fim`. Um ou outro.
+  const [repete, setRepete]   = useState<boolean>(!!item?.data_fim && !!item?.intervalo_dias);
+  const [cadaRaw, setCadaRaw] = useState<string>(String(item?.intervalo_dias || 14));
   const [fim, setFim]         = useState<string>(item?.data_fim ? String(item.data_fim).slice(0, 10) : '');
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState('');
 
   // Mudou o início: o fim anda junto (um evento de 2 dias continua de 2).
   function mudarInicio(novo: string) {
-    if (variosDias && fim && data) setFim(moverFim(data, novo, fim));
+    if ((variosDias || repete) && fim && data) setFim(moverFim(data, novo, fim));
     setData(novo);
   }
   function alternarVarios(on: boolean) {
     setVariosDias(on);
-    if (on && (!fim || !data || fim <= data)) setFim(somarDias(data || iso(new Date()), 1));
+    // Vindo de "Repetir", o fim pode estar longe demais pra dias seguidos.
+    if (on && (repete || !fim || !data || fim <= data)) setFim(somarDias(data || iso(new Date()), 1));
+    if (on) setRepete(false);
     setErro('');
   }
-  const conferido = variosDias ? validarPeriodo(data, fim) : null;
+  function alternarRepete(on: boolean) {
+    setRepete(on);
+    // Quem já tinha escolhido um período (01/12 a 30/12) mantém; senão, ~3 meses.
+    const inicio = data || iso(new Date());
+    if (on && !(variosDias && fim >= somarDias(inicio, cada || 14))) setFim(somarDias(inicio, 90));
+    if (on) setVariosDias(false);
+    setErro('');
+  }
+  const cada = parseInt(cadaRaw, 10) || 0;
+  const conferido = variosDias || repete ? validarRepeticao(data, fim, repete ? cada : null) : null;
+  const datas = repete && conferido?.ok && conferido.dataFim ? datasDaRepeticao(data, conferido.dataFim, cada) : [];
   const dias = conferido?.ok && conferido.dataFim ? duracaoEmDias(data, conferido.dataFim) : 1;
 
   async function salvar() {
@@ -733,6 +748,7 @@ function ModalCompromisso({ phone, item, dataPrefill, onClose, onSaved }: any) {
       phone, titulo: titulo.trim(), data, hora: diaTodo ? null : hora,
       // Sempre vai (null = um dia só): é assim que "tirar o até" volta a um dia.
       data_fim: conferido?.ok ? conferido.dataFim : null,
+      intervalo_dias: conferido?.ok ? conferido.intervalo : null,
       categoria, cor: CATEGORIAS[categoria].cor, local: local.trim() || undefined,
       lembrete_ativo: lembrete, lembrete_antecedencia: antec,
     };
@@ -760,7 +776,7 @@ function ModalCompromisso({ phone, item, dataPrefill, onClose, onSaved }: any) {
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label htmlFor="comp-data" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2 block">{variosDias ? 'Começa em' : 'Data'}</label>
+              <label htmlFor="comp-data" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2 block">{variosDias || repete ? 'Começa em' : 'Data'}</label>
               <input id="comp-data" type="date" value={data} onChange={e => mudarInicio(e.target.value)} className="input" />
             </div>
             <div>
@@ -777,7 +793,42 @@ function ModalCompromisso({ phone, item, dataPrefill, onClose, onSaved }: any) {
               <input type="checkbox" checked={variosDias} onChange={e => alternarVarios(e.target.checked)} className="w-4 h-4 accent-primary" />
               <span className="text-xs font-semibold text-foreground">Mais de um dia</span>
             </label>
+            <label className="flex items-center gap-2 cursor-pointer select-none min-h-[32px]">
+              <input type="checkbox" checked={repete} onChange={e => alternarRepete(e.target.checked)} className="w-4 h-4 accent-primary" />
+              <span className="text-xs font-semibold text-foreground">Repetir a cada X dias</span>
+            </label>
           </div>
+          {repete && (
+            <div className="animate-fade-in -mt-1">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor="comp-cada" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2 block">A cada (dias)</label>
+                  <input id="comp-cada" type="text" inputMode="numeric" maxLength={3} value={cadaRaw}
+                         onChange={e => { setCadaRaw(e.target.value.replace(/[^0-9]/g, '')); setErro(''); }}
+                         aria-label={`Intervalo em dias, de ${MIN_INTERVALO} a ${MAX_INTERVALO}`} className="input tabular" />
+                </div>
+                <div>
+                  <label htmlFor="comp-ate" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2 block">Repete até</label>
+                  <input id="comp-ate" type="date" value={fim} min={data ? somarDias(data, cada || 1) : undefined}
+                         max={data ? somarDias(data, MAX_DIAS_REPETICAO - 1) : undefined}
+                         onChange={e => { setFim(e.target.value); setErro(''); }} className="input" />
+                </div>
+              </div>
+              <div className="flex gap-1.5 flex-wrap mt-2">
+                {[7, 14, 15, 30].map(n => (
+                  <button key={n} type="button" onClick={() => { setCadaRaw(String(n)); setErro(''); }} aria-pressed={cada === n}
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all ${cada === n ? 'bg-primary text-white' : 'bg-muted text-muted-foreground hover:text-foreground'}`}>
+                    {n} dias
+                  </button>
+                ))}
+              </div>
+              <p className="mt-2 text-[11px] text-muted-foreground" aria-live="polite">
+                {conferido && !conferido.ok
+                  ? <span className="text-red-600">{conferido.erro}</span>
+                  : <><b className="text-foreground tabular">{datas.length} datas:</b> <span className="tabular">{datas.slice(0, 5).map(diaMes).join(', ')}{datas.length > 5 ? ` … ${diaMes(datas[datas.length - 1])}` : ''}</span>.{item ? ' O que você mudar vale pra todas.' : ''}</>}
+              </p>
+            </div>
+          )}
           {variosDias && (
             <div className="animate-fade-in -mt-1">
               <label htmlFor="comp-fim" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2 block">Termina em</label>
@@ -825,6 +876,9 @@ function ModalCompromisso({ phone, item, dataPrefill, onClose, onSaved }: any) {
             </label>
             {lembrete && variosDias && (
               <p className="text-[11px] text-muted-foreground -mt-1">O lembrete sai antes do 1º dia.</p>
+            )}
+            {lembrete && repete && (
+              <p className="text-[11px] text-muted-foreground -mt-1">O lembrete sai antes de cada data.</p>
             )}
             {lembrete && (
               <div className="flex gap-1.5 flex-wrap animate-fade-in">
