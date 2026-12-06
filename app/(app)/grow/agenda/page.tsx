@@ -897,7 +897,7 @@ function ModalCompromisso({ phone, item, dataPrefill, onClose, onSaved }: any) {
           {erro && <p className="text-xs text-red-600" role="alert">{erro}</p>}
         </div>
 
-        <div className="flex justify-end gap-2 px-6 py-4 border-t border-border bg-muted/20 sticky bottom-0">
+        <div className="flex justify-end gap-2 px-6 py-4 border-t border-border bg-card z-10 sticky bottom-0">
           <button onClick={onClose} className="btn-ghost px-4 py-2 text-sm">Cancelar</button>
           <button onClick={salvar} disabled={salvando || !titulo.trim()}
                   className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-primary text-white text-sm font-bold hover:opacity-90 disabled:opacity-50">
