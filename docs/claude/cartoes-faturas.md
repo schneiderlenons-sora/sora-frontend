@@ -600,3 +600,33 @@ leitor local NÃO reconhecia mais o comando (caía na IA ou "não entendi").
   não quebra nada pra quem lê, mas é rastreio na mensagem do cliente.
 - ⚠️ Escrevendo arquivo por ferramenta, `​` vira o PRÓPRIO caractere.
   Conferir os bytes; o "tirar acento" (`̀-ͯ`) de 3 libs estava assim.
+
+## Gasto de CONTA dividido (06/12/2026) — migration 211
+
+Sugestão do Arisson: "boleto de R$ 522 meio a meio com a esposa; quando ela
+pagar, o crédito aparece na conta". Mesma máquina da 206, estendida:
+
+- `motivoNaoDivide` (backend) e o **espelho** em `lib/divisao.ts` (o
+  `eval:divisao` compara 91 combinações) liberam gasto de conta. ⚠️ Duas
+  travas, porque a Sora pode APAGAR a linha manual ao juntá-la com a do banco
+  (`fusaoDuplicada.planoFusao`), e a divisão e os acertos iriam junto:
+  gasto **pendente** (previsto) e gasto **manual numa conta do banco**.
+  Cartão continua como antes.
+- O acerto do gasto mora no próprio gasto: `divisoes_acertos.gasto_id`
+  (CHECK: fatura OU gasto, nunca os dois). `GET /acertos?gasto_id=`;
+  `POST /acertos {gasto_id, …}` com as formas conta/vincular/registro. Na forma
+  "conta", o reembolso é lançado como `Reembolso` com `transferencia: true`,
+  com a descrição "Parte de X · <gasto>".
+- Tela: menu da linha → "Dividir" abre o `DividirCompraModal`, que no gasto de
+  conta mostra quanto falta, "Cobrar no WhatsApp", "Já pagou"
+  (`RegistrarAcerto`, exportado de `DivisoesDaFatura`, sem a opção "Direto na
+  fatura") e "Desfazer". A Nova transação divide gasto de conta manual, pago,
+  com data de hoje ou passada, que não seja conta fixa.
+- ⚠️ "Tirar a divisão" de um gasto com pagamento registrado responde **409**:
+  o acerto ficaria solto. Primeiro é preciso desfazer o pagamento.
+- Sem a 211: dividir funciona; o bloco de pagamento some (`liberado: false`) e
+  o POST responde 503 ANTES de lançar qualquer dinheiro.
+- ⚠️ **NÃO FEITO (fase B, decisão do dono):** a conta FIXA não leva a divisão
+  para os meses seguintes, e é preciso dividir cada mês pelo menu. Também não
+  foi feito: o reprocesso do agregador (`dedupReprocesso`) apaga a cópia velha
+  do banco sem levar `dividida_com`/acertos. Esse risco já existia no cartão.

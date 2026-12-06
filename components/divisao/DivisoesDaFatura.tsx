@@ -25,12 +25,12 @@ import { useConfirmar, useAvisar } from '@/contexts/ConfirmContext';
 import PagarFaturaModal from '@/components/cartoes/PagarFaturaModal';
 
 /** Abre o WhatsApp numa aba nova; bloqueado (ou dentro do app), vai na mesma. */
-function abrirWhatsApp(link: string) {
+export function abrirWhatsApp(link: string) {
   const w = window.open(link, '_blank');
   if (w) { try { w.opener = null; } catch { /* outra origem */ } } else window.location.href = link;
 }
 
-const FORMA: Record<string, string> = {
+export const FORMA: Record<string, string> = {
   conta: 'mandou pra sua conta',
   vincular: 'Pix ligado',
   fatura: 'pagou direto na fatura',
@@ -174,8 +174,7 @@ export default function DivisoesDaFatura({
       {registrando && (
         <RegistrarAcerto
           pessoa={registrando}
-          cartao={cartao}
-          competencia={competencia}
+          alvo={{ cartao_id: cartao.id, competencia }}
           contas={contas}
           onClose={() => setRegistrando(null)}
           onPagarNaFatura={() => { setPagarParte(registrando.nome); setRegistrando(null); }}
@@ -200,15 +199,17 @@ export default function DivisoesDaFatura({
 }
 
 // ── "Fulano já pagou" ────────────────────────────────────────────────────────
-function RegistrarAcerto({ pessoa, cartao, competencia, contas, onClose, onPagarNaFatura, onFeito }: {
-  pessoa: PessoaDaFatura;
-  cartao: { id: string; nome: string };
-  competencia: string;
+// Serve à FATURA (cartão) e ao GASTO de conta dividido (migration 211, aberto
+// pelo DividirCompraModal). "Direto na fatura" só existe na fatura.
+export function RegistrarAcerto({ pessoa, alvo, contas, onClose, onPagarNaFatura, onFeito }: {
+  pessoa: { nome: string; aReceber: number };
+  alvo: { cartao_id: string; competencia: string } | { gasto_id: string };
   contas: { id: string; nome: string; tipo?: string; of_conta_id?: string | null }[];
   onClose: () => void;
-  onPagarNaFatura: () => void;
+  onPagarNaFatura?: () => void;
   onFeito: () => void;
 }) {
+  const doGasto = 'gasto_id' in alvo;
   const fmt = useDinheiro();
   const moeda = useMoedaBase();
   const [mounted, setMounted] = useState(false);
@@ -233,7 +234,7 @@ function RegistrarAcerto({ pessoa, cartao, competencia, contas, onClose, onPagar
     if (!(valor > 0)) { setErro('Informe quanto a pessoa pagou.'); return; }
     setSalvando(true);
     try {
-      await api.divisoes.registrarAcerto({ cartao_id: cartao.id, competencia, pessoa: pessoa.nome, valor, ...body });
+      await api.divisoes.registrarAcerto({ ...alvo, pessoa: pessoa.nome, valor, ...body });
       onFeito();
     } catch (e: any) {
       setErro(e?.message || 'Não consegui registrar agora. Tente de novo.');
@@ -259,15 +260,17 @@ function RegistrarAcerto({ pessoa, cartao, competencia, contas, onClose, onPagar
             <input value={textoDasUnidades(valorRaw ? parseInt(valorRaw, 10) : 0, moeda)}
                    onChange={(e) => setValorRaw(e.target.value.replace(/\D/g, ''))}
                    inputMode="numeric" className="input tabular-nums" />
-            <span className="block text-[11px] text-muted-foreground mt-1">A parte nesta fatura é {fmt(pessoa.aReceber)}.</span>
+            <span className="block text-[11px] text-muted-foreground mt-1">{doGasto ? 'Falta receber neste gasto' : 'A parte nesta fatura é'} {fmt(pessoa.aReceber)}.</span>
           </label>
 
           {passo === 'como' ? (
             <div className="space-y-2">
               <p className="text-xs font-semibold text-muted-foreground">Como pagou?</p>
-              <Opcao Icone={CreditCard} titulo="Direto na fatura"
-                     texto="Abre o Pagar fatura com a parte separada como paga pela pessoa."
-                     onClick={onPagarNaFatura} />
+              {onPagarNaFatura && (
+                <Opcao Icone={CreditCard} titulo="Direto na fatura"
+                       texto="Abre o Pagar fatura com a parte separada como paga pela pessoa."
+                       onClick={onPagarNaFatura} />
+              )}
               <Opcao Icone={WalletIcon} titulo="Mandou o dinheiro pra mim"
                      texto="Pix ou transferência pra uma conta sua. Não conta como receita."
                      onClick={() => setPasso('conta')} disabled={!contasDebito.length} />

@@ -136,6 +136,47 @@ export function mensagemCobranca(p: {
   return partes.join('\n');
 }
 
+/** Cobrança de UM gasto de conta dividido (boleto, luz, água — migration 211). */
+export function mensagemCobrancaGasto(p: {
+  nome: string; descricao: string; parte: number; aReceber: number; recebido: number; fmt: (v: number) => string;
+}): string {
+  const partes = [`Oi, ${p.nome}! Sua parte em "${p.descricao}" deu ${p.fmt(p.parte)}.`];
+  if (p.recebido > 0.009) partes.push('', `Já descontei os ${p.fmt(p.recebido)} que você pagou. Falta ${p.fmt(p.aReceber)}.`);
+  return partes.join('\n');
+}
+
+/** Quanto falta a pessoa pagar de um gasto, descontados os acertos dele. */
+export function faltaDoGasto(parte: number, acertos: { valor: number }[]): { recebido: number; aReceber: number } {
+  const recebido = cent((acertos || []).reduce((s, a) => s + (Number(a.valor) || 0), 0));
+  return { recebido, aReceber: Math.max(0, cent(cent(parte) - recebido)) };
+}
+
+/**
+ * Esta linha pode ser dividida? ESPELHO de `motivoNaoDivide` do backend (o eval
+ * compara): a opção só aparece onde o servidor aceita.
+ * ⚠️ Gasto de conta PENDENTE, ou lançado à mão numa conta do BANCO, não: a Sora
+ * pode apagar essa linha ao juntá-la com a do banco, e a divisão iria junto.
+ */
+export function motivoNaoDivide(
+  tx: { tipo?: string; categoria?: string | null; transferencia?: boolean | null; moeda?: string | null; pago?: boolean | null; of_tx_id?: string | null } | null,
+  carteira: { tipo?: string; of_conta_id?: string | null } | null | undefined,
+): string | null {
+  if (!tx) return 'Lançamento não encontrado.';
+  if (tx.tipo !== 'Gasto') return 'Só dá pra dividir uma compra.';
+  const cat = chavePessoa(tx.categoria);
+  if (tx.transferencia === true || cat === 'fatura' || cat === 'fatura anterior' || cat === 'ajuste' || cat === 'transferencias') {
+    return 'Pagamento de fatura, ajuste e transferência não se dividem.';
+  }
+  if (tx.moeda) return 'Compra em outra moeda ainda não pode ser dividida.';
+  if (carteira && carteira.tipo === 'Crédito') return null;
+  const doBanco = !!tx.of_tx_id;
+  if (!doBanco && tx.pago === false) return 'Este gasto ainda está pendente. Divida depois de confirmar o pagamento.';
+  if (!doBanco && carteira && carteira.of_conta_id) {
+    return 'Esta conta vem do seu banco: divida o lançamento que o banco trouxe (este, lançado à mão, pode ser juntado com ele).';
+  }
+  return null;
+}
+
 /** Abre o WhatsApp do aparelho com a mensagem pronta (a pessoa escolhe o contato). */
 export function linkWhatsApp(texto: string): string {
   return `https://wa.me/?text=${encodeURIComponent(texto)}`;

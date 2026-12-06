@@ -11,6 +11,7 @@ import EditarLoteModal, { type PatchLote } from '@/components/transacoes/EditarL
 import RatearModal from '@/components/transacoes/RatearModal';
 import JuntarRateioModal from '@/components/transacoes/JuntarRateioModal';
 import DividirCompraModal from '@/components/divisao/DividirCompraModal';
+import { motivoNaoDivide, chavePessoa } from '@/lib/divisao';
 import {
   ConciliarSugestoes, ConciliarSheet, ConciliarLoteSheet, SeloConciliar,
   type ParConciliavel, idPar, lerDispensados, dispensarPar,
@@ -416,6 +417,10 @@ export default function TransacoesClient({ phoneInicial, initialData }: { phoneI
   // Nomes dos cartões, pro filtro "só contas" × "só cartões" (pedido do Robert:
   // ver o caixa sem o cartão misturado, sem tirar o cartão da aba).
   const nomesCartao = useMemo(() => new Set(wallets.filter((w) => w.tipo === 'Crédito').map((w) => w.nome)), [wallets]);
+  // Conta da linha pelo NOME, do jeito que o servidor casa (chavePessoa), pro
+  // "Dividir com alguém" decidir igual a ele.
+  const carteirasPorChave = useMemo(() => new Map(wallets.map((w) => [chavePessoa(w.nome), w])), [wallets]);
+  const carteiraDaLinha = (nome: string | null | undefined) => carteirasPorChave.get(chavePessoa(nome)) ?? null;
   // Situação de cada linha (pago / pendente / "Fatura de X") — fonte única em
   // lib/situacao-transacao.ts. Parcela de cartão que ainda não chegou não é
   // conta a pagar: vai numa fatura. Filtro, quadro de pendentes, CSV e a linha
@@ -1648,9 +1653,12 @@ export default function TransacoesClient({ phoneInicial, initialData }: { phoneI
                         arquivada={!!tx.arquivada_por}
                         onArquivar={() => handleArquivar(tx, !tx.arquivada_por)}
                         onDividirPessoa={
-                          // Só compra no cartão, na moeda do grupo, já gravada.
-                          tx.tipo === 'Gasto' && tx.transferencia !== true && !tx.moeda && !tx._otimista
-                            && nomesCartao.has(tx.carteira_nome || tx.wallet_nome)
+                          // Compra no cartão ou gasto de conta (211), já gravado.
+                          // A regra é o ESPELHO do servidor (lib/divisao →
+                          // motivoNaoDivide, eval:divisao): gasto de conta
+                          // pendente, ou manual em conta do banco, não aparece.
+                          !tx._otimista
+                            && motivoNaoDivide(tx, carteiraDaLinha(tx.carteira_nome || tx.wallet_nome)) == null
                             ? () => { setDividirTx(tx); setRowMenuOpen(null); }
                             : undefined
                         }
@@ -1698,8 +1706,11 @@ export default function TransacoesClient({ phoneInicial, initialData }: { phoneI
       {dividirTx && (
         <DividirCompraModal
           tx={dividirTx}
+          ehCartao={carteiraDaLinha(dividirTx.carteira_nome || dividirTx.wallet_nome)?.tipo === 'Crédito'}
+          contas={wallets.filter((w) => w.tipo !== 'Crédito')}
           onClose={() => setDividirTx(null)}
           onSalvo={(msg) => { mLista(); setImportToast(msg); setTimeout(() => setImportToast(''), 4000); }}
+          onMudou={() => { mLista(); mW(); mR(); }}
         />
       )}
 

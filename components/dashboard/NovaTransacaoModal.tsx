@@ -262,9 +262,14 @@ export default function NovaTransacaoModal({ phone, wallets: walletsTodas, onClo
   // sem contar como receita. Só faz sentido num cartão — e o seletor esconde
   // cartão quando o tipo é Recebimento, então a porta de entrada é esta.
   const podeEstornar = ehCartaoSel && !parcelado;
-  // Dividir com alguém: só compra no cartão, na moeda do grupo (o servidor
-  // confere de novo — services/divisaoCompra.js).
-  const podeDividir = ehCartaoSel && !estorno && !contaEstrangeira;
+  // Dividir com alguém: compra no cartão ou gasto de CONTA (211), na moeda do
+  // grupo (o servidor confere de novo — services/divisaoCompra.js). Na conta,
+  // só o gasto que nasce PAGO numa conta manual: data futura nasce pendente,
+  // conta do banco recebe o lançamento dele (o manual pode ser juntado e
+  // apagado) e a conta fixa ainda não leva a divisão pros meses seguintes.
+  const gastoDeContaDivisivel = tipo === 'Gasto' && !!walletSel && walletSel.tipo !== 'Crédito'
+    && !walletSel.of_conta_id && !ehFuturo && !recorrente;
+  const podeDividir = (ehCartaoSel || gastoDeContaDivisivel) && !estorno && !contaEstrangeira;
   useEffect(() => { if (!podeEstornar) setEstorno(false); }, [podeEstornar]);
 
   // Sai de cartão/sem-cartão ou vira receita → desliga o parcelado. Voltando pra
@@ -812,9 +817,10 @@ export default function NovaTransacaoModal({ phone, wallets: walletsTodas, onClo
             )}
           </div>
 
-          {/* Dividir com alguém (compra no cartão) — migration 206. */}
+          {/* Dividir com alguém (cartão: 206; gasto de conta: 211). */}
           {podeDividir && (
             <CamposDivisao
+              naConta={!ehCartaoSel}
               estado={divisao}
               onChange={(patch) => setDivisao((d) => ({ ...d, ...patch }))}
               valorLinha={valorDasUnidades(parseInt(valor || '0', 10), moedaConta)}

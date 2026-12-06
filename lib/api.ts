@@ -927,11 +927,15 @@ export const api = {
     acertos: (cartaoId: string, competencia: string) =>
       req<{ acertos: AcertoDivisao[]; liberado: boolean }>(
         `/api/divisoes/acertos?cartao_id=${encodeURIComponent(cartaoId)}&competencia=${encodeURIComponent(competencia)}`),
+    /** Acertos de UM gasto de conta dividido (migration 211). */
+    acertosDoGasto: (gastoId: string) =>
+      req<{ acertos: AcertoDivisao[]; liberado: boolean }>(`/api/divisoes/acertos?gasto_id=${encodeURIComponent(gastoId)}`),
     recebimentos: (walletId: string, esperado?: number) =>
       req<{ recebimentos: { id: string; data: string; valor: number; observacao: string }[]; conta: { id: string; nome: string; banco: boolean } }>(
         `/api/divisoes/recebimentos?wallet_id=${encodeURIComponent(walletId)}${esperado ? `&esperado=${esperado}` : ''}`),
-    registrarAcerto: (body: {
-      cartao_id: string; competencia: string; pessoa: string; valor: number;
+    /** Acerto de uma FATURA (cartao_id + competencia) ou de um GASTO de conta (gasto_id). */
+    registrarAcerto: (body: ({ cartao_id: string; competencia: string } | { gasto_id: string }) & {
+      pessoa: string; valor: number;
       forma: 'conta' | 'vincular' | 'registro'; wallet_id?: string; transacao_id?: string;
     }) => req<{ ok: true; acerto: AcertoDivisao; transacao_id?: string }>('/api/divisoes/acertos', { method: 'POST', body: JSON.stringify(body) }),
     desfazerAcerto: (id: string) =>
