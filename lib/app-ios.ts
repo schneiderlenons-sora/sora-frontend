@@ -40,6 +40,12 @@ export function uaEhAppIos(ua: string | null | undefined): boolean {
  * pendente (nov/2026). O build que for à revisão JUNTO com as assinaturas sobe
  * a marca pra `SoraCompras/2`: assim a venda nunca é ligada por fora num build
  * já aprovado — "recurso escondido" é motivo de remoção (regras 2.3.1/2.5.19).
+ *
+ * ⚠️ DEZ/2026: A APPLE RECUSOU A 1.2.0 PELA 5.6 ("funções escondidas durante a
+ * revisão") — o StoreKit ia no binário e era chamado a cada abertura, com as
+ * notas dizendo "sem compras". O build seguinte saiu SEM o plugin e SEM a marca
+ * `SoraCompras/` no User-Agent. Plugin e marca voltam JUNTOS, no build que for
+ * à revisão com as assinaturas anexadas e a venda visível pro revisor.
  */
 export const MARCA_COMPRAS_IOS = 'SoraCompras/';
 export const VERSAO_COMPRAS_QUE_VENDE = 2;

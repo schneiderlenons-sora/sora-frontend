@@ -11,6 +11,8 @@
 // "indisponível" e nada é vendido.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { uaIosVende } from '@/lib/app-ios';
+
 type PonteCapacitor = {
   nativePromise?: (plugin: string, metodo: string, opcoes?: Record<string, unknown>) => Promise<unknown>;
   getPlatform?: () => string;
@@ -24,10 +26,20 @@ function ponte(): PonteCapacitor | null {
 
 const PLUGIN = 'SoraCompras';
 
-/** Dá pra chamar a compra da Apple nesta tela? */
+/**
+ * Dá pra chamar a compra da Apple nesta tela?
+ *
+ * ⚠️ SÓ NO BUILD QUE VENDE (`uaIosVende`, SoraCompras/2+) E COM O PLUGIN NO
+ * APP. Antes bastava estar no iPhone: o `SincronizarApple` chamava o StoreKit
+ * a cada abertura num build cujas notas diziam "sem compras no app" — a Apple
+ * recusou a 1.2.0 pela 5.6 ("funções escondidas durante a revisão", dez/2026).
+ * Build que não vende não encosta no StoreKit, nem pra ler.
+ */
 export function compraAppleDisponivel(): boolean {
   const c = ponte();
-  return !!c && typeof c.nativePromise === 'function' && c.getPlatform?.() === 'ios';
+  if (!c || typeof c.nativePromise !== 'function' || c.getPlatform?.() !== 'ios') return false;
+  if (typeof navigator === 'undefined' || !uaIosVende(navigator.userAgent)) return false;
+  return c.isPluginAvailable ? c.isPluginAvailable(PLUGIN) : false;
 }
 
 async function chamar<T>(metodo: string, opcoes: Record<string, unknown> = {}): Promise<T> {

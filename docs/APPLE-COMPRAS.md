@@ -38,6 +38,14 @@ devolveu nenhum plano", conferido no TestFlight). O build **1.1.0 (5)** saiu com
 
 ## Regras que não podem regredir
 
+- ⚠️ **StoreKit só vai no build que VENDE** (recusa 5.6, 01/12/2026). A 1.2.0
+  levava o plugin com a venda desligada e o site o chamava a cada abertura; a
+  Apple leu como função escondida da revisão. O plugin saiu do app
+  (`SoraComprasPlugin.swift` está no commit 694f04e). Pra vender: restaurar o
+  arquivo e o registro em `SoraViewController.swift` + a linha no
+  `project.pbxproj`, pôr `SoraCompras/2` no `appendUserAgent` e enviar o build
+  COM as assinaturas anexadas à versão.
+
 - ⚠️ **Na Apple a compra NÃO é devolvida sozinha** (na Play, não confirmar =
   reembolso em 3 dias). Por isso a tela nunca oferece a assinatura da Apple a
   quem já tem plano por outro caminho (vitalício, site, Play). Se acontecer, a

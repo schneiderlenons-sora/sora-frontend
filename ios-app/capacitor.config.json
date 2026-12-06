@@ -10,7 +10,7 @@
     ]
   },
   "ios": {
-    "appendUserAgent": "SoraApp-iOS SoraCompras/1",
+    "appendUserAgent": "SoraApp-iOS",
     "contentInset": "never",
     "backgroundColor": "#44AC74",
     "limitsNavigationsToAppBoundDomains": false
