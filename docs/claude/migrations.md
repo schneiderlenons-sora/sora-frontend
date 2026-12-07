@@ -107,8 +107,8 @@ sql/211_divisao_gasto_conta.sql — divisoes_acertos.gasto_id + cartao_id/compet
 sql/212_divisao_conta_fixa.sql — recorrencias.dividida_com/divisao_modo/divisao_valor/divisao_desde (CHECK) + transacoes.divisao_fixa_aplicada: conta fixa dividida (JOB 1W). Sem ela o job não faz nada e a opção não aparece no formulário. ✅ rodada e testada em 06/12 (15/15).
 sql/213_compromisso_repete.sql — compromissos.intervalo_dias + lembrete_proximo (CHECK 2 a 180, exige data_fim): compromisso que se repete a cada X dias. Sem ela só marcar "Repetir" responde "ainda está sendo liberada". ✅ Rodada e testada em 06/12 (14/14).
 sql/214_google_agenda.sql — tabela google_agenda_conexoes + gatilhos em compromissos, consultas, tarefas e aniversarios (só marcam quem conectou). Sem ela o card do Google Agenda não aparece. ✅ Rodada em 06/12 (gatilhos testados).
-sql/215_fora_do_saldo.sql — A RODAR (07/12/2026): marca o importado que não entrou no saldo. Sem ela tudo funciona, mas excluir um importado segue estornando o saldo.
-sql/216_saude_ciclo_sintomas.sql — A RODAR (07/12/2026): ciclo menstrual, sintomas e cuidados. Sem ela as 3 abas mostram "sendo ativada" e o resto funciona.
+sql/215_fora_do_saldo.sql — rodada em 07/12/2026: marca o importado que não entrou no saldo. Sem ela tudo funciona, mas excluir um importado segue estornando o saldo.
+sql/216_saude_ciclo_sintomas.sql — rodada e testada em produção em 07/12/2026: ciclo menstrual, sintomas e cuidados. Sem ela as 3 abas mostram "sendo ativada" e o resto funciona.
 sql/208_transacao_data_travada.sql — transacoes.data_travada (a reconciliação de parcelas não reescreve a linha) + trava as 4 parcelas corrigidas do PicPay do relato de 27/11. Sem ela a reconciliação segue como antes — e o "Atualizar" (180 dias) desfaria a correção.
 ```
 
