@@ -347,6 +347,12 @@ internet").
   sp. O build 15 (sem isso) é socorrido pelo servidor: `paraCaber` em
   `widgetResumo.js` preenche com U+2060 até 14 caracteres (fonte 19sp). A
   correção nativa entra no build 16.
+- **Na landing (07/12/2026):** `components/landing/WidgetsShowcase.tsx`, SÓ em página
+  que vende assinatura (`/`, `/es` e `/financas`; nesta com `comVitalicio`, que avisa
+  que o vitalício não inclui). ⚠️ Nunca na `/oferta`, no `/kit` nem na lista de
+  recursos do Premium (o card vitalício a copia). Mostra as fases 3 e 4 como "Em breve".
+  ⚠️ Quando a Apple aprovar a 1.2.0, trocar `widgets.disponivel` em `messages/*.json`
+  e a entrada "Widgets no celular" de `lib/changelog.ts`.
 - **Fase 3:** "Hoje" e "Hábitos" com marcar feito. **Fase 4:** tela bloqueada,
   Central de Controle, atualização por notificação no iPhone, "Mês em resumo",
   "Meta".

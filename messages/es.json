@@ -134,7 +134,7 @@
       },
       {
         "q": "¿Necesito instalar alguna app?",
-        "a": "No. Sora funciona en tu WhatsApp (que ya tienes) y en un panel web al que entras desde el navegador. Tiene versión PWA — si quieres, puedes \"instalar\" el panel como si fuera una app, sin pasar por la App Store."
+        "a": "No hace falta. Sora funciona en tu WhatsApp y en un panel que se abre en el navegador. Si prefieres una app, hay para Android, en Play Store, y para iPhone, en la App Store (ahí se llama ForSora)."
       },
       {
         "q": "¿Sora funciona con Google Calendar?",
@@ -853,5 +853,99 @@
     "evTarefa": "Tarea: Enviar propuesta",
     "pessoal": "Personal",
     "ontem": "ayer"
+  },
+  "widgets": {
+    "titulo": "Tu dinero en la pantalla de inicio.",
+    "paragrafo": "Mira el celular y entérate de cuánto puedes gastar hoy, qué vence esta semana y cómo va tu tarjeta. Sin abrir nada.",
+    "esconder": "Ocultar los montos",
+    "mostrar": "Mostrar los montos",
+    "simbolo": "$",
+    "nomeLivre": "Libre para gastar",
+    "livreHoje": "Libre hoy",
+    "porDia": "por día",
+    "noRitmo": "A buen ritmo",
+    "resto": "$517 hasta 30/11",
+    "restoOculto": "Faltan 11 días del mes",
+    "nomeContas": "Próximas cuentas",
+    "proximos7": "Próximos 7 días",
+    "contasRotulo": "cuentas",
+    "contasTotal": "$1,487.30",
+    "dias": [
+      "V",
+      "S",
+      "D",
+      "L",
+      "M",
+      "M",
+      "J"
+    ],
+    "contas": [
+      {
+        "titulo": "Internet",
+        "sub": "Mañana",
+        "valor": "99.90"
+      },
+      {
+        "titulo": "Luz",
+        "sub": "Lunes 23",
+        "valor": "187.40"
+      },
+      {
+        "titulo": "Renta",
+        "sub": "Miércoles 25",
+        "valor": "1,200.00"
+      }
+    ],
+    "nomeCartao": "Tarjeta",
+    "cartaoNome": "Mi tarjeta",
+    "faturaAtual": "Saldo del periodo",
+    "cartaoValor": "$842.50",
+    "cartaoSub": "Corta en 5 días, vence 02/12",
+    "nomeLancar": "Registro rápido",
+    "gasto": "Gasto",
+    "receita": "Ingreso",
+    "audio": "Audio",
+    "foto": "Foto",
+    "emBreve": "Muy pronto",
+    "emBreveTexto": "Marca un hábito como hecho sin abrir la app, ve tu día y sigue tus metas. También en la pantalla de bloqueo.",
+    "nomeHabitos": "Hábitos",
+    "habitos": [
+      "Tomar agua",
+      "Entrenar",
+      "Leer",
+      "Dormir temprano"
+    ],
+    "nomeHoje": "Hoy",
+    "hojeDia": "Viernes",
+    "hojeResumo": "3 cosas",
+    "hojeItens": [
+      {
+        "hora": "10:00",
+        "titulo": "Dentista"
+      },
+      {
+        "hora": "14:00",
+        "titulo": "Enviar propuesta"
+      },
+      {
+        "hora": "19:30",
+        "titulo": "Cumpleaños de Ana"
+      }
+    ],
+    "nomeMeta": "Meta",
+    "metaNome": "Viaje",
+    "metaValor": "$3,400 de 5,000",
+    "metaOculta": "Falta 32%",
+    "nomeMes": "Resumen del mes",
+    "sobrou": "Saldo del mes",
+    "sobrouValor": "$2,004",
+    "entrou": "Entró",
+    "entrouValor": "5,200",
+    "saiu": "Salió",
+    "saiuValor": "3,196",
+    "nomeBloqueada": "Pantalla de bloqueo",
+    "bloqueadaData": "Viernes 20 de nov.",
+    "disponivel": "Los widgets son parte de los planes mensual y anual. En Android ya están en la app de Play Store. En iPhone llegan con la próxima actualización de la app.",
+    "semVitalicio": "No están incluidos en el plan de por vida."
   }
 }

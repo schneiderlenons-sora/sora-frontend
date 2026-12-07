@@ -10,6 +10,7 @@ import ComoFunciona   from '@/components/landing/ComoFunciona';
 import TestDrive      from '@/components/landing/TestDrive';
 import Showcase       from '@/components/landing/Showcase';
 import OpenFinance    from '@/components/landing/OpenFinance';
+import WidgetsShowcase from '@/components/landing/WidgetsShowcase';
 import SocialProof    from '@/components/landing/SocialProof';
 import Pricing        from '@/components/landing/Pricing';
 import CtaPlanos      from '@/components/landing/CtaPlanos';
@@ -29,6 +30,7 @@ export default function FinancasPage() {
       <Showcase />
       <CtaPlanos frase="Quero organizar minhas finanças" />
       <OpenFinance />
+      <WidgetsShowcase comVitalicio />
       <SocialProof />
       <Pricing />
       <Faq />

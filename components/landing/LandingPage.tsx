@@ -20,6 +20,7 @@ import AgentesShowcase   from '@/components/landing/AgentesShowcase';
 import WrappedShowcase from '@/components/landing/WrappedShowcase';
 import Personalizacao  from '@/components/landing/Personalizacao';
 import MobileShowcase   from '@/components/landing/MobileShowcase';
+import WidgetsShowcase from '@/components/landing/WidgetsShowcase';
 import SoraLabs        from '@/components/landing/SoraLabs';
 import SocialProof     from '@/components/landing/SocialProof';
 import Pricing         from '@/components/landing/Pricing';
@@ -84,6 +85,8 @@ export default function LandingPage({ esperaLista = false }: { esperaLista?: boo
       <CtaPlanos fraseKey="queroParticipar" />
       <Personalizacao />
       <MobileShowcase />
+      {/* Só onde se vende assinatura: vitalício e Kit não têm widgets */}
+      <WidgetsShowcase />
       <SoraLabs />
       <Pricing vitalicio={false} esperaLista={esperaLista} />
       <Faq />

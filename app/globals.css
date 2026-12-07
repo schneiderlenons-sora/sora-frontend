@@ -987,3 +987,10 @@ html[data-app-ios]:not([data-app-ios-vende]) .oculto-sem-venda-ios { display: no
   0%   { transform: translateX(-100%); }
   100% { transform: translateX(300%); }
 }
+/* A orca da logo salta da água (landing, seção dos widgets). */
+@keyframes orca-salto {
+  0%   { transform: translate(-58%, 62%) rotate(-42deg); opacity: 0; }
+  18%  { opacity: 1; }
+  62%  { transform: translate(-6%, -9%) rotate(-5deg); }
+  100% { transform: none; opacity: 1; }
+}
