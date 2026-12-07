@@ -339,3 +339,8 @@ código no ar, e devolve a ação escolhida — sem mandar mensagem nem tocar no
 banco. É a única forma de conferir uma regra nova do WhatsApp sem pedir a um
 cliente que digite a frase. (Nasceu da lição da cotação: função que passa no
 teste e recurso que funciona em produção são coisas diferentes.)
+
+## Comandos de conta aceitam qualquer nome (Tiago, 07/12/2026)
+
+- `transferir`, `ajustar saldo` e `adicionar` só aceitavam 13 bancos cravados; 471 das 935 contas eram recusadas. Agora `services/contaCitada.js` procura nas contas da pessoa. ⚠️ Nome que serve a duas contas pergunta, nunca escolhe; conta e cartão não se misturam.
+- "extrato X" (sem fatura/cartão/crédito) é da CONTA: `handlers/extratoConta.js`. Antes caía em `fatura_cartao`, que só conhece cartões.

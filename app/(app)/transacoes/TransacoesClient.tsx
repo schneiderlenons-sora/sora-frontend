@@ -57,6 +57,7 @@ import {
   ChevronLeft, ChevronRight, SplitSquareHorizontal, Merge, Wrench, CreditCard, Building2, Users } from 'lucide-react';
 import { useValores } from '@/lib/valores-ocultos';
 import BotaoOlhoValores from '@/components/ui/BotaoOlhoValores';
+import { chegouNaConta } from '@/lib/transferencia-conta';
 import { useDinheiro, useMoedaBase } from '@/lib/moeda-base';
 import { contasDoPessoal, contasDaEmpresa, ehLancamentoDaEmpresa } from '@/lib/conta-empresa';
 import { useTemaCategoria } from '@/contexts/CategoriasUserContext';
@@ -441,13 +442,13 @@ export default function TransacoesClient({ phoneInicial, initialData }: { phoneI
       const matchConta  = contaId === 'todas'
         || (contaId === FILTRO_SO_CONTAS ? !nomesCartao.has(nomeConta)
           : contaId === FILTRO_SO_CARTOES ? nomesCartao.has(nomeConta)
-          : nomeConta === contaId);
+          : nomeConta === contaId || chegouNaConta(t, carteirasPorChave.get(chavePessoa(contaId))));
       const matchStatus = status === 'todos' || situacaoDe(t).tipo === status;
       const matchMembro = membroFiltro === 'todos' || t.criado_por === membroFiltro;
       const matchCartao = cartaoFiltro === 'todos' || cardDaTx(t) === cartaoFiltro;
       return matchBusca && matchTipo && matchCat && matchConta && matchStatus && matchMembro && matchCartao;
     });
-  }, [txs, busca, tipo, status, catFiltro, contaId, membroFiltro, cartaoFiltro, nomesCartao, situacaoDe]);
+  }, [txs, busca, tipo, status, catFiltro, contaId, membroFiltro, cartaoFiltro, nomesCartao, situacaoDe, carteirasPorChave]);
 
   // ⚠️ CONTA "SÓ DA EMPRESA" (nov/2026, relato do Robert): os lançamentos dela
   // já não entram em total nenhum (`ignorar_em = 'empresa'`), mas seguiam na

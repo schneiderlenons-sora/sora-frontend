@@ -6,6 +6,7 @@ import { api } from '@/lib/api';
 import { getCategoriaTheme, nomeCategoria } from '@/lib/categorias';
 import { bancoLogo } from '@/components/cartoes/AdicionarCartaoModal';
 import { fmtDataBR } from '@/lib/data-br';
+import { extratoDaConta } from '@/lib/transferencia-conta';
 import { useFmt } from '@/lib/valores-ocultos';
 import { useDinheiro } from '@/lib/moeda-base';
 import { useTemaCategoria } from '@/contexts/CategoriasUserContext';
@@ -48,11 +49,7 @@ export default function DetalhesContaModal({ phone, conta, onClose, onExcluir }:
     api.transacoes.listar(phone, { mes: mesRef, limit: 500 })
       .then((r: any) => {
         const todas = r?.transacoes || [];
-        const nomeConta = (conta.nome || '').trim().toLowerCase();
-        setTxs(todas.filter((t: any) =>
-          t.wallet_id === conta.id ||
-          (t.carteira_nome || t.wallet_nome || '').trim().toLowerCase() === nomeConta
-        ));
+        setTxs(extratoDaConta(todas, conta));
       })
       .catch(() => setTxs([]))
       .finally(() => setLoading(false));

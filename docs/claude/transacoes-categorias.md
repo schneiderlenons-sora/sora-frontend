@@ -382,3 +382,10 @@ unique constraint "uq_transacoes_of_tx"`.
   ainda viva batia no `transacoes_id_curto_key`, também ÚNICO.
 - Teste em produção: `teste_rateio.js` (scratchpad) cria um lançamento com chave
   falsa na conta de testes, divide, junta e apaga.
+
+## Transferência entre contas tem DUAS pontas (Tiago, 07/12/2026)
+
+- É UMA linha (`tipo: 'Transferência'`) na conta de origem, com a rota em `observacao` ("A → B"). Regra única em `services/transferenciaConta.js`; espelho de leitura em `lib/transferencia-conta.ts` (os dois têm `eval:transferencia-conta`).
+- O extrato da conta e o filtro por conta em Transações mostram a entrada no destino. ⚠️ Menos em conta do Open Finance: o banco já traz a dele.
+- ⚠️ Excluir estornava como receita: tirava DE NOVO da origem e não mexia no destino. Agora excluir e editar (valor, conta) ajustam as duas. Saldos que ficaram errados antes não foram corrigidos.
+- ⚠️ A rota acha o destino: editar a descrição vira nota ("A → B · nota") e renomear conta atualiza a rota. Em 07/12, 25 de 226 tinham destino que não existe mais; nelas só a origem é devolvida.
