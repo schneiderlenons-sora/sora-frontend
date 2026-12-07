@@ -1,8 +1,8 @@
 import Link from 'next/link';
 
-// Apresentação LEVE da Sora (forsora.com/sobre). É a "página inicial" cadastrada
-// no Google Cloud: o verificador de marca dizia que a landing "não está
-// respondendo" (07/12/2026), e ela abre normal em qualquer navegador.
+// Apresentação LEVE da Sora (forsora.com/sobre). Nasceu pra ser a "página
+// inicial" no Google Cloud, mas o verificador a recusou (07/12/2026): lá está a
+// landing. Ver docs/GOOGLE-AGENDA.md.
 // ⚠️ Manter leve, pública e com os links de privacidade e termos. Sem preço nem
 // plano: ela também abre dentro do app de iPhone.
 export const metadata = {

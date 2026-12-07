@@ -438,6 +438,9 @@ variáveis do Google no Render e, até `GOOGLE_AGENDA_LIBERADA=1`, só pra conta
 - Dia inteiro: o Google não avisa depois da meia-noite do dia, então o aviso vai
   pra véspera (18h, ou 9h quando é "1 dia antes").
 - `eval:google-agenda` (banco e Google de mentira).
+- Landing (07/12): `components/landing/GoogleAgendaShowcase.tsx`, depois da seção da
+  Agenda em `/`, `/es`, `/oferta` e `/kit` (fora da `/financas`, que é só dinheiro),
+  e uma pergunta no FAQ. ⚠️ "Funciona com", nunca "parceira"; nunca prometer mão dupla.
 
 ### Aniversários e datas comemorativas (nov/2026) — migration 205
 
