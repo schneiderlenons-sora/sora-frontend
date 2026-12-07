@@ -251,6 +251,21 @@ export default function TarefasPage() {
     } catch (e: any) { alert(e.message); }
   }
 
+  // Excluir projeto: as tarefas dele NÃO somem, só ficam sem projeto (on delete set null).
+  async function deletarProjeto(p: any) {
+    if (!phone) return;
+    const n = progressoProjeto[p.id]?.total || 0;
+    const aviso = n > 0
+      ? `Excluir o projeto "${p.nome}"? As ${n} tarefas dele continuam, só ficam sem projeto.`
+      : `Excluir o projeto "${p.nome}"?`;
+    if (!confirm(aviso)) return;
+    try {
+      await api.grow.projetos.deletar(p.id, phone);
+      setFiltroProjeto(null);
+      await Promise.all([mP(), mT()]);
+    } catch (e: any) { alert(e.message || 'Não foi possível excluir o projeto.'); }
+  }
+
   const abrirEdicao = (t: any) => { setEditando(t); setNovaOpen(true); };
   const temFiltro = !!filtroProjeto || !!filtroCat || buscando;
   const limparTudo = () => { setFiltroProjeto(null); setFiltroCat(null); setBusca(''); };
@@ -335,6 +350,13 @@ export default function TarefasPage() {
             </div>
           )}
         </div>
+      )}
+
+      {filtroProjeto && projetos.find(p => p.id === filtroProjeto) && (
+        <button type="button" onClick={() => deletarProjeto(projetos.find(p => p.id === filtroProjeto))}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-red-500 hover:underline min-h-[44px] -mt-2">
+          <Trash2 size={13} aria-hidden /> Excluir este projeto
+        </button>
       )}
 
       {/* Barra de progresso do projeto filtrado — some quando "Todos". */}
