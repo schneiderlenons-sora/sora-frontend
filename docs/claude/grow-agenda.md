@@ -418,7 +418,7 @@ ele queria a cada 14 dias (01, 15 e 29/12). `compromissos.intervalo_dias`
 ### Google Agenda, Sora → Google (06/12/2026) — migration 214
 
 Pedido de cliente (Cleiton): ser avisado pelo Google. Passo a passo do dono em
-`docs/GOOGLE-AGENDA.md` (projeto `sora-play-512223`). ⏳ Só aparece com as
+`docs/GOOGLE-AGENDA.md` (projeto `sora-play-512223`). ✅ Liberada a todos em 07/12. Só aparece com as
 variáveis do Google no Render e, até `GOOGLE_AGENDA_LIBERADA=1`, só pra conta de testes.
 
 - MÃO ÚNICA, num calendário "Sora" criado por nós. Escopo mínimo
