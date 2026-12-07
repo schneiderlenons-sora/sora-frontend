@@ -1075,7 +1075,7 @@ function ContaModal({
             ) : (
             <div>
               <label className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest mb-2 block">
-                Saldo inicial
+                Saldo de hoje
               </label>
               <div className="relative">
                 <span className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground text-sm font-semibold">
@@ -1091,8 +1091,8 @@ function ContaModal({
                 />
               </div>
               <p className="text-[11px] text-muted-foreground mt-1.5 flex items-center gap-1">
-                <AlertCircle size={10} />
-                Você pode atualizar o saldo a qualquer momento
+                <AlertCircle size={10} className="flex-shrink-0" />
+                Quanto a conta tem agora no banco. Lançamentos novos somam ou descontam daqui.
               </p>
             </div>
             )}

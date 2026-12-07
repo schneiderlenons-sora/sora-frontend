@@ -29,7 +29,6 @@ import {
 import { PALETAS, GRUPOS_PALETA, getPaletaSalva, aplicarPaleta } from '@/lib/theme-colors';
 import { limparCacheSWR } from '@/lib/swr-cache';
 import { limparPerfilCache } from '@/lib/perfil-cache';
-import { fmtDataBR } from '@/lib/data-br';
 
 const BRAND = 'hsl(var(--primary))';
 
@@ -1353,21 +1352,20 @@ function SecaoDados() {
     setExportando(true);
     try {
       const { api } = await import('@/lib/api');
-      const r = await api.transacoes.listar(phone, { limit: 5000 });
-      const txs = r?.transacoes || [];
+      const { csvTransacoes } = await import('@/lib/csv-transacoes');
+      // ⚠️ Em páginas: o banco devolve no máximo 1.000 linhas por consulta, e
+      // pedir 5.000 de uma vez entregava o arquivo incompleto, sem avisar.
+      const porId = new Map<string, any>();
+      for (let offset = 0; ; offset += 1000) {
+        const r = await api.transacoes.listar(phone, { limit: 1000, offset, estavel: 1 });
+        const pagina = r?.transacoes || [];
+        pagina.forEach((t: any) => porId.set(t.id, t));
+        if (pagina.length < 1000) break;
+      }
+      const txs = Array.from(porId.values());
       if (txs.length === 0) { flash('erro', 'Você ainda não tem transações.'); return; }
 
-      const headers = ['Data', 'Tipo', 'Categoria', 'Valor', 'Conta', 'Observação'];
-      const rows = txs.map((t: any) => [
-        fmtDataBR(t.data, { day: '2-digit', month: '2-digit', year: 'numeric' }),
-        t.tipo,
-        (t.categoria || '').replace(/,/g, ';'),
-        Number(t.valor || 0).toFixed(2).replace('.', ','),
-        (t.carteira_nome || '').replace(/,/g, ';'),
-        (t.observacao || '').replace(/,/g, ';').replace(/\n/g, ' '),
-      ]);
-      const csv = '﻿' + [headers, ...rows].map(r => r.join(',')).join('\n');
-      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+      const blob = new Blob([csvTransacoes(txs)], { type: 'text/csv;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;

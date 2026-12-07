@@ -29,6 +29,7 @@
     "eval:importar-tabela": "npx tsx lib/importar-tabela.eval.mjs",
     "eval:vitalicio-tier": "npx tsx lib/vitalicio-tier.eval.mjs",
     "eval:transferencia-conta": "npx tsx lib/transferencia-conta.eval.mjs",
+    "eval:csv-transacoes": "npx tsx lib/csv-transacoes.eval.mjs",
     "eval:saldo-conta": "npx tsx lib/saldo-conta.eval.mjs",
     "eval:ajuste-saldo": "npx tsx lib/ajuste-saldo.eval.mjs",
     "eval:ofertas-plano": "npx tsx lib/ofertas-plano.eval.mjs",

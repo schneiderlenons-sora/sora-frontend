@@ -389,3 +389,10 @@ unique constraint "uq_transacoes_of_tx"`.
 - O extrato da conta e o filtro por conta em Transações mostram a entrada no destino. ⚠️ Menos em conta do Open Finance: o banco já traz a dele.
 - ⚠️ Excluir estornava como receita: tirava DE NOVO da origem e não mexia no destino. Agora excluir e editar (valor, conta) ajustam as duas. Saldos que ficaram errados antes não foram corrigidos.
 - ⚠️ A rota acha o destino: editar a descrição vira nota ("A → B · nota") e renomear conta atualiza a rota. Em 07/12, 25 de 226 tinham destino que não existe mais; nelas só a origem é devolvida.
+
+## Importar extrato × saldo, e o CSV (Tiago, 07/12/2026)
+
+- O saldo digitado na conta é o de HOJE (o campo se chamava "Saldo inicial"). Importar não mexe nele por padrão; a revisão pergunta, e "Passa para X" manda `somar_saldo` (saldo + entradas − saídas, só do que entrou agora). Cartão e conta do Open Finance não perguntam.
+- ⚠️ Migration 215 (`transacoes.fora_do_saldo`): importado que não somou. Excluir, editar ou dividir não mexe no saldo. Antes, excluir estornava o que nunca tinha somado.
+- CSV: `lib/csv-transacoes.ts` é o único (Transações e Configurações): ";" e vírgula nos centavos. ⚠️ Configurações lê em páginas de 1.000 com `estavel: 1`; pedir 5.000 trazia só 1.000.
+- `eval:saldo-importacao` (backend) e `eval:csv-transacoes`.

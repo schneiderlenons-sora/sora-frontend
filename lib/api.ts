@@ -405,7 +405,7 @@ export const api = {
   transacoes: {
     // `bill_id` busca pela FATURA do emissor (Open Finance) em vez de por mês —
     // é o único jeito de trazer a parcela cujo lançamento tem a data da compra.
-    listar: (phone: string, params?: { mes?: string; tipo?: string; categoria?: string; limit?: number; offset?: number; criado_por?: string; criado_por_me?: boolean; criado_por_phone?: string; ate?: string; bill_id?: string; arquivadas?: 1 }) => {
+    listar: (phone: string, params?: { mes?: string; tipo?: string; categoria?: string; limit?: number; offset?: number; criado_por?: string; criado_por_me?: boolean; criado_por_phone?: string; ate?: string; bill_id?: string; arquivadas?: 1; /** desempata por id: ler tudo em páginas sem pular linha */ estavel?: 1 }) => {
       const q = qs(params);
       return req<{ transacoes: any[]; total: number }>(`/api/transacoes/${phone}${q ? `?${q}` : ''}`);
     },
@@ -464,7 +464,7 @@ export const api = {
     }) => req<{ ok: boolean; parcela_grupo: string; criadas: number; divisao_resultado?: ResultadoDivisao }>(
       '/api/transacoes/parcelado', { method: 'POST', body: JSON.stringify(body) }),
     /** Importação de extrato. `mover_fitids`: as já importadas noutra conta vão pra `carteira_destino`. */
-    criarBulk: (body: { phone: string; transacoes: any[]; mover_fitids?: string[]; carteira_destino?: string }) =>
+    criarBulk: (body: { phone: string; transacoes: any[]; mover_fitids?: string[]; carteira_destino?: string; somar_saldo?: boolean }) =>
       req<{ inserted: number; duplicados?: number; movidas?: number }>('/api/transacoes/bulk', { method: 'POST', body: JSON.stringify(body) }),
     editar: (id: string, body: any) =>
       req(`/api/transacoes/${id}`, { method: 'PUT', body: JSON.stringify(body) }),

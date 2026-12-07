@@ -57,6 +57,7 @@ import {
   ChevronLeft, ChevronRight, SplitSquareHorizontal, Merge, Wrench, CreditCard, Building2, Users } from 'lucide-react';
 import { useValores } from '@/lib/valores-ocultos';
 import BotaoOlhoValores from '@/components/ui/BotaoOlhoValores';
+import { csvTransacoes } from '@/lib/csv-transacoes';
 import { chegouNaConta } from '@/lib/transferencia-conta';
 import { useDinheiro, useMoedaBase } from '@/lib/moeda-base';
 import { contasDoPessoal, contasDaEmpresa, ehLancamentoDaEmpresa } from '@/lib/conta-empresa';
@@ -826,17 +827,13 @@ export default function TransacoesClient({ phoneInicial, initialData }: { phoneI
   }
 
   function exportarCSV() {
-    const header = 'Data,Tipo,Categoria,Descrição,Valor,Conta,Status\n';
     const statusCsv = (t: any) => {
       const s = situacaoDe(t);
       return s.tipo === 'pago' ? 'Pago' : s.tipo === 'na_fatura' ? rotuloNaFatura(s.competencia, hojeLista) : 'Pendente';
     };
     // Exporta os LANÇAMENTOS (com as compras do cartão), mesmo no modo
     // "Cartões: Faturas": a planilha é dado, não a forma de olhar a tela.
-    const rows = txsSemFaturas.map(t =>
-      `${fmtData(t.data)},${t.tipo},${nomeCategoria(t.categoria)},"${t.observacao || ''}",${t.valor},${t.wallet_nome || ''},${statusCsv(t)}`
-    ).join('\n');
-    const blob = new Blob(['﻿' + header + rows], { type: 'text/csv;charset=utf-8' });
+    const blob = new Blob([csvTransacoes(txsSemFaturas, statusCsv)], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;

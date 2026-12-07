@@ -137,6 +137,8 @@ export default function ImportarModal({ phone, wallets, formato, onClose, onSucc
   const [trocouConta, setTrocouConta] = useState<string | null>(null);
   const [invertido, setInvertido] = useState(false);
   const [moverOutras, setMoverOutras] = useState(true);
+  // O saldo cadastrado já é o de hoje (padrão) ou era o de antes do extrato?
+  const [somarSaldo, setSomarSaldo] = useState(false);
 
   // ⚠️ EXTENSÃO SOZINHA NÃO BASTA NO ANDROID. O `accept` vira filtro por tipo
   // de arquivo, e o gerenciador do Redmi (e outros) marca CSV como
@@ -343,6 +345,7 @@ export default function ImportarModal({ phone, wallets, formato, onClose, onSucc
           fitid: t.fitid,
         })),
         mover_fitids: paraMover,
+        ...(somarSaldo && perguntaSaldo ? { somar_saldo: true } : {}),
         carteira_destino: walletNome,
       });
       onSuccess({ inserted: r.inserted || 0, duplicados: r.duplicados || 0, movidas: r.movidas || 0, conta: walletNome });
@@ -362,12 +365,15 @@ export default function ImportarModal({ phone, wallets, formato, onClose, onSucc
   const qtdMover = moverOutras ? emOutras.filter(r => r.fitid).length : 0;
   const qtdPagamentos = rows.filter(r => r.pagamentoFatura).length;
   const contaAtual = wallets.find(w => w.id === walletId);
+  // Cartão não tem saldo, e o da conta conectada vem do banco.
+  const perguntaSaldo = !!contaAtual && contaAtual.tipo !== 'Crédito' && !contaAtual.of_conta_id;
   const cartaoNaContaErrada = cartaoArquivo && contaAtual?.tipo !== 'Crédito';
   const listaContas = (ns: string[]) => ns.length <= 1 ? (ns[0] || '') : `${ns.slice(0, -1).join(', ')} e ${ns[ns.length - 1]}`;
 
   /** Trocar a conta NA REVISÃO: reanalisa o mesmo arquivo pra conta nova. */
   function trocarConta(id: string) {
     setEscolhaManual(true);
+    setSomarSaldo(false);
     setWalletId(id);
     if (arquivo) void handleFile(arquivo, id);
   }
@@ -635,6 +641,10 @@ export default function ImportarModal({ phone, wallets, formato, onClose, onSucc
                 })}
               </ul>
 
+              {perguntaSaldo && resumo.qtd > 0 && (
+                <EscolhaSaldo conta={contaAtual} efeito={resumo.receitas - resumo.gastos} somar={somarSaldo} onMudar={setSomarSaldo} />
+              )}
+
               {erro && (
                 <div className="rounded-xl p-3 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/60 flex items-start gap-2.5">
                   <AlertCircle size={16} className="text-red-600 dark:text-red-400 flex-shrink-0 mt-0.5" />
@@ -663,6 +673,36 @@ export default function ImportarModal({ phone, wallets, formato, onClose, onSucc
         )}
       </div>
     </div>
+  );
+}
+
+/**
+ * Importar mexe no saldo? Só a pessoa sabe se o saldo cadastrado é o de hoje ou
+ * o de antes do extrato (Tiago, 06/12/2026). Mostra a conta pronta dos dois jeitos.
+ */
+function EscolhaSaldo({ conta, efeito, somar, onMudar }: {
+  conta: any; efeito: number; somar: boolean; onMudar: (v: boolean) => void;
+}) {
+  const fmt = useDinheiro({ moeda: conta.moeda });
+  const saldo = Number(conta.saldo) || 0;
+  const opcoes = [
+    { v: false, titulo: `Continua ${fmt(saldo)}`, texto: 'Esse já é o saldo de hoje no banco.' },
+    { v: true, titulo: `Passa para ${fmt(saldo + efeito)}`, texto: `${fmt(saldo)} era o saldo antes deste extrato. Soma as entradas e desconta as saídas.` },
+  ];
+  return (
+    <fieldset className="rounded-xl p-3 bg-muted/30 border border-border">
+      <legend className="sr-only">Saldo da conta depois de importar</legend>
+      <p aria-hidden className="text-sm font-semibold text-foreground mb-1">Como fica o saldo de {conta.nome}?</p>
+      {opcoes.map((o) => (
+        <label key={String(o.v)} className="flex items-start gap-2.5 py-2 min-h-[44px] cursor-pointer">
+          <input type="radio" name="saldo-importacao" checked={somar === o.v} onChange={() => onMudar(o.v)} className="mt-0.5 w-4 h-4 accent-primary flex-shrink-0" />
+          <span className="min-w-0">
+            <span className="block text-sm font-semibold text-foreground tabular">{o.titulo}</span>
+            <span className="block text-xs text-muted-foreground leading-relaxed">{o.texto}</span>
+          </span>
+        </label>
+      ))}
+    </fieldset>
   );
 }
 
