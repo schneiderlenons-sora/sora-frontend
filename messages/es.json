@@ -196,6 +196,8 @@
           "Reportes financieros",
           "Alertas y límites de gastos",
           "Sora Grow básico — hábitos, tareas, agenda y bienestar",
+          "Google Calendar: tus compromisos también en Google",
+          "Widgets en la pantalla de inicio del celular",
           "Soporte por WhatsApp"
         ]
       },
@@ -212,6 +214,7 @@
           "Gestión compartida (pareja/familia)",
           "Reportes avanzados",
           "Conexión Open Finance",
+          "Sora en ChatGPT y en Claude",
           "Central de Inversiones",
           "Metas con aporte automático",
           "Metas compartidas",
@@ -317,11 +320,10 @@
     }
   },
   "mobileShowcase": {
-    "eyebrow": "En tu bolsillo",
-    "tituloL1": "Y claro, también disponible",
-    "tituloL2": "en tu celular.",
-    "sub": "Toda Sora en la palma de la mano — instálala como app y accede a tu panel desde cualquier lugar, con la misma experiencia del escritorio.",
-    "printEmBreve": "Captura próximamente"
+    "titulo": "Sora también es una app.",
+    "sub": "Descárgala en Android o iPhone y lleva el panel completo contigo: cuentas, tarjetas, metas, agenda y hábitos.",
+    "nomeIphone": "En la App Store se llama ForSora.",
+    "printEmBreve": "Captura pronto"
   },
   "cupom": {
     "fechar": "Cerrar cupón",
@@ -947,5 +949,143 @@
     "bloqueadaData": "Viernes 20 de nov.",
     "disponivel": "Los widgets son parte de los planes mensual y anual. En Android ya están en la app de Play Store. En iPhone llegan con la próxima actualización de la app.",
     "semVitalicio": "No están incluidos en el plan de por vida."
+  },
+  "contasMes": {
+    "titulo": "Todo lo que vence en el mes, en un solo lugar.",
+    "paragrafo": "Cuentas fijas, tarjetas, mensualidades y lo que te van a pagar. ¿Ya pagaste? Solo márcalo.",
+    "local": "es-MX",
+    "moeda": "${v}",
+    "faltaPagar": "Falta pagar",
+    "faltaReceber": "Falta recibir",
+    "atrasadas": "Atrasadas",
+    "nenhuma": "Ninguna",
+    "aba_pagar": "Por pagar",
+    "aba_receber": "Por recibir",
+    "aba_pagas": "Pagadas",
+    "paguei": "Pagué",
+    "recebi": "Recibí",
+    "pagoHoje": "Pagado hoy",
+    "recebidoHoje": "Recibido hoy",
+    "vazio_pagar": "Nada por pagar en noviembre.",
+    "vazio_receber": "Nada por recibir en noviembre.",
+    "vazio_pagas": "Nada pagado todavía.",
+    "contas": [
+      {
+        "nome": "Internet",
+        "quando": "Venció ayer",
+        "valor": 99.9,
+        "tipo": "pagar",
+        "atrasada": true
+      },
+      {
+        "nome": "Luz",
+        "quando": "Lun 23/11",
+        "valor": 187.4,
+        "tipo": "pagar"
+      },
+      {
+        "nome": "Tarjeta",
+        "quando": "Mié 25/11",
+        "valor": 842.5,
+        "tipo": "pagar"
+      },
+      {
+        "nome": "Renta",
+        "quando": "Lun 30/11",
+        "valor": 1200,
+        "tipo": "pagar"
+      },
+      {
+        "nome": "Freelance",
+        "quando": "Mañana",
+        "valor": 650,
+        "tipo": "receber"
+      },
+      {
+        "nome": "Sueldo",
+        "quando": "Lun 30/11",
+        "valor": 4200,
+        "tipo": "receber"
+      },
+      {
+        "nome": "Gimnasio",
+        "quando": "Pagado el 10/11",
+        "valor": 89.9,
+        "tipo": "pagar",
+        "paga": true
+      }
+    ]
+  },
+  "assistentes": {
+    "titulo": "Pregunta por tu dinero en ChatGPT o en Claude.",
+    "paragrafo": "Conecta Sora a la IA que ya usas. Responde con los números de tu cuenta, no con consejos genéricos.",
+    "experimente": "Elige una pregunta",
+    "escolha": "Elige la IA",
+    "fonte": "Datos de Sora",
+    "soLeitura": "Solo lectura. La IA no registra, no borra y no mueve dinero.",
+    "nota_planos": "Es parte de los planes Premium y Platinum.",
+    "nota_vitalicio": "Es parte del acceso de por vida.",
+    "nota_completa": "Es parte de Sora Completa.",
+    "marcas": "ChatGPT es una marca de OpenAI y Claude es una marca de Anthropic.",
+    "respostas": [
+      {
+        "pergunta": "¿En qué gasté más este mes?",
+        "texto": "En el súper: $1,124.30. Es el 31% de todo lo que gastaste en noviembre.",
+        "linhas": [
+          {
+            "nome": "Súper",
+            "valor": "$1,124.30",
+            "parte": 100
+          },
+          {
+            "nome": "Restaurantes",
+            "valor": "$682.10",
+            "parte": 61
+          },
+          {
+            "nome": "Transporte",
+            "valor": "$418.90",
+            "parte": 37
+          }
+        ]
+      },
+      {
+        "pergunta": "¿Cuánto falta pagar en las tarjetas?",
+        "texto": "Faltan $1,392.50, en dos tarjetas. La primera vence el miércoles.",
+        "linhas": [
+          {
+            "nome": "Tarjeta principal, 25/11",
+            "valor": "$842.50",
+            "parte": 100
+          },
+          {
+            "nome": "Tarjeta de viaje, 30/11",
+            "valor": "$550.00",
+            "parte": 65
+          }
+        ]
+      },
+      {
+        "pergunta": "¿Qué deuda pago primero?",
+        "texto": "El saldo diferido de la tarjeta. Tiene los intereses más altos, así que ahí adelantar pagos te ahorra más.",
+        "linhas": [
+          {
+            "nome": "Saldo diferido de la tarjeta",
+            "valor": "9.8% al mes",
+            "parte": 100
+          },
+          {
+            "nome": "Préstamo personal",
+            "valor": "3.1% al mes",
+            "parte": 32
+          },
+          {
+            "nome": "Crédito del auto",
+            "valor": "1.6% al mes",
+            "parte": 16
+          }
+        ]
+      }
+    ]
   }
 }

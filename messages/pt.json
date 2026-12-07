@@ -200,6 +200,8 @@
           "Relatórios financeiros",
           "Alertas e limites de gastos",
           "Sora Grow básico — hábitos, tarefas, agenda e bem-estar",
+          "Google Agenda: seus compromissos também no Google",
+          "Widgets na tela inicial do celular",
           "Suporte via WhatsApp"
         ]
       },
@@ -216,6 +218,7 @@
           "Gestão compartilhada (casal/família)",
           "Relatórios avançados",
           "Conexão Open Finance",
+          "Sora no ChatGPT e no Claude",
           "Central de Investimentos",
           "Metas com aporte automático",
           "Metas compartilhadas",
@@ -321,10 +324,9 @@
     }
   },
   "mobileShowcase": {
-    "eyebrow": "No seu bolso",
-    "tituloL1": "E claro, também disponível",
-    "tituloL2": "no seu celular.",
-    "sub": "Toda a Sora na palma da mão — instale como app e acesse seu painel de qualquer lugar, com a mesma experiência do desktop.",
+    "titulo": "A Sora também é um app.",
+    "sub": "Baixe no Android ou no iPhone e leve o painel inteiro com você: contas, cartões, metas, agenda e hábitos.",
+    "nomeIphone": "Na App Store, o nome é ForSora.",
     "printEmBreve": "Print em breve"
   },
   "cupom": {
@@ -951,5 +953,143 @@
     "bloqueadaData": "Sexta, 20 de nov.",
     "disponivel": "Os widgets fazem parte dos planos mensal e anual. No Android, já estão no app da Play Store. No iPhone, chegam com a próxima atualização do app.",
     "semVitalicio": "Não estão incluídos no plano vitalício."
+  },
+  "contasMes": {
+    "titulo": "Tudo o que vence no mês, em um lugar só.",
+    "paragrafo": "Contas fixas, faturas, parcelas e o que você tem a receber. Pagou? É só marcar.",
+    "local": "pt-BR",
+    "moeda": "R$ {v}",
+    "faltaPagar": "Falta pagar",
+    "faltaReceber": "Falta receber",
+    "atrasadas": "Atrasadas",
+    "nenhuma": "Nenhuma",
+    "aba_pagar": "A pagar",
+    "aba_receber": "A receber",
+    "aba_pagas": "Pagas",
+    "paguei": "Paguei",
+    "recebi": "Recebi",
+    "pagoHoje": "Pago hoje",
+    "recebidoHoje": "Recebido hoje",
+    "vazio_pagar": "Nada a pagar em novembro.",
+    "vazio_receber": "Nada a receber em novembro.",
+    "vazio_pagas": "Nada pago ainda.",
+    "contas": [
+      {
+        "nome": "Internet",
+        "quando": "Venceu ontem",
+        "valor": 99.9,
+        "tipo": "pagar",
+        "atrasada": true
+      },
+      {
+        "nome": "Luz",
+        "quando": "Seg, 23/11",
+        "valor": 187.4,
+        "tipo": "pagar"
+      },
+      {
+        "nome": "Cartão",
+        "quando": "Qua, 25/11",
+        "valor": 842.5,
+        "tipo": "pagar"
+      },
+      {
+        "nome": "Aluguel",
+        "quando": "Seg, 30/11",
+        "valor": 1200,
+        "tipo": "pagar"
+      },
+      {
+        "nome": "Freela",
+        "quando": "Amanhã",
+        "valor": 650,
+        "tipo": "receber"
+      },
+      {
+        "nome": "Salário",
+        "quando": "Seg, 30/11",
+        "valor": 4200,
+        "tipo": "receber"
+      },
+      {
+        "nome": "Academia",
+        "quando": "Pago em 10/11",
+        "valor": 89.9,
+        "tipo": "pagar",
+        "paga": true
+      }
+    ]
+  },
+  "assistentes": {
+    "titulo": "Pergunte sobre o seu dinheiro no ChatGPT ou no Claude.",
+    "paragrafo": "Conecte a Sora à IA que você já usa. Ela responde com os números da sua conta, não com dicas genéricas.",
+    "experimente": "Escolha uma pergunta",
+    "escolha": "Escolha a IA",
+    "fonte": "Dados da Sora",
+    "soLeitura": "Só leitura. A IA não lança, não apaga e não move dinheiro.",
+    "nota_planos": "Faz parte dos planos Premium e Platinum.",
+    "nota_vitalicio": "Faz parte do acesso vitalício.",
+    "nota_completa": "Faz parte da Sora Completa.",
+    "marcas": "ChatGPT é uma marca da OpenAI, e Claude é uma marca da Anthropic.",
+    "respostas": [
+      {
+        "pergunta": "Onde eu mais gastei este mês?",
+        "texto": "Em mercado: R$ 1.124,30. Isso é 31% de tudo o que você gastou em novembro.",
+        "linhas": [
+          {
+            "nome": "Mercado",
+            "valor": "R$ 1.124,30",
+            "parte": 100
+          },
+          {
+            "nome": "Restaurantes",
+            "valor": "R$ 682,10",
+            "parte": 61
+          },
+          {
+            "nome": "Transporte",
+            "valor": "R$ 418,90",
+            "parte": 37
+          }
+        ]
+      },
+      {
+        "pergunta": "Quanto falta pagar nas faturas?",
+        "texto": "Faltam R$ 1.392,50, em dois cartões. A primeira vence na quarta-feira.",
+        "linhas": [
+          {
+            "nome": "Cartão principal, 25/11",
+            "valor": "R$ 842,50",
+            "parte": 100
+          },
+          {
+            "nome": "Cartão da viagem, 30/11",
+            "valor": "R$ 550,00",
+            "parte": 65
+          }
+        ]
+      },
+      {
+        "pergunta": "Qual dívida eu quito primeiro?",
+        "texto": "O parcelamento da fatura. Ele tem os juros mais altos, então é onde adiantar parcelas economiza mais.",
+        "linhas": [
+          {
+            "nome": "Parcelamento da fatura",
+            "valor": "9,8% ao mês",
+            "parte": 100
+          },
+          {
+            "nome": "Empréstimo pessoal",
+            "valor": "3,1% ao mês",
+            "parte": 32
+          },
+          {
+            "nome": "Financiamento do carro",
+            "valor": "1,6% ao mês",
+            "parte": 16
+          }
+        ]
+      }
+    ]
   }
 }

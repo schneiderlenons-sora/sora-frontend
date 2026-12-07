@@ -298,7 +298,7 @@ function CardVitalicio() {
             <span className="mt-0.5 flex-shrink-0 w-4 h-4 rounded-full flex items-center justify-center" style={{ background: 'rgba(97,206,112,0.28)' }}>
               <Check size={9} style={{ color: LIME }} strokeWidth={3} />
             </span>
-            Todas as features do Premium — pra sempre
+            Todas as features do Premium — pra sempre (widgets não inclusos)
           </li>
           {features.map((f) => (
             <li key={f} className="flex items-start gap-2 text-[13px] text-white/75 leading-snug">

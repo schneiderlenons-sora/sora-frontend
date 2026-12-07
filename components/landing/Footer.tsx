@@ -1,5 +1,6 @@
 'use client';
 
+import SelosLojas from './SelosLojas';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 
@@ -39,6 +40,7 @@ export default function Footer() {
               <SocialIcon label="LinkedIn"><LinkedInSvg /></SocialIcon>
               <SocialIcon label="YouTube"><YouTubeSvg /></SocialIcon>
             </div>
+            <SelosLojas className="mt-6" />
           </div>
 
           {/* Colunas */}

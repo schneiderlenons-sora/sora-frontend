@@ -23,6 +23,7 @@ import Personalizacao   from '@/components/landing/Personalizacao';
 import MobileShowcase   from '@/components/landing/MobileShowcase';
 import SoraLabs         from '@/components/landing/SoraLabs';
 import SocialProof      from '@/components/landing/SocialProof';
+import AssistentesShowcase from '@/components/landing/AssistentesShowcase';
 import PricingVitalicio from '@/components/landing/PricingVitalicio';
 import CtaPlanos        from '@/components/landing/CtaPlanos';
 import Faq              from '@/components/landing/Faq';
@@ -46,6 +47,7 @@ export default function OfertaPage() {
       <AgendaChat />
       <GoogleAgendaShowcase />
       <HabitosSaude />
+      <AssistentesShowcase nota="vitalicio" />
       <CtaPlanos frase="Começar agora" />
       <Showcase />
       <WrappedShowcase />

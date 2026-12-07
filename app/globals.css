@@ -994,3 +994,7 @@ html[data-app-ios]:not([data-app-ios-vende]) .oculto-sem-venda-ios { display: no
   62%  { transform: translate(-6%, -9%) rotate(-5deg); }
   100% { transform: none; opacity: 1; }
 }
+@keyframes barra-cresce {
+  from { transform: scaleX(0); }
+  to   { transform: scaleX(1); }
+}

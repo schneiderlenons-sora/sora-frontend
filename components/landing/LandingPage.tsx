@@ -23,6 +23,7 @@ import MobileShowcase   from '@/components/landing/MobileShowcase';
 import WidgetsShowcase from '@/components/landing/WidgetsShowcase';
 import SoraLabs        from '@/components/landing/SoraLabs';
 import SocialProof     from '@/components/landing/SocialProof';
+import AssistentesShowcase from '@/components/landing/AssistentesShowcase';
 import Pricing         from '@/components/landing/Pricing';
 import CtaPlanos       from '@/components/landing/CtaPlanos';
 import Faq             from '@/components/landing/Faq';
@@ -69,6 +70,7 @@ export default function LandingPage({ esperaLista = false }: { esperaLista?: boo
       <GoogleAgendaShowcase />
       <HabitosSaude />
       <AgentesShowcase />
+      <AssistentesShowcase />
       <CtaPlanos fraseKey="comecarAgora" />
       {/* Seções com imagens/descrição (Clareza total → Wrapped) ANTES de Recursos */}
       <Showcase />

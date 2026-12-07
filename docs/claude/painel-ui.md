@@ -324,3 +324,10 @@ codec — **todas medidas e todas certas**).
   instante em que deixa de ser útil, nunca no fim da transição.
 
 ---
+
+## Landing: apps, ChatGPT/Claude e contas do mês (07/12/2026)
+
+- `SelosLojas.tsx`: selos oficiais da Play e da App Store (seção `#celular` e rodapé). ⚠️ Só em página pública.
+- `AssistentesShowcase.tsx`: `/`, `/es`, `/financas` (Premium e Platinum), `/oferta` e `/kit` (prop `nota`: vitalício da Completa). ⚠️ Não imitar a tela do ChatGPT nem do Claude.
+- `ContasDemo.tsx`: a aba Contas, dentro de `PrevistosShowcase`.
+- Listas dos planos: `lib/planos-display.ts` **e** `messages/{pt,es}.json` (`pricing.planos`) são cópias: mudar nas duas. Google Agenda e widgets no Básico, ChatGPT/Claude no Premium. O card vitalício copia a lista do Premium e avisa "widgets não inclusos".

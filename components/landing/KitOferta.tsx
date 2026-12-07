@@ -15,6 +15,7 @@ import SoraLabs      from './SoraLabs';
 import FinancasChat  from './FinancasChat';
 import OpenFinance   from './OpenFinance';
 import AgendaChat    from './AgendaChat';
+import AssistentesShowcase from './AssistentesShowcase';
 import GoogleAgendaShowcase from './GoogleAgendaShowcase';
 import HabitosSaude  from './HabitosSaude';
 import ProdutividadeShowcase from './ProdutividadeShowcase';
@@ -322,6 +323,7 @@ export default function KitOferta() {
         <AgendaChat />
         <GoogleAgendaShowcase />
         <HabitosSaude />
+        <AssistentesShowcase nota="completa" />
         <ProdutividadeShowcase />
         <DriveShowcase />
         <SocialProof />
