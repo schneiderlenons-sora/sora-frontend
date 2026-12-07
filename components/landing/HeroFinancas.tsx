@@ -1,5 +1,6 @@
 'use client';
 
+import SelosLojas from './SelosLojas';
 import Link from 'next/link';
 import { ArrowRight, ShieldCheck, Sparkles, Lock, Check } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -68,6 +69,11 @@ export default function HeroFinancas() {
                className="inline-flex items-center gap-2 px-5 py-3.5 text-sm font-bold rounded-xl border border-zinc-300 dark:border-white/[0.12] bg-white/60 dark:bg-white/[0.03] backdrop-blur-sm hover:bg-white dark:hover:bg-white/[0.08] hover:-translate-y-0.5 transition-all">
               {user ? 'Abrir meu painel' : 'Ver planos'}
             </Link>
+          </div>
+
+          {/* Os apps: logo abaixo dos botões, sem competir com eles */}
+          <div className="mt-5 animate-[slide-up_950ms_ease-out_both]" style={{ animationDelay: '280ms' }}>
+            <SelosLojas topo className="justify-center lg:justify-start" />
           </div>
 
           {/* Micro-prova de facilidade */}

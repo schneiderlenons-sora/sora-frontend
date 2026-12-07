@@ -1,5 +1,6 @@
 'use client';
 
+import SelosLojas from './SelosLojas';
 import Link from 'next/link';
 import { ArrowRight, Check, Sparkles, Lock } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -80,8 +81,13 @@ export default function Hero() {
                 ganho, e ela volta de graça se o botão voltar. */}
           </div>
 
+          {/* Os apps: logo abaixo do botão principal, sem competir com ele */}
+          <div className="mt-5 animate-[slide-up_950ms_ease-out_both]" style={{ animationDelay: '280ms' }}>
+            <SelosLojas topo className="justify-center lg:justify-start" />
+          </div>
+
           {/* Trust bar */}
-          <div className="mt-10 flex flex-wrap items-center justify-center lg:justify-start gap-x-5 gap-y-2 text-[12px] text-zinc-500 dark:text-white/50 animate-[slide-up_1000ms_ease-out_both]" style={{ animationDelay: '320ms' }}>
+          <div className="mt-7 flex flex-wrap items-center justify-center lg:justify-start gap-x-5 gap-y-2 text-[12px] text-zinc-500 dark:text-white/50 animate-[slide-up_1000ms_ease-out_both]" style={{ animationDelay: '320ms' }}>
             <span className="inline-flex items-center gap-1.5"><Lock size={12} /> {t('trust1')}</span>
             <span className="inline-flex items-center gap-1.5"><Check size={12} /> {t('trust2')}</span>
           </div>

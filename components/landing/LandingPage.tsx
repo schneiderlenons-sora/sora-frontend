@@ -83,12 +83,12 @@ export default function LandingPage({ esperaLista = false }: { esperaLista?: boo
       <CtaPlanos fraseKey="negocios" />
       <ProdutividadeShowcase />
       <DriveShowcase />
+      {/* Só onde se vende assinatura: vitalício e Kit não têm widgets */}
+      <WidgetsShowcase />
       <SocialProof />
       <CtaPlanos fraseKey="queroParticipar" />
       <Personalizacao />
       <MobileShowcase />
-      {/* Só onde se vende assinatura: vitalício e Kit não têm widgets */}
-      <WidgetsShowcase />
       <SoraLabs />
       <Pricing vitalicio={false} esperaLista={esperaLista} />
       <Faq />
