@@ -21,7 +21,7 @@ Abra [Google Auth Platform](https://console.cloud.google.com/auth/overview?proje
 
 Depois, no menu ao lado:
 
-- **Branding:** página inicial `https://www.forsora.com`, política de privacidade
+- **Branding:** página inicial `https://www.forsora.com/sobre`, política de privacidade
   `https://www.forsora.com/privacidade`, termos `https://www.forsora.com/termos`,
   domínio autorizado `forsora.com`.
 - **Público-alvo** → **Usuários de teste** → adicione `comercialsora@gmail.com` e o
@@ -66,7 +66,7 @@ Por isso não há análise de escopo, vídeo, aviso de "app não verificado" nem
 de 100 pessoas. Resta só a verificação da MARCA (nome na tela de permissão).
 ✅ Domínio: TXT `google-site-verification` no DNS da Vercel (não apagar).
 
-1. **Branding** preenchido (passo 2) e salvo. ⚠️ Página inicial COM `www`: sem ele o verificador diz "não está respondendo" (é um redirecionamento). Em 07/12 ele também recusou a política por "conteúdo insuficiente"; ela ganhou o item 9 e o resumo em inglês.
+1. **Branding** preenchido (passo 2) e salvo. ⚠️ Página inicial é a `/sobre` (leve): a landing também deu "não está respondendo" em 07/12, mesmo abrindo normal. Sempre COM `www`: sem ele o verificador diz "não está respondendo" (é um redirecionamento). Em 07/12 ele também recusou a política por "conteúdo insuficiente"; ela ganhou o item 9 e o resumo em inglês.
 2. **Público-alvo** → **Publicar app** → Confirmar.
 3. **Central de verificação** (ou Branding) → verificar a marca.
 4. Testar com um Gmail que NÃO esteja na lista de teste.

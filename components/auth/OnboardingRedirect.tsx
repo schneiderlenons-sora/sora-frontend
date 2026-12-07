@@ -44,7 +44,7 @@ export default function OnboardingRedirect() {
       // os parâmetros e a conexão falharia sem explicação.
       '/oauth',
       // Documentação pública da Sora no ChatGPT/Claude.
-      '/assistentes',
+      '/assistentes', '/sobre',
       '/vincular-whatsapp',
       '/oferta',
       '/checkout-vitalicio',

@@ -25,7 +25,7 @@ const ROTAS_PUBLICAS = [
   '/oferta', '/kit', '/checkout-vitalicio', '/financas', '/chat', '/quiz', '/tour',
   '/termos', '/privacidade',
   // Documentação da Sora no ChatGPT/Claude: os dois diretórios exigem página aberta.
-  '/assistentes',
+  '/assistentes', '/sobre',
   // Exigência da Play Store: a exclusão de conta tem de abrir SEM login.
   '/excluir-conta',
   // Redirects de rota antiga. Públicas de propósito: elas só apontam pra
