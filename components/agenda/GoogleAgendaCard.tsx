@@ -114,7 +114,7 @@ export default function GoogleAgendaCard() {
               </label>
             ))}
           </div>
-          <p className="mt-2 text-[11px] text-muted-foreground">Para mudar um evento, mude na Sora: o que for editado no Google não volta para cá.</p>
+          <p className="mt-2 text-[11px] text-muted-foreground">Vai para o Google o que é dos últimos 7 dias em diante. Para mudar um evento, mude na Sora: o que for editado no Google não volta para cá.</p>
         </div>
       )}
 
