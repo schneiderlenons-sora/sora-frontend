@@ -397,7 +397,9 @@ export default function TarefasPage() {
       ) : tarefasFiltradas.length === 0 ? (
         <Vazio temFiltro={temFiltro} busca={busca.trim()}
                onLimpar={limparTudo}
-               onCriar={() => { setEditando(null); setNovaOpen(true); }} />
+               onCriar={() => { setEditando(null); setNovaOpen(true); }}
+               projeto={projetos.find(p => p.id === filtroProjeto)}
+               onExcluirProjeto={deletarProjeto} />
       ) : visao === 'lista' ? (
         <div className="space-y-6">
           {grupos.map((g, gi) => (
@@ -718,7 +720,7 @@ function Skeleton({ visao }: { visao: 'lista' | 'quadro' }) {
   );
 }
 
-function Vazio({ temFiltro, busca, onLimpar, onCriar }: any) {
+function Vazio({ temFiltro, busca, onLimpar, onCriar, projeto, onExcluirProjeto }: any) {
   return (
     <div className="rounded-3xl border border-border/40 backdrop-blur-xl p-10 text-center"
          style={{ background: 'hsl(var(--bg-card) / 0.5)' }}>
@@ -735,6 +737,15 @@ function Vazio({ temFiltro, busca, onLimpar, onCriar }: any) {
               className="mt-4 inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-primary text-white text-sm font-bold">
         {busca ? <>Limpar busca</> : temFiltro ? <>Limpar filtro</> : <><Plus size={15} /> Nova tarefa</>}
       </button>
+      {/* Projeto sem tarefas é onde a pessoa para: o botão tem de estar aqui. */}
+      {projeto && !busca && (
+        <div>
+          <button type="button" onClick={() => onExcluirProjeto(projeto)}
+                  className="mt-2 inline-flex items-center justify-center gap-1.5 px-4 min-h-[44px] rounded-2xl border border-red-500/40 text-red-500 text-sm font-semibold hover:bg-red-500/10">
+            <Trash2 size={14} aria-hidden /> Excluir o projeto {projeto.nome}
+          </button>
+        </div>
+      )}
     </div>
   );
 }
