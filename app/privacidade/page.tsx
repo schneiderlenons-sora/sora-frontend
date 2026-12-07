@@ -9,7 +9,7 @@ export default function PrivacidadePage() {
       <div className="max-w-3xl mx-auto px-5 sm:px-8 py-16">
         <Link href="/" className="text-sm font-semibold" style={{ color: 'hsl(var(--primary))' }}>← Voltar</Link>
         <h1 className="text-3xl sm:text-4xl font-bold tracking-tight mt-6 mb-2">Política de Privacidade</h1>
-        <p className="text-sm text-zinc-500 dark:text-white/50 mb-10">Última atualização: 06/12/2026 · Conforme a LGPD (Lei 13.709/2018)</p>
+        <p className="text-sm text-zinc-500 dark:text-white/50 mb-10">Última atualização: 07/12/2026 · Conforme a LGPD (Lei 13.709/2018)</p>
 
         <div className="space-y-8 text-[15px] leading-relaxed text-zinc-700 dark:text-white/75">
           <section>
@@ -31,10 +31,9 @@ export default function PrivacidadePage() {
               <li><strong>Meta (WhatsApp)</strong> — envio e recebimento das mensagens da Sora no WhatsApp;</li>
               <li><strong>Polp / Celcoin</strong> — conexão com o seu banco via Open Finance, apenas com o seu consentimento e somente para leitura (a Sora não movimenta dinheiro);</li>
               <li><strong>Stripe</strong>, <strong>Mercado Pago</strong> e <strong>Google Play</strong> — processamento de pagamentos e assinaturas;</li>
+              <li><strong>Google Agenda</strong> — só se você conectar a sua conta Google (ver item 9);</li>
               <li><strong>Meta</strong> e <strong>TikTok</strong> — medição de campanhas, apenas no site (ver item 1).</li>
             </ul>
-            <p className="mt-2"><strong>Conexão com o Google Agenda (opcional).</strong> Se você conectar a sua conta Google, a Sora cria nela um calendário chamado &quot;Sora&quot; e grava ali os itens da sua Agenda que você escolher: compromissos, consultas, tarefas, aniversários e, só se você ligar, contas a pagar. A Sora acessa <strong>apenas esse calendário</strong>: não lê nem altera os seus outros calendários, e-mails ou contatos. Do Google guardamos só o seu e-mail (para mostrar qual conta está conectada), o identificador do calendário e a autorização de acesso, que fica criptografada. Você desconecta quando quiser na Agenda; a autorização é apagada na hora, e você escolhe se o calendário também é.</p>
-            <p className="mt-2">O uso de informações recebidas das APIs do Google pela Sora segue a <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener noreferrer" className="font-semibold underline" style={{ color: 'hsl(var(--primary))' }}>Política de Dados do Usuário dos Serviços de API do Google</a>, inclusive os requisitos de Uso Limitado. Esses dados não são vendidos, não são usados em publicidade e não treinam modelos de IA.</p>
             <p className="mt-2">Não vendemos seus dados.</p>
           </section>
           <section>
@@ -57,6 +56,37 @@ export default function PrivacidadePage() {
           <section>
             <h2 className="text-lg font-bold text-zinc-900 dark:text-white mb-2">8. Contato / Encarregado (DPO)</h2>
             <p>Para assuntos de privacidade: <strong>contato@forsora.com</strong>.</p>
+          </section>
+          <section id="google">
+            <h2 className="text-lg font-bold text-zinc-900 dark:text-white mb-2">9. Dados da sua conta Google (Google Agenda)</h2>
+            <p>A conexão com o Google Agenda é opcional e só acontece com a sua autorização. Com ela, os itens da sua Agenda na Sora aparecem no seu Google Agenda, com os avisos dele.</p>
+            <ul className="mt-2 list-disc pl-5 space-y-1">
+              <li><strong>O que acessamos:</strong> o endereço de e-mail da sua conta Google e um calendário chamado &quot;Sora&quot;, que a própria Sora cria. Não lemos nem alteramos os seus outros calendários, seus e-mails (Gmail), contatos ou arquivos.</li>
+              <li><strong>Como usamos:</strong> para gravar, atualizar e apagar nesse calendário os seus compromissos e, conforme a sua escolha, consultas, tarefas, aniversários e contas a pagar. O e-mail serve só para mostrar qual conta está conectada.</li>
+              <li><strong>O que guardamos:</strong> o e-mail da conta, o identificador do calendário, a lista do que já foi enviado e a autorização de acesso, que fica criptografada.</li>
+              <li><strong>Com quem compartilhamos:</strong> com ninguém além da hospedagem e do banco de dados da Sora (item 3), que guardam essas informações para o serviço funcionar.</li>
+              <li><strong>Por quanto tempo:</strong> enquanto a conexão existir. Ao desconectar na Agenda ou excluir a sua conta, essas informações são apagadas do nosso banco de dados. Ao desconectar, você também escolhe se o calendário &quot;Sora&quot; é apagado do Google. Você pode retirar o acesso a qualquer momento em myaccount.google.com/permissions.</li>
+            </ul>
+            <p className="mt-2">O uso de informações recebidas das APIs do Google pela Sora segue a <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener noreferrer" className="font-semibold underline" style={{ color: 'hsl(var(--primary))' }}>Política de Dados do Usuário dos Serviços de API do Google</a>, inclusive os requisitos de Uso Limitado. Esses dados não são vendidos, não são usados em publicidade e não treinam modelos de IA.</p>
+          </section>
+          <section id="english" lang="en">
+            <h2 className="text-lg font-bold text-zinc-900 dark:text-white mb-2">Privacy Policy summary (English)</h2>
+            <p>Sora (forsora.com) is a personal finance and daily organization app. This is a summary of the policy above.</p>
+            <ul className="mt-2 list-disc pl-5 space-y-1">
+              <li><strong>Data we collect:</strong> name, email and WhatsApp number; the financial, health and agenda information you enter or choose to connect; files and messages you send us; and your subscription history.</li>
+              <li><strong>How we use it:</strong> to run Sora, send the reminders you ask for, process payments, provide support and improve the service.</li>
+              <li><strong>Who we share it with:</strong> only the service providers listed in section 3. We do not sell your data.</li>
+              <li><strong>Retention and deletion:</strong> we keep your data while your account is active and for any period required by law. You can delete your account at forsora.com/excluir-conta or by writing to contato@forsora.com.</li>
+            </ul>
+            <h3 className="mt-5 font-bold text-zinc-900 dark:text-white">Google user data (Google Calendar)</h3>
+            <ul className="mt-2 list-disc pl-5 space-y-1">
+              <li><strong>Data accessed:</strong> the email address of the Google Account you connect, and one secondary calendar named &quot;Sora&quot; that Sora creates. Sora does not read or change your other calendars, Gmail, contacts or files.</li>
+              <li><strong>Data usage:</strong> Sora creates, updates and deletes events in that calendar so that your Sora appointments and, if you choose, medical appointments, tasks, birthdays and bills appear in Google Calendar with its reminders. The email address is only used to show which account is connected.</li>
+              <li><strong>Data storage and protection:</strong> we store the email address, the calendar identifier, a list of the items already sent and the access authorization, which is encrypted. Data is encrypted in transit.</li>
+              <li><strong>Data sharing:</strong> we do not sell Google user data or share it with third parties, except the hosting and database providers that run Sora. It is not used for advertising or to train AI models.</li>
+              <li><strong>Data retention and deletion:</strong> we keep this data while the connection exists. It is deleted from our database when you disconnect Google Calendar in Sora or delete your account. You can also revoke access at any time at myaccount.google.com/permissions.</li>
+            </ul>
+            <p className="mt-2">Sora&apos;s use and transfer of information received from Google APIs to any other app will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener noreferrer" className="font-semibold underline" style={{ color: 'hsl(var(--primary))' }}>Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
           </section>
         </div>
       </div>
