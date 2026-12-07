@@ -7,6 +7,7 @@ import './globals.css';
 import Providers from '@/components/providers';
 import InstallPwa from '@/components/pwa/InstallPwa';
 import { NAV_CORES } from '@/lib/nav-cores';
+import GuardaSaude from '@/components/analytics/GuardaSaude';
 import MetaPixel from '@/components/analytics/MetaPixel';
 import TikTokPixel from '@/components/analytics/TikTokPixel';
 import UtmifyPixel from '@/components/analytics/UtmifyPixel';
@@ -247,6 +248,7 @@ setTimeout(fim,9000);
         <script dangerouslySetInnerHTML={{ __html: `(function(){try{var m={verde:'134 55% 60%',azul:'217 91% 60%',roxo:'262 83% 58%',laranja:'25 95% 53%',rosa:'330 81% 60%',vermelho:'0 72% 55%'};var id=localStorage.getItem('sora-brand')||'verde';document.documentElement.style.setProperty('--primary',m[id]||m.verde);}catch(e){}})();` }} />
         <NextIntlClientProvider locale={locale} messages={messages}>
           <Providers>
+            <GuardaSaude />
             <MetaPixel />
             <TikTokPixel />
             <UtmifyPixel />

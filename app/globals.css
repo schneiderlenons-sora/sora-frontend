@@ -723,6 +723,8 @@ body { background-color: hsl(var(--bg)); }
     transition: all 200ms var(--ease);
     outline: none;
   }
+  /* Ícone do calendário e do relógio: sem isto fica preto no fundo preto. */
+  .dark .input[type="date"], .dark .input[type="time"] { color-scheme: dark; }
   .input::placeholder { color: hsl(var(--fg-subtle)); }
   .input:focus {
     border-color: hsl(var(--primary) / .6);

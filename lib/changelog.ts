@@ -160,4 +160,10 @@ export const CHANGELOG: NovidadeEntry[] = [
     titulo: 'Google Agenda',
     descricao: 'Conecte a sua conta Google na Agenda, e o que você marcar na Sora aparece também no Google Agenda, que te avisa no celular. Você escolhe se quer enviar tarefas, consultas, aniversários e contas a pagar.',
   },
+  {
+    versao: '1.25',
+    data: '2026-12-07',
+    titulo: 'Saúde: sintomas, cuidados e ciclo menstrual',
+    descricao: 'Anote dores e crises e veja com que frequência voltam. Receba lembrete de vermífugo, exame, dentista e vacina. No site, acompanhe o ciclo menstrual com previsão da próxima menstruação. E leve tudo em PDF para a consulta. Nos planos Premium, Platinum e vitalício.',
+  },
 ];

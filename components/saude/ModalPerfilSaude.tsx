@@ -38,7 +38,6 @@ export default function ModalPerfilSaude({ phone, perfil, onClose, onSuccess }: 
   const [alergias, setAlergias]   = useState<string[]>(perfil?.alergias || []);
   const [novaCond, setNovaCond]   = useState('');
   const [novaAl, setNovaAl]       = useState('');
-  const [cicloAtivo, setCicloAtivo] = useState(perfil?.ciclo_ativo || false);
   const [loading, setLoading] = useState(false);
   const [erro, setErro] = useState('');
 
@@ -56,7 +55,6 @@ export default function ModalPerfilSaude({ phone, perfil, onClose, onSuccess }: 
         meta_peso_data:   metaPesoData || null,
         condicoes_cronicas: condicoes,
         alergias,
-        ciclo_ativo:      cicloAtivo,
       });
       onSuccess();
     } catch (e: any) { setErro(e.message); }
@@ -143,19 +141,6 @@ export default function ModalPerfilSaude({ phone, perfil, onClose, onSuccess }: 
 
           <ListaTag titulo="Condições crônicas" items={condicoes} novo={novaCond} setNovo={setNovaCond} onAdd={() => { if (novaCond.trim()) { setCondicoes([...condicoes, novaCond.trim()]); setNovaCond(''); } }} onRemove={(i: number) => setCondicoes(condicoes.filter((_, idx) => idx !== i))} placeholder="Ex: hipertensão, diabetes tipo 2" />
           <ListaTag titulo="Alergias" items={alergias} novo={novaAl} setNovo={setNovaAl} onAdd={() => { if (novaAl.trim()) { setAlergias([...alergias, novaAl.trim()]); setNovaAl(''); } }} onRemove={(i: number) => setAlergias(alergias.filter((_, idx) => idx !== i))} placeholder="Ex: lactose, glúten, amendoim" />
-
-          {sexo === 'F' && (
-            <div className="rounded-xl p-3 bg-muted/30 border border-border/40 flex items-center justify-between">
-              <div className="flex-1">
-                <p className="text-xs font-bold text-foreground">Rastreio de ciclo menstrual</p>
-                <p className="text-[10px] text-muted-foreground mt-0.5">Cruza com humor e energia automaticamente</p>
-              </div>
-              <button onClick={() => setCicloAtivo(!cicloAtivo)}
-                className={`relative w-11 h-6 rounded-full transition-all ${cicloAtivo ? 'bg-violet-600' : 'bg-muted'}`}>
-                <span className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white transition-all ${cicloAtivo ? 'translate-x-5' : ''}`} />
-              </button>
-            </div>
-          )}
 
           {erro && (
             <div className="rounded-xl p-3 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/60 flex items-start gap-2.5">

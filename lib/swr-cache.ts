@@ -1,6 +1,7 @@
 'use client';
 
 import type { Cache } from 'swr';
+import { CHAVE_INTIMA } from '@/lib/saude-diario';
 
 // Cache do SWR persistido em localStorage. Ao abrir/recarregar/reabrir o app, o
 // SWR já tem o ÚLTIMO dado em mãos → mostra na hora e revalida em silêncio
@@ -19,9 +20,10 @@ export function localStorageProvider(): Cache {
     map = new Map();
   }
 
+  // ⚠️ Ciclo, sintomas e cuidados não vão pro disco: ficam só na memória da aba.
   const salvar = () => {
     try {
-      localStorage.setItem(KEY, JSON.stringify(Array.from(map.entries())));
+      localStorage.setItem(KEY, JSON.stringify(Array.from(map.entries()).filter(([k]) => !k.includes(CHAVE_INTIMA))));
     } catch {
       // quota estourou / modo privado → ignora (segue só com cache em memória)
     }

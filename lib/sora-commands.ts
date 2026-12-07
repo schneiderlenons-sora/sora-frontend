@@ -938,6 +938,24 @@ export const COMANDOS: Comando[] = [
     categoria: 'grow-saude',
     feature: 'grow_saude',
   },
+  {
+    id: 'grow-sintoma',
+    titulo: 'Registrar sintoma ou crise',
+    exemplo: 'estou com dor de cabeça forte',
+    descricao: 'Guarda no seu diário de sintomas, com a hora e a intensidade. Quando passar, avise e a Sora calcula a duração.',
+    variantes: ['tive crise de asma ontem', 'passou a dor de cabeça'],
+    categoria: 'grow-saude',
+    feature: 'grow_saude',
+  },
+  {
+    id: 'grow-ciclo',
+    titulo: 'Acompanhar o ciclo menstrual',
+    exemplo: 'menstruei hoje',
+    descricao: 'Registra o início ou o fim da menstruação e responde quando a próxima deve chegar. Ative antes em **Saúde → Ciclo**, no site. Só você vê.',
+    variantes: ['minha menstruação acabou', 'quando vem minha menstruação?'],
+    categoria: 'grow-saude',
+    feature: 'grow_saude',
+  },
 
   // ─── SORA GROW · ESTUDOS ─────────────────────────────────────────────
   {

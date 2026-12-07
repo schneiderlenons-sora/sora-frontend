@@ -48,7 +48,7 @@ const CHAMADA: Partial<Record<Feature, string>> = {
 const COPY: Partial<Record<Feature, { titulo: string; texto: string; icone: React.ReactNode }>> = {
   grow_saude: {
     titulo: 'Saúde',
-    texto: 'Treinos, consultas, exames e macros por foto da comida — tudo junto do seu dinheiro.',
+    texto: 'Treinos, consultas, exames, diário de sintomas, lembretes de cuidados e macros por foto da comida, junto do seu dinheiro.',
     icone: <Activity size={26} />,
   },
   open_finance: {

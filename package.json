@@ -54,6 +54,7 @@
     "eval:situacao-transacao": "npx tsx lib/situacao-transacao.eval.mjs",
     "eval:categorias-negocio": "npx tsx lib/categorias-negocio.eval.mjs",
     "eval:peso": "npx tsx lib/peso.eval.mjs",
+    "eval:saude-diario": "npx tsx lib/saude-diario.eval.mjs",
     "eval:fatura-atrasada": "npx tsx lib/fatura-atrasada.eval.mjs",
     "eval:prefetch": "npx tsx lib/prefetch.eval.mjs",
     "eval:vencimento-divida": "npx tsx lib/vencimento-divida.eval.mjs",

@@ -517,3 +517,27 @@ agenda mostra débito de 200" (dia dele: Agenda −4.199,04 × Transações −2
 - Tela: `lib/agenda-movimentacoes.ts` (`eval:agenda-movimentacoes`) soma só o
   que não é neutro; a linha neutra continua na lista, cinza, "não entra no
   total". Dia só com neutras não mostra total na célula do calendário.
+
+## Saúde: ciclo, sintomas e cuidados (07/12/2026, pedido da Tatiane)
+
+Abas Ciclo, Sintomas e Cuidados + `/grow/saude/relatorio` (PDF pela impressão).
+Premium, Platinum e vitalício (`grow_saude` + `requireGrow`). Migration 216.
+- **Backend:** regras puras em `services/ciclo.js` e `services/saudeDiario.js`
+  (`eval:ciclo-menstrual`, `eval:saude-diario`); rotas `routes/saudeDiario.js`;
+  WhatsApp `handlers/saudeDiario.js` (frase estrita, ANTES do interpretador e da
+  IA); lembretes JOB 1Y (`services/saudeLembretes.js`). O front só desenha
+  (`lib/saude-diario.ts`, `components/saude/diario/`).
+- ⚠️ **Dado sensível: sempre por `user_id`, nunca por grupo.** Ciclo e sintomas
+  não vão pra IA, Agenda, Google Agenda, MCP, widget, log nem cache do navegador
+  (chave `saude:intimo:`). Cuidados aparecem na Agenda da própria pessoa.
+- ⚠️ **Nenhum pixel de anúncio em `/grow/saude`** (`lib/pixels.ts`): o do Meta
+  envia sozinho a URL e o texto dos botões. Pixel não se descarrega, então a
+  Saúde abre com carregamento completo se a página já tem pixel (`GuardaSaude`).
+  Medido: 0 chamadas na Saúde × 11 em Transações. A Utmify também rodava no app
+  de iPhone; agora não roda.
+- ⚠️ Estimativa, nunca garantia nem diagnóstico; a janela fértil não serve pra
+  evitar gravidez. Atraso não "rola" a previsão pra frente.
+- ⚠️ **iPhone:** o Ciclo fica fora do app (`semIos`) até a Apple aprovar a versão
+  e a Privacidade do app ser revista. No Android a Saúde inteira fica fora.
+- Impressão: o painel rola por dentro; o CSS do relatório solta a altura
+  (`*:has(#relatorio-saude)`), senão o PDF sai cortado na 1ª página.

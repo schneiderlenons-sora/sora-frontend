@@ -1,3 +1,4 @@
+import type { EstadoCiclo, ConfigCiclo, DiaCiclo, Sintoma, Cuidado } from '@/lib/saude-diario';
 import { supabase } from '@/lib/supabase';
 import type { Empresa, MembroEmpresa, ConviteEmpresa } from '@/lib/empresas';
 import type {
@@ -1375,9 +1376,32 @@ export const api = {
       criar:  (body: any) => req<any>('/api/saude/vacinas', { method: 'POST', body: JSON.stringify(body) }),
     },
 
+    // Migration 216. O dono sai do login; toda escrita do ciclo e dos cuidados
+    // devolve o estado novo inteiro.
     ciclo: {
-      listar: (phone: string) => req<any[]>(`/api/saude/ciclo/${phone}`),
-      criar:  (body: any) => req<any>('/api/saude/ciclo', { method: 'POST', body: JSON.stringify(body) }),
+      ler:           () => req<EstadoCiclo>('/api/saude/ciclo'),
+      ativar:        (body: object) => req<EstadoCiclo>('/api/saude/ciclo/ativar', { method: 'POST', body: JSON.stringify(body) }),
+      configurar:    (body: Partial<ConfigCiclo>) => req<EstadoCiclo>('/api/saude/ciclo/config', { method: 'PUT', body: JSON.stringify(body) }),
+      apagarTudo:    () => req<EstadoCiclo>('/api/saude/ciclo', { method: 'DELETE' }),
+      criarPeriodo:  (body: { data_inicio: string; data_fim?: string | null }) => req<EstadoCiclo>('/api/saude/ciclo/periodos', { method: 'POST', body: JSON.stringify(body) }),
+      editarPeriodo: (id: string, body: { data_inicio?: string; data_fim?: string | null }) => req<EstadoCiclo>(`/api/saude/ciclo/periodos/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+      apagarPeriodo: (id: string) => req<EstadoCiclo>(`/api/saude/ciclo/periodos/${id}`, { method: 'DELETE' }),
+      salvarDia:     (body: DiaCiclo) => req<EstadoCiclo>('/api/saude/ciclo/dias', { method: 'PUT', body: JSON.stringify(body) }),
+    },
+    sintomas: {
+      listar: () => req<Sintoma[]>('/api/saude/sintomas'),
+      criar:  (body: Partial<Sintoma>) => req<Sintoma>('/api/saude/sintomas', { method: 'POST', body: JSON.stringify(body) }),
+      editar: (id: string, body: Partial<Sintoma>) => req<Sintoma>(`/api/saude/sintomas/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+      passou: (id: string) => req<Sintoma>(`/api/saude/sintomas/${id}/passou`, { method: 'POST' }),
+      apagar: (id: string) => req<{ ok: boolean }>(`/api/saude/sintomas/${id}`, { method: 'DELETE' }),
+    },
+    cuidados: {
+      listar: () => req<Cuidado[]>('/api/saude/cuidados'),
+      criar:  (body: object) => req<Cuidado[]>('/api/saude/cuidados', { method: 'POST', body: JSON.stringify(body) }),
+      editar: (id: string, body: object) => req<Cuidado[]>(`/api/saude/cuidados/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+      apagar: (id: string) => req<Cuidado[]>(`/api/saude/cuidados/${id}`, { method: 'DELETE' }),
+      feito:  (id: string, body: { data: string; observacao?: string; arquivo_path?: string; arquivo_nome?: string }) => req<Cuidado[]>(`/api/saude/cuidados/${id}/feito`, { method: 'POST', body: JSON.stringify(body) }),
+      desfazer: (registroId: string) => req<Cuidado[]>(`/api/saude/cuidados/registros/${registroId}`, { method: 'DELETE' }),
     },
   },
 
