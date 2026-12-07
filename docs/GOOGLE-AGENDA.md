@@ -59,24 +59,21 @@ conectar de novo.
 Opcional: `GOOGLE_AGENDA_TESTADORES` = e-mails de contas da Sora que enxergam a
 opção antes da liberação, separados por vírgula. Sem ela, só `comercialsora@gmail.com`.
 
-## 5. Liberar para todos (depois dos testes)
+## 5. Liberar para todos
 
-1. Confirmar o domínio `forsora.com` no [Search Console](https://search.google.com/search-console)
-   com a mesma conta Google do projeto.
-2. **Público-alvo** → **Publicar app** e, em **Central de verificação**, enviar para análise.
-   Se a permissão for confidencial, o Google pede um vídeo curto da conexão e uma justificativa.
-3. Aprovado: `GOOGLE_AGENDA_LIBERADA` = `1` no Render.
+✅ 07/12/2026: `calendar.app.created` apareceu como **não confidencial** no painel.
+Por isso não há análise de escopo, vídeo, aviso de "app não verificado" nem o teto
+de 100 pessoas. Resta só a verificação da MARCA (nome na tela de permissão).
+✅ Domínio: TXT `google-site-verification` no DNS da Vercel (não apagar).
 
-⚠️ Em modo de **Teste** a autorização do Google vence em 7 dias. O card mostra
-"Conectar de novo"; é esperado e acaba quando o app é publicado.
+1. **Branding** preenchido (passo 2) e salvo.
+2. **Público-alvo** → **Publicar app** → Confirmar.
+3. **Central de verificação** (ou Branding) → verificar a marca.
+4. Testar com um Gmail que NÃO esteja na lista de teste.
+5. `GOOGLE_AGENDA_LIBERADA` = `1` no Render.
 
-⚠️ Não liberar antes da aprovação: app sem verificação mostra aviso de "app não
-verificado" e aceita no máximo 100 pessoas na vida do projeto.
+⚠️ Em modo de **Teste** a autorização vence em 7 dias. Quem conectou nessa fase
+deve conectar de novo depois de publicar.
 
-## Justificativa pronta (em inglês, para o formulário)
-
-> Sora is a personal organizer. When the user chooses to connect Google Calendar, Sora
-> creates one secondary calendar named "Sora" and writes the user's own Sora items
-> (appointments, tasks, birthdays and, if enabled, bills) to it, so that Google Calendar
-> can remind them. calendar.app.created is the narrowest scope that allows this: Sora
-> never reads or changes the user's other calendars.
+⚠️ Pedir outro escopo do Google Agenda (ler os eventos do cliente, por exemplo)
+muda tudo isso: passa a exigir análise, justificativa e vídeo.
