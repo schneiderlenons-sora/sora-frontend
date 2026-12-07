@@ -510,6 +510,11 @@ export default function ImportarModal({ phone, wallets, formato, onClose, onSucc
                 {analisando && <Loader2 size={14} className="animate-spin text-primary" />}
               </label>
 
+              {/* Acima da lista: num extrato longo, embaixo ninguém veria. */}
+              {perguntaSaldo && resumo.qtd > 0 && (
+                <EscolhaSaldo conta={contaAtual} efeito={resumo.receitas - resumo.gastos} somar={somarSaldo} onMudar={setSomarSaldo} />
+              )}
+
               {trocouConta && (
                 <div className="rounded-xl p-3 bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/60 flex items-start gap-2.5">
                   <Check size={15} className="text-blue-600 dark:text-blue-400 flex-shrink-0 mt-0.5" />
@@ -641,10 +646,6 @@ export default function ImportarModal({ phone, wallets, formato, onClose, onSucc
                 })}
               </ul>
 
-              {perguntaSaldo && resumo.qtd > 0 && (
-                <EscolhaSaldo conta={contaAtual} efeito={resumo.receitas - resumo.gastos} somar={somarSaldo} onMudar={setSomarSaldo} />
-              )}
-
               {erro && (
                 <div className="rounded-xl p-3 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/60 flex items-start gap-2.5">
                   <AlertCircle size={16} className="text-red-600 dark:text-red-400 flex-shrink-0 mt-0.5" />
@@ -686,7 +687,7 @@ function EscolhaSaldo({ conta, efeito, somar, onMudar }: {
   const fmt = useDinheiro({ moeda: conta.moeda });
   const saldo = Number(conta.saldo) || 0;
   const opcoes = [
-    { v: false, titulo: `Continua ${fmt(saldo)}`, texto: 'Esse já é o saldo de hoje no banco.' },
+    { v: false, titulo: `Continua ${fmt(saldo)}`, texto: 'Esse já é o saldo de hoje.' },
     { v: true, titulo: `Passa para ${fmt(saldo + efeito)}`, texto: `${fmt(saldo)} era o saldo antes deste extrato. Soma as entradas e desconta as saídas.` },
   ];
   return (
