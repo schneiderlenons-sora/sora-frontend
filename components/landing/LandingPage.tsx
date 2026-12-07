@@ -7,6 +7,7 @@ import DashboardRelatorios from '@/components/landing/DashboardRelatorios';
 import ControleCartoes  from '@/components/landing/ControleCartoes';
 import FinancasChat    from '@/components/landing/FinancasChat';
 import AgendaChat      from '@/components/landing/AgendaChat';
+import GoogleAgendaShowcase from '@/components/landing/GoogleAgendaShowcase';
 import HabitosSaude    from '@/components/landing/HabitosSaude';
 import Showcase        from '@/components/landing/Showcase';
 import ProdutividadeShowcase from '@/components/landing/ProdutividadeShowcase';
@@ -64,6 +65,7 @@ export default function LandingPage({ esperaLista = false }: { esperaLista?: boo
       <InvestimentosShowcase />
       <CtaPlanos fraseKey="investimentos" />
       <AgendaChat />
+      <GoogleAgendaShowcase />
       <HabitosSaude />
       <AgentesShowcase />
       <CtaPlanos fraseKey="comecarAgora" />

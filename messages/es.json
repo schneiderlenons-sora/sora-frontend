@@ -137,6 +137,10 @@
         "a": "No. Sora funciona en tu WhatsApp (que ya tienes) y en un panel web al que entras desde el navegador. Tiene versión PWA — si quieres, puedes \"instalar\" el panel como si fuera una app, sin pasar por la App Store."
       },
       {
+        "q": "¿Sora funciona con Google Calendar?",
+        "a": "Sí. Conectas tu cuenta de Google en la Agenda del panel y Sora crea ahí un calendario llamado \"Sora\". Lo que agendes en Sora, por WhatsApp o en el panel, aparece en él, y Google también te avisa. Es en un solo sentido: lo que edites en Google no cambia en Sora. Solo accede a ese calendario, y lo desconectas cuando quieras."
+      },
+      {
         "q": "¿Cómo registro mis gastos?",
         "a": "Le escribes o le mandas un audio a Sora por WhatsApp: \"gasté 200 en el súper\" y ella lo interpreta, lo categoriza y lo registra en la cuenta correcta. También lees fotos de tickets y notas."
       },
@@ -816,5 +820,38 @@
     "reservaMeses": "{n} meses protegidos",
     "chipTesouro": "Renta fija",
     "chipReserva": "Reserva"
+  },
+  "googleAgenda": {
+    "badge": "Funciona con Google Calendar",
+    "tituloL1": "Lo agendas en Sora,",
+    "tituloL2": "aparece en Google.",
+    "paragrafo": "Conéctalo una vez. Tus compromisos de Sora van a Google Calendar, que también te avisa en el celular.",
+    "itens": [
+      "Compromisos, tareas, consultas y cumpleaños",
+      "Cuentas y tarjetas por pagar, si quieres",
+      "Sora no ve tus otros calendarios"
+    ],
+    "marca": "Google Calendar es una marca de Google LLC.",
+    "descricaoCena": "Ejemplo: el mensaje \"dentista mañana a las 10\" en WhatsApp se convierte en un evento del calendario Sora en Google Calendar, que avisa una hora antes.",
+    "mensagem": "dentista mañana a las 10",
+    "nomeGoogle": "Google Calendar",
+    "agora": "ahora",
+    "mes": "Agosto",
+    "dias": [
+      "D",
+      "L",
+      "M",
+      "M",
+      "J",
+      "V",
+      "S"
+    ],
+    "evConta": "Cuenta: Luz",
+    "evAcademia": "Gimnasio",
+    "evDentista": "Dentista",
+    "evReuniao": "Reunión con el equipo",
+    "evTarefa": "Tarea: Enviar propuesta",
+    "pessoal": "Personal",
+    "ontem": "ayer"
   }
 }

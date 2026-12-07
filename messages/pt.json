@@ -145,6 +145,10 @@
         "a": "Não. A Sora roda no seu WhatsApp (que você já tem) e num painel web que você acessa pelo navegador. Tem versão PWA — se quiser, dá pra \"instalar\" o painel como se fosse um app, sem passar pela App Store."
       },
       {
+        "q": "A Sora funciona com o Google Agenda?",
+        "a": "Sim. Você conecta a sua conta Google na Agenda do painel, e a Sora cria lá um calendário chamado \"Sora\". O que você marcar na Sora, pelo WhatsApp ou pelo painel, aparece nele, e o Google também te avisa. É de mão única: o que você editar no Google não muda na Sora. Ela só acessa esse calendário, e você desconecta quando quiser."
+      },
+      {
         "q": "Tem garantia? E se eu não gostar?",
         "a": "Tem garantia de 7 dias. Se você assinar e não curtir, devolvemos 100% do valor em até 7 dias — é só pedir pelo suporte, sem perguntas e sem burocracia."
       },
@@ -820,5 +824,38 @@
     "reservaMeses": "{n} meses protegidos",
     "chipTesouro": "Tesouro",
     "chipReserva": "Reserva"
+  },
+  "googleAgenda": {
+    "badge": "Funciona com o Google Agenda",
+    "tituloL1": "Marcou na Sora,",
+    "tituloL2": "aparece no Google.",
+    "paragrafo": "Conecte uma vez. Seus compromissos da Sora vão para o Google Agenda, e ele também te avisa no celular.",
+    "itens": [
+      "Compromissos, tarefas, consultas e aniversários",
+      "Contas e faturas a pagar, se você quiser",
+      "A Sora não vê os seus outros calendários"
+    ],
+    "marca": "Google Agenda é uma marca da Google LLC.",
+    "descricaoCena": "Exemplo: a mensagem \"dentista amanhã às 10h\" no WhatsApp vira um evento no calendário Sora do Google Agenda, que avisa uma hora antes.",
+    "mensagem": "dentista amanhã às 10h",
+    "nomeGoogle": "Google Agenda",
+    "agora": "agora",
+    "mes": "Agosto",
+    "dias": [
+      "D",
+      "S",
+      "T",
+      "Q",
+      "Q",
+      "S",
+      "S"
+    ],
+    "evConta": "Conta: Luz",
+    "evAcademia": "Academia",
+    "evDentista": "Dentista",
+    "evReuniao": "Reunião com o time",
+    "evTarefa": "Tarefa: Enviar proposta",
+    "pessoal": "Pessoal",
+    "ontem": "ontem"
   }
 }

@@ -12,6 +12,7 @@ import Solucao          from '@/components/landing/Solucao';
 import ComoFunciona     from '@/components/landing/ComoFunciona';
 import FinancasChat     from '@/components/landing/FinancasChat';
 import AgendaChat       from '@/components/landing/AgendaChat';
+import GoogleAgendaShowcase from '@/components/landing/GoogleAgendaShowcase';
 import HabitosSaude     from '@/components/landing/HabitosSaude';
 import Showcase         from '@/components/landing/Showcase';
 import ProdutividadeShowcase from '@/components/landing/ProdutividadeShowcase';
@@ -43,6 +44,7 @@ export default function OfertaPage() {
       <FinancasChat />
       <OpenFinance />
       <AgendaChat />
+      <GoogleAgendaShowcase />
       <HabitosSaude />
       <CtaPlanos frase="Começar agora" />
       <Showcase />
