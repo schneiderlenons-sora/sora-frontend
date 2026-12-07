@@ -82,7 +82,7 @@ export default function Hero() {
           </div>
 
           {/* Os apps: logo abaixo do botão principal, sem competir com ele */}
-          <div className="mt-5 animate-[slide-up_950ms_ease-out_both]" style={{ animationDelay: '280ms' }}>
+          <div className="mt-4 animate-[slide-up_950ms_ease-out_both]" style={{ animationDelay: '280ms' }}>
             <SelosLojas topo className="justify-center lg:justify-start" />
           </div>
 

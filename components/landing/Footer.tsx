@@ -40,7 +40,7 @@ export default function Footer() {
               <SocialIcon label="LinkedIn"><LinkedInSvg /></SocialIcon>
               <SocialIcon label="YouTube"><YouTubeSvg /></SocialIcon>
             </div>
-            <SelosLojas className="mt-6" />
+            <SelosLojas pequeno className="mt-5" />
           </div>
 
           {/* Colunas */}
