@@ -23,7 +23,7 @@ export function localStorageProvider(): Cache {
   // ⚠️ Ciclo, sintomas e cuidados não vão pro disco: ficam só na memória da aba.
   const salvar = () => {
     try {
-      localStorage.setItem(KEY, JSON.stringify(Array.from(map.entries()).filter(([k]) => !k.includes(CHAVE_INTIMA) && !k.includes('bem:humor:'))));
+      localStorage.setItem(KEY, JSON.stringify(Array.from(map.entries()).filter(([k]) => !k.includes(CHAVE_INTIMA) && !k.includes('agenda:anexos:') && !k.includes('bem:humor:'))));
     } catch {
       // quota estourou / modo privado → ignora (segue só com cache em memória)
     }

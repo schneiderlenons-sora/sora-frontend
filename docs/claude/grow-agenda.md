@@ -582,3 +582,12 @@ Aba `/grow/saude/pressao` (Premium, Platinum e vitalício; fora do app de iPhone
 - ⚠️ O eval passa todas as frases do `sora-commands.ts` e do eval do interpretador pelo leitor. Afrouxou a frase? Rode.
 - Medida em casa: abaixo de 130/80. De 130/80 a 134/84 é "no limite" (12/8 não pode soar como alarme). 180 ou 110: medir de novo, 192 com sintomas. A orientação sai em qualquer plano e até se o banco falhar. Nunca escrever diagnóstico nem sugerir remédio.
 - A pressão de outra pessoa não é gravada.
+
+## Compromisso: descrição, anexos e aviso "Outro" (08/12/2026, sugestão do Juhlyan)
+
+- **Descrição:** coluna `descricao` (já existia na 035). Vai no card, no Google Agenda e no lembrete. ⚠️ No lembrete sempre por `resumoDescricao` (uma linha, 200 caracteres): quebra de linha em parâmetro de template derruba o aviso na Meta.
+- **Aviso:** 1h30, 2 horas e "Outro" (1 minuto a 2 dias: `antecedenciaValida`, a janela do JOB 1J). No WhatsApp, "1h30 antes" e "1 hora e meia antes". ⚠️ "15h 30 min antes" (com espaço) é evento às 15h com aviso de 30 min.
+- **Anexos (migration 219):** `services/anexosAgenda.js` (`eval:anexos-agenda`), até 5 de 10 MB, na cota do Drive. JOB 2A apaga 90 dias depois da última data do compromisso.
+  - ⚠️ A limpeza só toca em caminho `{pessoa}/agenda-…`, nunca no que um item do Drive aponta, e leitura que falha não apaga nada.
+  - "Guardado" = existe `dados_itens.arquivo_url` com o mesmo caminho (sem cópia). Apagar no Drive um arquivo que ainda está num compromisso tira só o item.
+  - A linha sobrevive ao compromisso apagado (`on delete set null`, sem FK de pessoa) pra limpeza achar o arquivo.

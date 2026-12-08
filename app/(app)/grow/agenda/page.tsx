@@ -12,12 +12,14 @@ import {
   MapPin, ChevronLeft, ChevronRight, List, CalendarRange, CalendarX,
   User, Briefcase, Heart, Activity, Wallet, GraduationCap, Tag, ArrowUpRight,
   Home as HomeIcon, Stethoscope, Receipt, CreditCard, Wrench, Sun,
-  ArrowLeftRight, TrendingUp, TrendingDown, ListChecks, Filter, Cake,
+  ArrowLeftRight, TrendingUp, TrendingDown, ListChecks, Filter, Cake, Paperclip,
 } from 'lucide-react';
 import { useDinheiro, useSimboloMoeda } from '@/lib/moeda-base';
 import { useSWRConfig } from 'swr';
 import { ViewAniversarios, ModalAniversario, chaveAniversarios } from '@/components/agenda/Aniversarios';
 import type { Aniversario } from '@/lib/aniversarios';
+import AnexosCompromisso, { chaveAnexos, enviarAnexo } from '@/components/agenda/AnexosCompromisso';
+import { parseNumeroDigitado } from '@/lib/formato-br';
 import GoogleAgendaCard from '@/components/agenda/GoogleAgendaCard';
 import {
   validarRepeticao, datasDaRepeticao, MIN_INTERVALO, MAX_INTERVALO, MAX_DIAS_REPETICAO, moverFim, somarDias, duracaoEmDias, umPorEvento, chaveDoEvento, rotuloDoDia, diaMes, MAX_DIAS,
@@ -100,8 +102,16 @@ const ANTEC = [
   { v: 10,   l: '10 min antes' },
   { v: 30,   l: '30 min antes' },
   { v: 60,   l: '1 hora antes' },
+  { v: 90,   l: '1h30 antes' },
+  { v: 120,  l: '2 horas antes' },
   { v: 1440, l: '1 dia antes' },
 ];
+
+// "Outro": a pessoa digita. Até 2 dias, o que o lembrete consegue antecipar.
+const UNID_ANTEC = { min: 1, horas: 60, dias: 1440 } as const;
+type UnidAntec = keyof typeof UNID_ANTEC;
+const MAX_ANTEC = 2880;
+const unidDe = (n: number): UnidAntec => (n && n % 1440 === 0 ? 'dias' : n && n % 60 === 0 ? 'horas' : 'min');
 
 // ─── Helpers de data ────────────────────────────────────────────────
 const iso = (d: Date) => { const z = new Date(d.getTime() - d.getTimezoneOffset() * 60000); return z.toISOString().slice(0, 10); };
@@ -221,7 +231,7 @@ export default function AgendaPage() {
   async function deletar(e: any) {
     if (!e.editavel) return;
     // Vários dias: excluir apaga o evento inteiro — e a pergunta diz isso.
-    if (!confirm(`Excluir "${e.titulo}"${e.periodo?.intervalo ? ` (as ${e.periodo.total} datas)` : e.periodo ? ` (os ${e.periodo.total} dias)` : ''}?`)) return;
+    if (!confirm(`Excluir "${e.titulo}"${e.periodo?.intervalo ? ` (as ${e.periodo.total} datas)` : e.periodo ? ` (os ${e.periodo.total} dias)` : ''}?${e.anexos ? ' Os arquivos que não estão no Drive também serão excluídos.' : ''}`)) return;
     const alvo = chaveDoEvento(e);
     // Remoção otimista via SWR (todos os dias do mesmo compromisso).
     try {
@@ -405,6 +415,7 @@ function EventoCard({ e, onAbrir, onDelete }: any) {
       {/* corpo */}
       <button onClick={onAbrir} className="flex-1 min-w-0 py-2.5 px-3 text-left">
         <p className={`text-sm font-bold line-clamp-2 break-words ${resolvida ? 'text-muted-foreground' : 'text-foreground'}`}>{e.titulo}</p>
+        {e.source === 'compromisso' && e.raw?.descricao && <p className="mt-0.5 text-xs text-muted-foreground line-clamp-2 break-words">{e.raw.descricao}</p>}
         <div className="flex items-center gap-2 mt-1 flex-wrap">
           {resolvida && (
             <span className="inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400">
@@ -441,6 +452,9 @@ function EventoCard({ e, onAbrir, onDelete }: any) {
             <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground min-w-0">
               <MapPin size={10} className="flex-shrink-0" /> <span className="truncate">{e.local}</span>
             </span>
+          )}
+          {e.anexos > 0 && (
+            <span className="inline-flex items-center gap-0.5 text-[11px] text-muted-foreground"><Paperclip size={10} /> {e.anexos} {e.anexos === 1 ? 'arquivo' : 'arquivos'}</span>
           )}
           {e.editavel && e.raw?.lembrete_ativo && (
             <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-primary dark:text-primary">
@@ -698,15 +712,27 @@ function MovimentacoesDoDia({ tx, onAbrir }: any) {
 // ═══════════════════════════════════════════════════════════════════
 // MODAL — criar / editar compromisso
 // ═══════════════════════════════════════════════════════════════════
-function ModalCompromisso({ phone, item, dataPrefill, onClose, onSaved }: any) {
+function ModalCompromisso({ phone, item, dataPrefill, onClose: fechar, onSaved }: any) {
+  // Salvou mas um arquivo falhou: fechar também atualiza a lista. Durante o envio, não fecha.
+  const onClose = () => { if (salvando) return; if (salvo !== (item || null)) onSaved(); else fechar(); };
   const [titulo, setTitulo]   = useState(item?.titulo || '');
   const [data, setData]       = useState<string>(item?.data || dataPrefill || iso(new Date()));
   const [diaTodo, setDiaTodo] = useState<boolean>(item ? !item.hora : false);
   const [hora, setHora]       = useState<string>(item?.hora || '09:00');
   const [categoria, setCategoria] = useState<CatKey>((item?.categoria as CatKey) || 'pessoal');
   const [local, setLocal]     = useState(item?.local || '');
+  const [descricao, setDescricao] = useState<string>(item?.descricao || '');
   const [lembrete, setLembrete] = useState<boolean>(item?.lembrete_ativo ?? true);
   const [antec, setAntec]     = useState<number>(item?.lembrete_antecedencia ?? 60);
+  const [outro, setOutro]     = useState<boolean>(!ANTEC.some(a => a.v === (item?.lembrete_antecedencia ?? 60)));
+  const [unid, setUnid]       = useState<UnidAntec>(unidDe(item?.lembrete_antecedencia ?? 180));
+  const [quanto, setQuanto]   = useState<string>(String((item?.lembrete_antecedencia ?? 180) / UNID_ANTEC[unidDe(item?.lembrete_antecedencia ?? 180)]).replace('.', ','));
+  const antecOutro = Math.round(parseNumeroDigitado(quanto, { dinheiro: false }) * UNID_ANTEC[unid]);
+  const outroOk = Number.isFinite(antecOutro) && antecOutro >= 1 && antecOutro <= MAX_ANTEC;
+  // Arquivos novos sobem depois de salvar; `salvo` evita criar em dobro se um deles falhar.
+  const [novos, setNovos]     = useState<File[]>([]);
+  const [salvo, setSalvo]     = useState<any>(item || null);
+  const { mutate: mutarCache } = useSWRConfig();
   // Mais de um dia (migration 204): `data` é o início, `fim` o último dia.
   const [variosDias, setVariosDias] = useState<boolean>(!!item?.data_fim && !item?.intervalo_dias);
   // Repetir a cada X dias (migration 213), de `data` até `fim`. Um ou outro.
@@ -745,18 +771,29 @@ function ModalCompromisso({ phone, item, dataPrefill, onClose, onSaved }: any) {
     if (!titulo.trim()) { setErro('Dê um título pro compromisso.'); return; }
     if (!data) { setErro('Escolha a data.'); return; }
     if (conferido && !conferido.ok) { setErro(conferido.erro); return; }
+    if (lembrete && outro && !outroOk) { setErro('O aviso pode ser de 1 minuto a 2 dias antes.'); return; }
     setErro(''); setSalvando(true);
     const body = {
       phone, titulo: titulo.trim(), data, hora: diaTodo ? null : hora,
       // Sempre vai (null = um dia só): é assim que "tirar o até" volta a um dia.
       data_fim: conferido?.ok ? conferido.dataFim : null,
       intervalo_dias: conferido?.ok ? conferido.intervalo : null,
-      categoria, cor: CATEGORIAS[categoria].cor, local: local.trim() || undefined,
-      lembrete_ativo: lembrete, lembrete_antecedencia: antec,
+      categoria, cor: CATEGORIAS[categoria].cor, local: local.trim() || null, descricao: descricao.trim() || null,
+      lembrete_ativo: lembrete, lembrete_antecedencia: outro && outroOk ? antecOutro : antec,
     };
     try {
-      if (item) await api.grow.compromissos.atualizar(item.id, body);
-      else await api.grow.compromissos.adicionar(body);
+      const c = salvo ? await api.grow.compromissos.atualizar(salvo.id, body) : await api.grow.compromissos.adicionar(body);
+      setSalvo(c);
+      let falta = novos;
+      for (const arq of novos) {
+        try {
+          const lista = await enviarAnexo(c.id, arq);
+          void mutarCache(chaveAnexos(c.id), lista, { revalidate: false });
+          falta = falta.filter(f => f !== arq); setNovos(falta);
+        } catch (e: any) {
+          setErro(`O compromisso foi salvo, mas não consegui anexar ${arq.name}. ${e.message || ''}`.trim()); setSalvando(false); return;
+        }
+      }
       onSaved();
     } catch (e: any) { setErro(e.message || 'Não consegui salvar.'); setSalvando(false); }
   }
@@ -866,6 +903,15 @@ function ModalCompromisso({ phone, item, dataPrefill, onClose, onSaved }: any) {
             <input value={local} onChange={e => setLocal(e.target.value)} placeholder="Ex.: Escritório, online…" className="input" maxLength={80} />
           </div>
 
+          <div>
+            <label htmlFor="comp-desc" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2 block">Descrição <span className="normal-case font-normal text-muted-foreground/70">(opcional)</span></label>
+            <textarea id="comp-desc" rows={3} value={descricao} onChange={e => setDescricao(e.target.value)} maxLength={1000}
+                      placeholder="Ex.: Saída às 17h30. Encontro na casa paroquial." className="input resize-y" />
+            {lembrete && descricao.trim().length > 200 && <p className="mt-1 text-xs text-muted-foreground">No WhatsApp vai só o começo do texto.</p>}
+          </div>
+
+          <AnexosCompromisso compromissoId={salvo?.id} fim={conferido?.ok && conferido.dataFim ? conferido.dataFim : data} novos={novos} onNovos={setNovos} ocupado={salvando} />
+
           <div className="rounded-xl bg-muted/30 p-3 space-y-3">
             <label className="flex items-center justify-between gap-3 cursor-pointer select-none">
               <span className="flex items-center gap-2 text-sm font-semibold text-foreground">
@@ -885,13 +931,29 @@ function ModalCompromisso({ phone, item, dataPrefill, onClose, onSaved }: any) {
             {lembrete && (
               <div className="flex gap-1.5 flex-wrap animate-fade-in">
                 {ANTEC.map(a => (
-                  <button key={a.v} onClick={() => setAntec(a.v)} aria-pressed={antec === a.v}
+                  <button key={a.v} type="button" onClick={() => { setAntec(a.v); setOutro(false); }} aria-pressed={!outro && antec === a.v}
                     className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all ${
-                      antec === a.v ? 'bg-primary text-white' : 'bg-card text-muted-foreground hover:bg-muted'
+                      !outro && antec === a.v ? 'bg-primary text-white' : 'bg-card text-muted-foreground hover:bg-muted'
                     }`}>
                     <Clock size={10} /> {a.l}
                   </button>
                 ))}
+                <button type="button" onClick={() => setOutro(true)} aria-pressed={outro}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all ${outro ? 'bg-primary text-white' : 'bg-card text-muted-foreground hover:bg-muted'}`}>
+                  Outro
+                </button>
+              </div>
+            )}
+            {lembrete && outro && (
+              <div className="animate-fade-in">
+                <div className="flex items-center gap-2">
+                  <input inputMode="decimal" aria-label="Quanto tempo antes" value={quanto} maxLength={5} onChange={e => { setQuanto(e.target.value.replace(/[^\d,.]/g, '')); setErro(''); }} className="input !w-20 text-center tabular" />
+                  <select aria-label="Unidade" value={unid} onChange={e => { setUnid(e.target.value as UnidAntec); setErro(''); }} className="input !w-32">
+                    <option value="min">minutos</option><option value="horas">horas</option><option value="dias">dias</option>
+                  </select>
+                  <span className="text-sm text-foreground">antes</span>
+                </div>
+                {!outroOk && <p className="mt-1.5 text-xs text-red-600 dark:text-red-400">De 1 minuto a 2 dias antes.</p>}
               </div>
             )}
           </div>
@@ -904,7 +966,7 @@ function ModalCompromisso({ phone, item, dataPrefill, onClose, onSaved }: any) {
           <button onClick={salvar} disabled={salvando || !titulo.trim()}
                   className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-primary text-white text-sm font-bold hover:opacity-90 disabled:opacity-50">
             {salvando ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
-            {item ? 'Salvar' : 'Criar'}
+            {salvo ? 'Salvar' : 'Criar'}
           </button>
         </div>
       </div>

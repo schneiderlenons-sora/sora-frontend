@@ -1,3 +1,4 @@
+import type { AnexoAgenda } from '@/components/agenda/AnexosCompromisso';
 import type { EstadoPressao } from '@/lib/pressao';
 import type { EstadoCiclo, ConfigCiclo, DiaCiclo, Sintoma, Cuidado } from '@/lib/saude-diario';
 import type { BemEstar } from '@/lib/bem-estar';
@@ -1229,6 +1230,13 @@ export const api = {
       editar:  (id: string, body: Record<string, unknown>) => req<import('@/lib/aniversarios').Aniversario>(`/api/grow/aniversarios/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
       deletar: (id: string) => req<{ ok: boolean }>(`/api/grow/aniversarios/${id}`, { method: 'DELETE' }),
     },
+    anexos: {
+      listar:    (compId: string) => req<AnexoAgenda[]>(`/api/grow/compromissos/${compId}/anexos`),
+      preparar:  (compId: string, body: { filename: string; tamanho: number }) => req<{ id: string; path: string; token: string }>(`/api/grow/compromissos/${compId}/anexos`, { method: 'POST', body: JSON.stringify(body) }),
+      confirmar: (id: string) => req<AnexoAgenda[]>(`/api/grow/anexos/${id}/confirmar`, { method: 'POST' }),
+      guardar:   (id: string) => req<AnexoAgenda[]>(`/api/grow/anexos/${id}/drive`, { method: 'POST' }),
+      remover:   (id: string) => req<AnexoAgenda[]>(`/api/grow/anexos/${id}`, { method: 'DELETE' }),
+    },
     compromissos: {
       listar: (phone: string, range?: { de?: string; ate?: string }) => {
         const qs = new URLSearchParams();
@@ -1237,9 +1245,9 @@ export const api = {
         const q = qs.toString();
         return req<{ itens: any[] }>(`/api/grow/compromissos/${phone}${q ? `?${q}` : ''}`);
       },
-      adicionar: (body: { phone: string; titulo: string; descricao?: string; data: string; data_fim?: string | null; intervalo_dias?: number | null; hora?: string | null; local?: string; categoria?: string; cor?: string; lembrete_ativo?: boolean; lembrete_antecedencia?: number }) =>
+      adicionar: (body: { phone: string; titulo: string; descricao?: string | null; data: string; data_fim?: string | null; intervalo_dias?: number | null; hora?: string | null; local?: string | null; categoria?: string; cor?: string; lembrete_ativo?: boolean; lembrete_antecedencia?: number }) =>
         req<any>('/api/grow/compromissos', { method: 'POST', body: JSON.stringify(body) }),
-      atualizar: (id: string, body: { phone: string; titulo?: string; descricao?: string; data?: string; data_fim?: string | null; intervalo_dias?: number | null; hora?: string | null; local?: string; categoria?: string; cor?: string; lembrete_ativo?: boolean; lembrete_antecedencia?: number }) =>
+      atualizar: (id: string, body: { phone: string; titulo?: string; descricao?: string | null; data?: string; data_fim?: string | null; intervalo_dias?: number | null; hora?: string | null; local?: string | null; categoria?: string; cor?: string; lembrete_ativo?: boolean; lembrete_antecedencia?: number }) =>
         req<any>(`/api/grow/compromissos/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
       deletar: (id: string, phone: string) =>
         req(`/api/grow/compromissos/${id}`, { method: 'DELETE', body: JSON.stringify({ phone }) }),

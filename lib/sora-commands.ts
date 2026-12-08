@@ -1161,7 +1161,7 @@ export const COMANDOS: Comando[] = [
     titulo: 'Ajustar o lembrete do último compromisso',
     exemplo: 'me lembra 1 dia antes',
     descricao: 'Mudou de ideia sobre quando quer ser avisado? Diga logo depois de marcar e a Sora ajusta o compromisso mais recente.',
-    variantes: ['me avisa 30 min antes', 'me lembra 2 horas antes'],
+    variantes: ['me avisa 30 min antes', 'me lembra 2 horas antes', 'me avisa 1h30 antes'],
     categoria: 'grow-agenda',
     feature: 'sora_grow',
   },

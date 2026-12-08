@@ -178,4 +178,10 @@ export const CHANGELOG: NovidadeEntry[] = [
     titulo: 'Pressão arterial',
     descricao: 'Em Saúde, no site, a aba Pressão guarda cada medida com hora e batimentos, mostra a média e o gráfico, e entra no PDF para a consulta. No WhatsApp, é só mandar "minha pressão tá 12 por 8". Nos planos Premium, Platinum e vitalício.',
   },
+  {
+    versao: '1.28',
+    data: '2026-12-08',
+    titulo: 'Agenda: descrição, arquivos e aviso no seu tempo',
+    descricao: 'Cada compromisso agora tem uma descrição, que também vai no lembrete do WhatsApp, e aceita até 5 arquivos. Eles são excluídos 90 dias depois, e dá para guardar no Drive os que você quiser manter. O aviso pode ser 1h30, 2 horas ou o tempo que você escolher, até 2 dias antes.',
+  },
 ];
