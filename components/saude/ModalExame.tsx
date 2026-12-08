@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { api } from '@/lib/api';
+import { hojeSP } from '@/lib/hoje';
 import { X, Loader2, Check, AlertCircle, TestTube } from 'lucide-react';
 
 const EXAMES_COMUNS = [
@@ -31,7 +32,7 @@ export default function ModalExame({ phone, onClose, onSuccess }: Props) {
   const [unidade, setUnidade] = useState('');
   const [refMin, setRefMin] = useState('');
   const [refMax, setRefMax] = useState('');
-  const [data, setData]     = useState(new Date().toISOString().slice(0, 10));
+  const [data, setData]     = useState(hojeSP());
   const [obs, setObs]       = useState('');
   const [loading, setLoading] = useState(false);
   const [erro, setErro] = useState('');
@@ -134,7 +135,7 @@ export default function ModalExame({ phone, onClose, onSuccess }: Props) {
 
           <div>
             <label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-1.5 block">Data</label>
-            <input type="date" value={data} onChange={e => setData(e.target.value)} max={new Date().toISOString().slice(0, 10)} className="input" />
+            <input type="date" value={data} onChange={e => setData(e.target.value)} max={hojeSP()} className="input" />
           </div>
 
           <div>

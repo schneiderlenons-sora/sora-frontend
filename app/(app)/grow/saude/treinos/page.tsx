@@ -4,6 +4,8 @@ import SectionSkeleton from '@/components/ui/SectionSkeleton';
 import { useState, useCallback, useMemo } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { api } from '@/lib/api';
+import { somaDias } from '@/lib/hoje';
+import { useHoje } from '@/lib/useHoje';
 import { useApi } from '@/lib/useApi';
 import ModalTreino from '@/components/saude/ModalTreino';
 import SaudeNav from '../SaudeNav';
@@ -25,8 +27,8 @@ const COR_TREINO = '#f59e0b';
 
 const fmtData = (iso: string) => new Date(iso + 'T12:00:00').toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }).replace('.', '');
 
-function diaSemanaPT(d: Date) {
-  return d.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '');
+function diaSemanaPT(iso: string) {
+  return new Date(iso + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '');
 }
 
 function dentroDe(data: string, dias: number) {
@@ -49,7 +51,7 @@ export default function TreinosPage() {
   const loading = catData === undefined;
   const carregar = useCallback(() => Promise.all([mCat(), mReg()]), [mCat, mReg]);
 
-  const hojeStr = new Date().toISOString().slice(0, 10);
+  const hojeStr = useHoje(); // dia de São Paulo, nunca toISOString() (UTC)
   const registrosFiltrados = useMemo(() => filtroId ? registros.filter(r => r.treino_id === filtroId) : registros, [registros, filtroId]);
 
   // Métricas
@@ -67,32 +69,29 @@ export default function TreinosPage() {
   const streak = useMemo(() => {
     const datas = new Set(registros.map(r => r.data));
     let s = 0;
-    const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
     for (let i = 0; i < 365; i++) {
-      const d = new Date(hoje); d.setDate(d.getDate() - i);
-      const iso = d.toISOString().slice(0, 10);
+      const iso = somaDias(hojeStr, -i);
       if (datas.has(iso)) s++;
       else if (i === 0) continue;
       else break;
     }
     return s;
-  }, [registros]);
+  }, [registros, hojeStr]);
 
   // Gráfico últimos 7 dias
   const grafico7d = useMemo(() => {
     const arr: { dia: string; min: number; n: number }[] = [];
     for (let i = 6; i >= 0; i--) {
-      const d = new Date(); d.setDate(d.getDate() - i);
-      const iso = d.toISOString().slice(0, 10);
+      const iso = somaDias(hojeStr, -i);
       const regs = registrosFiltrados.filter(r => r.data === iso);
       arr.push({
-        dia: diaSemanaPT(d),
+        dia: diaSemanaPT(iso),
         min: regs.reduce((s, r) => s + (r.duracao_min || 0), 0),
         n: regs.length,
       });
     }
     return arr;
-  }, [registrosFiltrados]);
+  }, [registrosFiltrados, hojeStr]);
 
   async function deletar(id: string) {
     if (!phone || !confirm('Excluir esse registro de treino?')) return;

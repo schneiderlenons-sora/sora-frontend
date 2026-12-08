@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { api } from '@/lib/api';
+import { hojeSP } from '@/lib/hoje';
 import { X, Loader2, Check, AlertCircle, User, Plus, Trash2 } from 'lucide-react';
 
 const NIVEIS = [
@@ -85,7 +86,7 @@ export default function ModalPerfilSaude({ phone, perfil, onClose, onSuccess }: 
             </div>
             <div>
               <label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-1.5 block">Data de nasc.</label>
-              <input type="date" value={dn} onChange={e => setDn(e.target.value)} max={new Date().toISOString().slice(0, 10)} className="input" />
+              <input type="date" value={dn} onChange={e => setDn(e.target.value)} max={hojeSP()} className="input" />
             </div>
           </div>
 

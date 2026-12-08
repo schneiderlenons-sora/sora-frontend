@@ -1,9 +1,11 @@
 'use client';
 import SectionSkeleton from '@/components/ui/SectionSkeleton';
 
-import { useState, useCallback, useMemo } from 'react';
+import { useState, useCallback, useEffect, useMemo } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { api } from '@/lib/api';
+import { somaDias } from '@/lib/hoje';
+import { useHoje } from '@/lib/useHoje';
 import { useApi } from '@/lib/useApi';
 import SaudeNav from '../SaudeNav';
 import ModalRefeicao    from '@/components/saude/ModalRefeicao';
@@ -81,7 +83,10 @@ export default function NutricaoPage() {
   const loading = diagData === undefined;
   const carregar = useCallback(() => Promise.all([mDiag(), mRefs(), mAg(), mPS()]), [mDiag, mRefs, mAg, mPS]);
 
-  const hojeStr = new Date().toISOString().slice(0, 10);
+  // ⚠️ Dia de São Paulo: com toISOString() (UTC) as refeições sumiam de "hoje" às 21h.
+  const hojeStr = useHoje();
+  // Os macros de hoje vêm do servidor: virou o dia com a tela aberta, busca de novo.
+  useEffect(() => { void mDiag(); }, [hojeStr, mDiag]);
   const refeicoesHoje = useMemo(() => refeicoes.filter(r => r.data === hojeStr), [refeicoes, hojeStr]);
 
   const aguaHojeML = useMemo(() => agua.filter(a => a.data === hojeStr).reduce((s, a) => s + (a.ml || 0), 0), [agua, hojeStr]);
@@ -91,7 +96,7 @@ export default function NutricaoPage() {
   const calorias7d = useMemo(() => {
     const map: Record<string, number> = {};
     for (let i = 6; i >= 0; i--) {
-      const d = new Date(Date.now() - i * 86400000).toISOString().slice(0, 10);
+      const d = somaDias(hojeStr, -i);
       map[d] = 0;
     }
     refeicoes.forEach(r => {
@@ -102,7 +107,7 @@ export default function NutricaoPage() {
       dia: new Date(dia + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', ''),
       cal: Math.round(cal),
     }));
-  }, [refeicoes]);
+  }, [refeicoes, hojeStr]);
 
   async function adicionarAgua(ml: number) {
     if (!phone) return;
@@ -120,8 +125,7 @@ export default function NutricaoPage() {
     if (!v || v <= 0) { alert('Peso inválido.'); return; }
     setPesoLoading(true);
     try {
-      // Sem `data`: o servidor usa HOJE em São Paulo (o `hojeStr` daqui é UTC
-      // e, depois das 21h, gravava o peso no dia seguinte).
+      // Sem `data`: o servidor usa HOJE em São Paulo.
       await api.saude.pesos.criar({ phone, peso_kg: v });
       setPesoHoje('');
       carregar();

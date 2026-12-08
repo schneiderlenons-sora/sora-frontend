@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { api } from '@/lib/api';
+import { hojeSP } from '@/lib/hoje';
 import { X, Loader2, Check, AlertCircle, Dumbbell, Plus, Flame, Target } from 'lucide-react';
 
 const CATEGORIAS = [
@@ -43,7 +44,7 @@ export default function ModalTreino({ phone, catalogo, onClose, onSuccess }: Pro
   const [intensidade, setIntensidade] = useState(3);
   const [calorias, setCalorias]       = useState('');
   const [observacao, setObservacao]   = useState('');
-  const [dataReg, setDataReg]         = useState(new Date().toISOString().slice(0, 10));
+  const [dataReg, setDataReg]         = useState(hojeSP());
 
   // Estado de "novo treino"
   const [nome, setNome]   = useState('');
@@ -171,7 +172,7 @@ export default function ModalTreino({ phone, catalogo, onClose, onSuccess }: Pro
                   <div className="grid grid-cols-2 gap-3">
                     <div>
                       <label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-1.5 block">Data</label>
-                      <input type="date" value={dataReg} onChange={e => setDataReg(e.target.value)} max={new Date().toISOString().slice(0, 10)} className="input" />
+                      <input type="date" value={dataReg} onChange={e => setDataReg(e.target.value)} max={hojeSP()} className="input" />
                     </div>
                     <div>
                       <label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-1.5 block">Duração (min)</label>

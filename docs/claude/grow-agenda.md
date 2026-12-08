@@ -55,8 +55,8 @@ aceitava `data`, mas a tela nunca mandava, e o WhatsApp gravava sempre "hoje".
   obrigatório ("estou com 80" pode ser dinheiro). Fast-path no webhook, sem IA.
 - ⚠️ **`DELETE /saude/pesos/:id` apagava o peso de QUALQUER conta** (só
   `.eq('id')`). Hoje só o próprio (`user_id`), e há `PUT` com a mesma trava.
-  ⚠️ **Mesmo furo em 11 rotas da Saúde ainda abertas** (água, refeições,
-  treinos, consultas, exames, medicamentos: update/delete só por id). Algumas
+  ⚠️ **Mesmo furo em rotas da Saúde ainda abertas** (água, refeições e
+  registros de treino fechados em 08/12/2026; faltam consultas, exames, medicamentos: update/delete só por id). Algumas
   tabelas são do GRUPO — corrigir tabela por tabela, não em lote.
 - **Painel:** `components/saude/ModalPeso.tsx` (com data, editar, avisa ANTES
   quando o dia já tem peso) e `HistoricoPeso.tsx` na subaba **Corpo** (30/90
@@ -561,3 +561,10 @@ ela `GET /grow/bem-estar` devolve `pronto:false` e o humor funciona como antes.
 - Android: só emoções (sem sintomas, padrões e alertas). `/grow/bem-estar` também
   não carrega pixel nem guarda humor no cache em disco.
 - WhatsApp: "não estou bem" gravava humor 4; agora grava 2.
+
+## Nutrição "zerava" às 21h (relato do André, corrigido 08/12/2026)
+
+"Hoje" era `toISOString()` (UTC) na tela, em `routes/saude.js` e no zap: depois
+das 21h as refeições do dia iam pro histórico e o que se registrava caía no dia
+seguinte (também água, treino, exame e medida). Agora `hojeSP`/`useHoje`. Os
+registros antigos feitos depois das 21h continuam no dia seguinte.

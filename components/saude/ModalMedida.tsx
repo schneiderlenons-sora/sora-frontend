@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { api } from '@/lib/api';
+import { hojeSP } from '@/lib/hoje';
 import { X, Loader2, Check, AlertCircle, Ruler } from 'lucide-react';
 
 const CAMPOS = [
@@ -23,7 +24,7 @@ interface Props {
 }
 
 export default function ModalMedida({ phone, inicial, onClose, onSuccess }: Props) {
-  const [data, setData]     = useState(new Date().toISOString().slice(0, 10));
+  const [data, setData]     = useState(hojeSP());
   const [valores, setValores] = useState<Record<string, string>>({});
   const [observacao, setObservacao] = useState('');
   const [loading, setLoading] = useState(false);
@@ -67,7 +68,7 @@ export default function ModalMedida({ phone, inicial, onClose, onSuccess }: Prop
         <div className="flex-1 min-h-0 overflow-y-auto p-6 space-y-4">
           <div>
             <label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-1.5 block">Data</label>
-            <input type="date" value={data} onChange={e => setData(e.target.value)} max={new Date().toISOString().slice(0, 10)} className="input" />
+            <input type="date" value={data} onChange={e => setData(e.target.value)} max={hojeSP()} className="input" />
           </div>
 
           <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Medidas <span className="text-muted-foreground/60 normal-case font-normal">(deixe em branco o que não medir hoje)</span></p>
