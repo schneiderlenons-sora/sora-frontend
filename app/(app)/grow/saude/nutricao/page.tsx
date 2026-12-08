@@ -1,12 +1,16 @@
 'use client';
 import SectionSkeleton from '@/components/ui/SectionSkeleton';
 
+import Link from 'next/link';
 import { useState, useCallback, useEffect, useMemo } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { api } from '@/lib/api';
 import { somaDias } from '@/lib/hoje';
 import { useHoje } from '@/lib/useHoje';
 import { useApi } from '@/lib/useApi';
+import { fmtKg } from '@/lib/peso';
+import { useRecarregarPesos } from '@/components/saude/HistoricoPeso';
+import ModalPeso from '@/components/saude/ModalPeso';
 import SaudeNav from '../SaudeNav';
 import ModalRefeicao    from '@/components/saude/ModalRefeicao';
 import ModalCalculadora from '@/components/saude/ModalCalculadora';
@@ -67,6 +71,11 @@ export default function NutricaoPage() {
   const [adicionandoAgua, setAdicionandoAgua] = useState<number | null>(null);
   const [pesoHoje, setPesoHoje] = useState('');
   const [pesoLoading, setPesoLoading] = useState(false);
+  const [modalPeso, setModalPeso] = useState(false);
+  const [avisoPeso, setAvisoPeso] = useState('');
+  const recarregarPesos = useRecarregarPesos();
+  // Só com a janela aberta: serve pra avisar que o dia escolhido já tem peso.
+  const { data: pesos } = useApi(phone && modalPeso ? `saude:pesos:${phone}:todos` : null, () => api.saude.pesos.listar(phone, 'todos'));
 
   // Dados via SWR — revisita instantânea (cache em memória).
   const { data: diagData,   mutate: mDiag } = useApi(phone ? `nut:diag:${phone}` : null,   () => api.saude.nutricao.diagnostico(phone));
@@ -126,8 +135,10 @@ export default function NutricaoPage() {
     setPesoLoading(true);
     try {
       // Sem `data`: o servidor usa HOJE em São Paulo.
-      await api.saude.pesos.criar({ phone, peso_kg: v });
+      const r = await api.saude.pesos.criar({ phone, peso_kg: v });
       setPesoHoje('');
+      setAvisoPeso(r?.substituiu ? `Peso de hoje trocado para ${fmtKg(v)} kg.` : `${fmtKg(v)} kg salvo hoje.`);
+      recarregarPesos();
       carregar();
     } catch (e: any) { alert(e.message); }
     finally { setPesoLoading(false); }
@@ -321,7 +332,11 @@ export default function NutricaoPage() {
               {pesoLoading ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
             </button>
           </div>
-          <p className="text-[10px] text-muted-foreground mt-2">A evolução de peso aparece no Dashboard.</p>
+          {avisoPeso && <p className="text-sm text-foreground mt-2" role="status">{avisoPeso}</p>}
+          <div className="flex flex-wrap gap-x-5 mt-1">
+            <button onClick={() => { setAvisoPeso(''); setModalPeso(true); }} className="min-h-11 text-sm font-semibold text-foreground underline underline-offset-4">Escolher outra data</button>
+            <Link href="/grow/saude/corpo" className="inline-flex items-center min-h-11 text-sm font-semibold text-foreground underline underline-offset-4">Ver histórico</Link>
+          </div>
         </div>
 
         {/* Perfil de saúde */}
@@ -454,6 +469,11 @@ export default function NutricaoPage() {
           onClose={() => setModalCalc(false)}
           onSuccess={() => { carregar(); setModalCalc(false); }}
         />
+      )}
+      {modalPeso && phone && (
+        <ModalPeso phone={phone} datasComPeso={(pesos || []).map(p => p.data.slice(0, 10))}
+          onClose={() => setModalPeso(false)}
+          onSuccess={aviso => { setModalPeso(false); setAvisoPeso(aviso || 'Peso salvo no histórico.'); recarregarPesos(); }} />
       )}
       {modalPerfil && phone && (
         <ModalPerfilSaude
