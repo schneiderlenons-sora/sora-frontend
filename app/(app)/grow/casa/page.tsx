@@ -4,6 +4,7 @@ import { useEffect, useState, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { api } from '@/lib/api';
+import { hojeSP } from '@/lib/hoje';
 import { useApi } from '@/lib/useApi';
 import SectionSkeleton from '@/components/ui/SectionSkeleton';
 import AvatarMembro from '@/components/ui/AvatarMembro';
@@ -1004,7 +1005,7 @@ function TabManutencoes({ phone, manutencoes, setManut, onReload }: any) {
   }, [comStatus]);
 
   async function marcarFeito(item: any) {
-    setManut((prev: any[]) => prev.map(m => m.id === item.id ? { ...m, ultima_data: new Date().toISOString().slice(0, 10) } : m));
+    setManut((prev: any[]) => prev.map(m => m.id === item.id ? { ...m, ultima_data: hojeSP() } : m));
     try { await api.grow.manutencoes.feito(item.id, phone); onReload(true); }
     catch (e: any) { alert(e.message); onReload(); }
   }
@@ -1137,7 +1138,7 @@ function ModalManutencao({ phone, item, onClose, onSaved }: any) {
   const [icone, setIcone]     = useState(item?.icone || '🔧');
   const [freq, setFreq]       = useState<number>(item?.frequencia_dias || 90);
   const [primeiraVez, setPrimeiraVez] = useState<boolean>(!item?.ultima_data);
-  const [ultima, setUltima]   = useState<string>(item?.ultima_data || new Date().toISOString().slice(0, 10));
+  const [ultima, setUltima]   = useState<string>(item?.ultima_data || hojeSP());
   const [lembrete, setLembrete] = useState<boolean>(item?.lembrete_ativo ?? true);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState('');
@@ -1211,7 +1212,7 @@ function ModalManutencao({ phone, item, onClose, onSaved }: any) {
             {!primeiraVez && (
               <div>
                 <label className="text-[11px] text-muted-foreground mb-1 block">Última vez que foi feita</label>
-                <input type="date" value={ultima} max={new Date().toISOString().slice(0, 10)} onChange={e => setUltima(e.target.value)} className="input" />
+                <input type="date" value={ultima} max={hojeSP()} onChange={e => setUltima(e.target.value)} className="input" />
               </div>
             )}
           </div>

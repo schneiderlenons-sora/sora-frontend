@@ -55,9 +55,8 @@ aceitava `data`, mas a tela nunca mandava, e o WhatsApp gravava sempre "hoje".
   obrigatório ("estou com 80" pode ser dinheiro). Fast-path no webhook, sem IA.
 - ⚠️ **`DELETE /saude/pesos/:id` apagava o peso de QUALQUER conta** (só
   `.eq('id')`). Hoje só o próprio (`user_id`), e há `PUT` com a mesma trava.
-  ⚠️ **Mesmo furo em rotas da Saúde ainda abertas** (água, refeições e
-  registros de treino fechados em 08/12/2026; faltam consultas, exames, medicamentos: update/delete só por id). Algumas
-  tabelas são do GRUPO — corrigir tabela por tabela, não em lote.
+  O mesmo furo nas outras rotas da Saúde, em hábitos e nas coleções (viagens,
+  mídia, leituras) foi fechado em 08/12/2026.
 - **Painel:** `components/saude/ModalPeso.tsx` (com data, editar, avisa ANTES
   quando o dia já tem peso) e `HistoricoPeso.tsx` na subaba **Corpo** (30/90
   dias/1 ano/tudo, lista com variação contra a pesagem ANTERIOR NO TEMPO,
@@ -568,3 +567,9 @@ ela `GET /grow/bem-estar` devolve `pronto:false` e o humor funciona como antes.
 das 21h as refeições do dia iam pro histórico e o que se registrava caía no dia
 seguinte (também água, treino, exame e medida). Agora `hojeSP`/`useHoje`. Os
 registros antigos feitos depois das 21h continuam no dia seguinte.
+
+Na mesma data (08/12/2026): hábitos, manutenções e a **Agenda do WhatsApp**
+também usavam o dia UTC ("amanhã" dito às 22h marcava depois de amanhã). ⚠️ Em
+`handlers/grow.js` usar `agoraSP()`/`hojeSP()`, nunca `new Date()` como "hoje"
+(`eval:agenda-noite`). "Meus remédios", "consultas" e "tomei X" no zap saíam por
+`grupo_id` e mostravam os do parceiro; agora são por `user_id`.
