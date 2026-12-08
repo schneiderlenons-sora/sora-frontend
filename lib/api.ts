@@ -1,4 +1,5 @@
 import type { EstadoCiclo, ConfigCiclo, DiaCiclo, Sintoma, Cuidado } from '@/lib/saude-diario';
+import type { BemEstar } from '@/lib/bem-estar';
 import { supabase } from '@/lib/supabase';
 import type { Empresa, MembroEmpresa, ConviteEmpresa } from '@/lib/empresas';
 import type {
@@ -1159,9 +1160,11 @@ export const api = {
     },
 
     humor: {
+      /** Emoções × sintomas, padrões e alertas (services/bemEstar.js). */
+      bemEstar: () => req<BemEstar>('/api/grow/bem-estar'),
       listar: (phone: string, dias?: number) =>
         req<any[]>(`/api/grow/humor/${phone}?dias=${dias || 30}`),
-      registrar: (body: { phone: string; humor: number; nota?: string; gratidao?: string[]; energia?: number; sono_horas?: number; data?: string }) =>
+      registrar: (body: { phone: string; humor: number; nota?: string; gratidao?: string[]; energia?: number; sono_horas?: number; data?: string; emocoes?: string[] | null; sintomas?: string[] }) =>
         req<any>('/api/grow/humor', { method: 'POST', body: JSON.stringify(body) }),
       // Corrigir um registro (inclusive MUDAR O DIA). Dia ocupado: 409 'dia_ocupado'.
       editar: (id: string, body: Record<string, unknown>) =>

@@ -541,3 +541,23 @@ Premium, Platinum e vitalício (`grow_saude` + `requireGrow`). Migration 216.
   e a Privacidade do app ser revista. No Android a Saúde inteira fica fora.
 - Impressão: o painel rola por dentro; o CSS do relatório solta a altura
   (`*:has(#relatorio-saude)`), senão o PDF sai cortado na 1ª página.
+
+## Bem-estar: emoções × sintomas (08/12/2026, pedido da Tatiane)
+
+Emoções no registro de humor (todos com Grow) e, no Premium/Platinum/vitalício,
+sintomas do dia, cruzamento, alertas e seção no relatório. Migration 217; sem
+ela `GET /grow/bem-estar` devolve `pronto:false` e o humor funciona como antes.
+- A conta é só do backend, sem IA: `services/bemEstar.js` (`eval:bem-estar`).
+  Tela: `components/grow/EmocoesCorpo.tsx` e `lib/bem-estar.ts`.
+- ⚠️ `emocoes`: null = não respondeu (um toque); `[]` = respondeu "nenhuma".
+  Só dia respondido entra na conta.
+- ⚠️ `sintomas.origem='humor'` = marcado no humor e ainda não detalhado. O humor
+  só tira ou move esses; editar na Saúde limpa a origem.
+- ⚠️ **Não afrouxar a régua de padrão** (14 dias, 4 juntos em 3 épocas, o dobro
+  dos outros dias, Fisher + FDR 0,03): com FDR 0,10 o acaso virava padrão.
+  Simulado: falso em 0,8% a 3,3%; relação real achada em 96%. O texto diz que
+  aparecem juntas, nunca que uma causa a outra.
+- Humor ruim em 8 de 14 dias, ou humor 1, mostra o CVV (188), em todos os planos.
+- Android: só emoções (sem sintomas, padrões e alertas). `/grow/bem-estar` também
+  não carrega pixel nem guarda humor no cache em disco.
+- WhatsApp: "não estou bem" gravava humor 4; agora grava 2.

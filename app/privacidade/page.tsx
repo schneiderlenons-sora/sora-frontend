@@ -14,7 +14,7 @@ export default function PrivacidadePage() {
         <div className="space-y-8 text-[15px] leading-relaxed text-zinc-700 dark:text-white/75">
           <section>
             <h2 className="text-lg font-bold text-zinc-900 dark:text-white mb-2">1. Dados que coletamos</h2>
-            <p>Cadastro (nome, e-mail, número de WhatsApp); dados financeiros que você registra ou conecta via Open Finance (transações, saldos, contas, cartões, categorias, metas, dívidas e investimentos); dados de saúde e bem-estar que você registra no Sora Grow (consultas, exames, medicamentos, treinos, alimentação, sintomas, cuidados periódicos e, se você ativar, o ciclo menstrual; ver item 10); fotos, áudios e arquivos que você envia (comprovantes, imagens, documentos do Drive); mensagens de suporte; e o histórico da sua assinatura. Os dados de pagamento são processados pelo Stripe, pelo Mercado Pago ou pela Google Play — não armazenamos o número do cartão.</p>
+            <p>Cadastro (nome, e-mail, número de WhatsApp); dados financeiros que você registra ou conecta via Open Finance (transações, saldos, contas, cartões, categorias, metas, dívidas e investimentos); dados de saúde e bem-estar que você registra no Sora Grow (consultas, exames, medicamentos, treinos, alimentação, humor, emoções, sintomas, cuidados periódicos e, se você ativar, o ciclo menstrual; ver item 10); fotos, áudios e arquivos que você envia (comprovantes, imagens, documentos do Drive); mensagens de suporte; e o histórico da sua assinatura. Os dados de pagamento são processados pelo Stripe, pelo Mercado Pago ou pela Google Play — não armazenamos o número do cartão.</p>
             <p className="mt-2">No site (forsora.com), usamos pixels de publicidade da Meta, do TikTok e da UTMify para medir nossas campanhas. Eles <strong>não são usados no aplicativo para iPhone</strong> nem nas páginas de Saúde, e nenhum dado financeiro é enviado a eles.</p>
           </section>
           <section>
@@ -70,15 +70,15 @@ export default function PrivacidadePage() {
             <p className="mt-2">O uso de informações recebidas das APIs do Google pela Sora segue a <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener noreferrer" className="font-semibold underline" style={{ color: 'hsl(var(--primary))' }}>Política de Dados do Usuário dos Serviços de API do Google</a>, inclusive os requisitos de Uso Limitado. Esses dados não são vendidos, não são usados em publicidade e não treinam modelos de IA.</p>
           </section>
           <section id="saude">
-            <h2 className="text-lg font-bold text-zinc-900 dark:text-white mb-2">10. Ciclo menstrual, sintomas e cuidados de saúde</h2>
+            <h2 className="text-lg font-bold text-zinc-900 dark:text-white mb-2">10. Ciclo menstrual, sintomas, emoções e cuidados de saúde</h2>
             <p>São dados pessoais sensíveis (LGPD, art. 11), registrados por você. O acompanhamento do ciclo só começa com o seu consentimento específico, que você pode retirar quando quiser.</p>
             <ul className="mt-2 list-disc pl-5 space-y-1">
-              <li><strong>Para que usamos:</strong> para mostrar o seu histórico, estimar datas, perceber o que se repete e enviar os lembretes que você ligar. Não fazemos diagnóstico.</li>
+              <li><strong>Para que usamos:</strong> para mostrar o seu histórico, estimar datas, perceber o que se repete e enviar os lembretes que você ligar. A comparação entre emoções e sintomas é uma conta feita nos nossos servidores, sem IA. Não fazemos diagnóstico.</li>
               <li><strong>Quem vê:</strong> só você. Quem divide um grupo com você na Sora não tem acesso. O relatório para a consulta é gerado no seu aparelho, e é você quem decide a quem entregar.</li>
-              <li><strong>Anúncios:</strong> estes dados não são usados em publicidade, e as páginas de Saúde não carregam pixels.</li>
+              <li><strong>Anúncios:</strong> estes dados não são usados em publicidade, e as páginas de Saúde e de Bem-estar não carregam pixels.</li>
               <li><strong>Inteligência artificial:</strong> o que você anota no painel não é enviado à IA nem ao ChatGPT ou ao Claude conectados. No WhatsApp, a mensagem passa pela Meta; áudios são transcritos pela OpenAI, e uma frase que a Sora não reconheça sozinha pode ser interpretada por ela (item 4).</li>
-              <li><strong>Agenda:</strong> os cuidados periódicos (como exame ou dentista) aparecem na sua Agenda da Sora. O ciclo e os sintomas não.</li>
-              <li><strong>Exclusão:</strong> em Saúde, Ciclo, Ajustes, o botão &quot;Apagar todos os dados do ciclo&quot; apaga tudo e desliga o acompanhamento. Sintomas e cuidados podem ser apagados um a um. Tudo é apagado se você excluir a conta.</li>
+              <li><strong>Agenda:</strong> os cuidados periódicos (como exame ou dentista) aparecem na sua Agenda da Sora. O ciclo, os sintomas e as emoções não.</li>
+              <li><strong>Exclusão:</strong> em Saúde, Ciclo, Ajustes, o botão &quot;Apagar todos os dados do ciclo&quot; apaga tudo e desliga o acompanhamento. Sintomas, cuidados e registros de humor podem ser apagados um a um. Tudo é apagado se você excluir a conta.</li>
             </ul>
           </section>
           <section id="english" lang="en">

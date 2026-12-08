@@ -11,6 +11,10 @@ import {
 } from 'lucide-react';
 import { dataLocal, somarDias, alvoPadrao, rotuloDia, erroDaData, recentesPrimeiro, DIAS_PRA_TRAS, type Alvo } from '@/lib/humor';
 import GrowHero from '@/components/grow/GrowHero';
+import EmocoesCorpo, { Cvv } from '@/components/grow/EmocoesCorpo';
+import { Opcoes } from '@/components/saude/diario/ui';
+import { chaveBemEstar, EMOCOES, NO_CORPO, type BemEstar } from '@/lib/bem-estar';
+import { useEhAndroid, useEhAppIos } from '@/lib/useOrigem';
 import dynamic from 'next/dynamic';
 
 // ⚠️ Skeletons com a MESMA ALTURA dos gráficos (h-64 e h-44): sem isso o
@@ -52,7 +56,10 @@ export default function BemEstarPage() {
   const { data: humorData, mutate: mHumor } = useApi(phone ? `bem:humor:${phone}` : null, () => api.grow.humor.listar(phone, 30));
   const registros: any[] = useMemo(() => (humorData as any) ?? [], [humorData]);
   const loading = humorData === undefined;
-  const carregar = useCallback(() => mHumor(), [mHumor]);
+  // Emoções × sintomas (a conta é do backend). Nunca vai pro cache em disco.
+  const ehAndroid = useEhAndroid(), ehIos = useEhAppIos();
+  const { data: bem, mutate: mBem } = useApi<BemEstar>(phone ? chaveBemEstar(phone) : null, api.grow.humor.bemEstar);
+  const carregar = useCallback(() => { void mBem(); return mHumor(); }, [mHumor, mBem]);
 
   const registroAlvo = useMemo(() => registros.find(r => r.data === dataAlvo), [registros, dataAlvo]);
   const abrirDia = (data: string) => setModal({ registro: registros.find(r => r.data === data) || null, data });
@@ -149,9 +156,18 @@ export default function BemEstarPage() {
                   <Pencil size={16} />
                 </button>
               </div>
-              <div className="mt-3 flex justify-end">{seletor}</div>
+              {/* O cartão "Vale atenção" já traz o CVV: não repetir. */}
+              {registroAlvo.humor === 1 && (ehAndroid || !bem?.pronto || !bem.alertas.some(a => a.apoio)) && <div className="mt-4"><Cvv /></div>}
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                {bem?.pronto && registroAlvo.id && !registroAlvo.emocoes
+                  ? <button onClick={() => setModal({ registro: registroAlvo, data: registroAlvo.data })} className="inline-flex items-center gap-2 min-h-11 px-4 rounded-xl bg-primary text-white text-sm font-bold hover:opacity-90"><Plus size={16} /> {bem.premium && !ehAndroid ? 'Emoções e sintomas' : 'Emoções do dia'}</button>
+                  : <p className="text-sm text-muted-foreground">{(registroAlvo.emocoes || []).join(', ')}</p>}
+                {seletor}
+              </div>
             </div>
           )}
+
+          <EmocoesCorpo dados={bem} hoje={hoje} semSaude={ehAndroid} podeVender={!ehAndroid && !ehIos} />
 
           {/* STATS */}
           <div className="grid grid-cols-3 gap-2.5 sm:gap-4 animate-fade-in" style={{ animationDelay: '120ms' }}>
@@ -204,6 +220,8 @@ export default function BemEstarPage() {
           dataInicial={modal.data}
           registros={registros}
           hoje={hoje}
+          bem={bem}
+          semSaude={ehAndroid}
           onClose={() => setModal(null)}
           onSuccess={() => { carregar(); setModal(null); }}
         />
@@ -291,9 +309,9 @@ function HistoricoHumor({ registros, hoje, onAbrir, onOutroDia }: {
                 <span className="block text-sm font-semibold text-foreground">
                   {rotuloDia(r.data, hoje)} <span className="font-normal text-muted-foreground">· {HUMOR_LABEL[r.humor]}</span>
                 </span>
-                {(r.nota || r.sono_horas != null || r.energia) && (
+                {(r.nota || r.sono_horas != null || r.energia || r.emocoes?.length > 0) && (
                   <span className="block text-xs text-muted-foreground truncate">
-                    {[r.energia ? `energia ${r.energia}/5` : null, r.sono_horas != null ? `${Number(r.sono_horas).toFixed(1)}h de sono` : null, r.nota].filter(Boolean).join(' · ')}
+                    {[r.emocoes?.join(', '), r.energia ? `energia ${r.energia}/5` : null, r.sono_horas != null ? `${Number(r.sono_horas).toFixed(1)}h de sono` : null, r.nota].filter(Boolean).join(' · ')}
                   </span>
                 )}
               </span>
@@ -311,8 +329,11 @@ function HistoricoHumor({ registros, hoje, onAbrir, onOutroDia }: {
   );
 }
 
-function ModalHumor({ phone, registro, dataInicial, registros, hoje, onClose, onSuccess }: {
-  phone: string; registro: any | null; dataInicial: string; registros: any[]; hoje: string;
+// A confirmação abre no fim do formulário: traz pra área visível.
+const rolarAte = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'nearest' });
+
+function ModalHumor({ phone, registro, dataInicial, registros, hoje, bem, semSaude, onClose, onSuccess }: {
+  phone: string; registro: any | null; dataInicial: string; registros: any[]; hoje: string; bem: BemEstar | undefined; semSaude: boolean;
   onClose: () => void; onSuccess: () => void;
 }) {
   const [data, setData]     = useState<string>(registro?.data || dataInicial);
@@ -330,6 +351,16 @@ function ModalHumor({ phone, registro, dataInicial, registros, hoje, onClose, on
   const [confirmarApagar, setConfirmarApagar] = useState(false);
   const [erro, setErro] = useState('');
 
+  // Emoções: registro antigo que nunca respondeu continua sem resposta se a pessoa não mexer.
+  const [emocoes, setEmocoes] = useState<string[] | null>(registro ? (registro.emocoes ?? null) : []);
+  // Sintomas: o que já estava marcado naquele dia, até ela mexer. Só envia com o diário carregado.
+  const [mexeu, setMexeu] = useState<string[] | null>(null);
+  const comSintomas = !!bem?.pronto && bem.premium && !semSaude;
+  const doDia = (d: string, marcado: boolean) => (bem?.pronto ? bem.diario.filter(x => x.data === d && x.marcado === marcado).map(x => x.nome) : []);
+  const sintomas = mexeu ?? doDia(registro?.data || data, true);
+  const detalhados = doDia(data, false);
+  const opcoesCorpo = [...new Set([...NO_CORPO, ...(bem?.pronto ? bem.sintomas.slice(0, 4).map(s => s.nome) : []), ...sintomas])].filter(s => !detalhados.includes(s));
+
   const erroData = erroDaData(data, hoje);
   // Outro registro no dia escolhido (o próprio não conta).
   const outro = registros.find(r => r.data === data && r.id !== registro?.id);
@@ -342,10 +373,12 @@ function ModalHumor({ phone, registro, dataInicial, registros, hoje, onClose, on
       data, humor, nota: nota.trim() || null,
       energia, sono_horas: sono ? parseFloat(sono.replace(',', '.')) : null,
       gratidao: gratidao.filter(g => g.trim()),
+      ...(bem?.pronto ? { emocoes } : {}), ...(comSintomas ? { sintomas } : {}),
     };
     try {
-      if (registro?.id) await api.grow.humor.editar(registro.id, corpo);
-      else await api.grow.humor.registrar({ phone, ...corpo, nota: corpo.nota || undefined, sono_horas: corpo.sono_horas ?? undefined, energia: corpo.energia ?? undefined });
+      const r = registro?.id ? await api.grow.humor.editar(registro.id, corpo)
+        : await api.grow.humor.registrar({ phone, ...corpo, nota: corpo.nota || undefined, sono_horas: corpo.sono_horas ?? undefined, energia: corpo.energia ?? undefined });
+      if (r?.aviso) { setErro(r.aviso); return; }
       onSuccess();
     } catch (e: any) { setErro(e.message); } finally { setLoading(false); }
   }
@@ -399,6 +432,13 @@ function ModalHumor({ phone, registro, dataInicial, registros, hoje, onClose, on
               ))}
             </div>
           </div>
+          {bem?.pronto && <Opcoes varios rotulo="O que você sentiu" opcoes={EMOCOES} valor={emocoes || []} onChange={v => setEmocoes(v as string[])} />}
+          {comSintomas && (
+            <div>
+              <Opcoes varios rotulo="No corpo" opcoes={opcoesCorpo} valor={sintomas} onChange={v => setMexeu(v as string[])} />
+              <p className="text-[13px] text-muted-foreground mt-2">{detalhados.length > 0 ? `Já no diário deste dia: ${detalhados.join(', ')}.` : 'Entra no seu diário de sintomas, em Saúde.'}</p>
+            </div>
+          )}
           <div>
             <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2 flex items-center gap-1"><Zap size={11} /> Energia</label>
             <input type="range" min={1} max={5} value={energia ?? 3} onChange={e => setEnergia(parseInt(e.target.value))} className="w-full accent-primary" aria-label="Energia" />
@@ -424,8 +464,8 @@ function ModalHumor({ phone, registro, dataInicial, registros, hoje, onClose, on
           </div>
           {erro && <p className="text-xs text-red-600" role="alert">{erro}</p>}
           {registro?.id && (confirmarApagar ? (
-            <div className="flex flex-wrap items-center gap-2 rounded-xl bg-red-500/10 border border-red-500/20 px-3 py-2.5" role="alert">
-              <p className="text-sm text-foreground flex-1 min-w-[10rem]">Apagar o registro de {rotuloDia(registro.data, hoje).toLowerCase()}?</p>
+            <div ref={rolarAte} className="flex flex-wrap items-center gap-2 rounded-xl bg-red-500/10 border border-red-500/20 px-3 py-2.5" role="alert">
+              <p className="text-sm text-foreground flex-1 min-w-[10rem]">Apagar o registro de {rotuloDia(registro.data, hoje).toLowerCase()}?{comSintomas && doDia(registro.data, true).length > 0 && ' Os sintomas marcados nele também saem do diário.'}</p>
               <button onClick={() => setConfirmarApagar(false)} className="h-10 px-3 rounded-xl text-sm font-semibold text-foreground hover:bg-muted">Cancelar</button>
               <button onClick={() => void apagar()} disabled={loading} className="h-10 px-3.5 rounded-xl text-sm font-bold text-white bg-red-600 hover:bg-red-700 disabled:opacity-60">Apagar</button>
             </div>

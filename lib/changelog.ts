@@ -166,4 +166,10 @@ export const CHANGELOG: NovidadeEntry[] = [
     titulo: 'Saúde: sintomas, cuidados e ciclo menstrual',
     descricao: 'Anote dores e crises e veja com que frequência voltam. Receba lembrete de vermífugo, exame, dentista e vacina. No site, acompanhe o ciclo menstrual com previsão da próxima menstruação. E leve tudo em PDF para a consulta. Nos planos Premium, Platinum e vitalício.',
   },
+  {
+    versao: '1.26',
+    data: '2026-12-08',
+    titulo: 'Emoções no Bem-estar',
+    descricao: 'Ao registrar o humor, marque também o que você sentiu. No Premium, Platinum e vitalício, marque os sintomas do dia e veja quais costumam aparecer junto com cada emoção. Tudo pode entrar no relatório em PDF para a consulta.',
+  },
 ];

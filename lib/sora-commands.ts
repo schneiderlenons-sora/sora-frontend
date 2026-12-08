@@ -859,7 +859,7 @@ export const COMANDOS: Comando[] = [
     titulo: 'Registrar seu humor',
     exemplo: 'me sinto bem hoje',
     descricao: 'Diga como você está que a Sora registra — dá pra acompanhar sua evolução no painel. Entende de "péssimo" a "ótimo" e sinônimos (tranquilo, ansioso, cansado…).',
-    variantes: ['hoje estou animado', 'tô tranquila', 'estou ansioso'],
+    variantes: ['hoje estou animado', 'tô tranquila', 'estou ansioso', 'estou irritada'],
     categoria: 'grow-bem-estar',
     feature: 'sora_grow',
     destaque: true,
