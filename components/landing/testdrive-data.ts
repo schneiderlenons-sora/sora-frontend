@@ -209,8 +209,8 @@ export const CATEGORIAS: Categoria[] = [
         conversa: {
           user: { tipo: 'text', texto: 'minha pressão tá 12/8' },
           sora: [
-            { tipo: 'text', texto: 'Registrado: *120/80 mmHg* ❤️' },
-            { tipo: 'text', texto: 'Dentro do ideal! Sua média do mês: 122/82 — bem estável 👍' },
+            { tipo: 'text', texto: '❤️ Anotado: *120/80* hoje, às 14:32.' },
+            { tipo: 'text', texto: 'Média dos últimos 30 dias: *118/76* (12 medidas).' },
           ],
         },
       },

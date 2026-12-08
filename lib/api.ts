@@ -1,3 +1,4 @@
+import type { EstadoPressao } from '@/lib/pressao';
 import type { EstadoCiclo, ConfigCiclo, DiaCiclo, Sintoma, Cuidado } from '@/lib/saude-diario';
 import type { BemEstar } from '@/lib/bem-estar';
 import { supabase } from '@/lib/supabase';
@@ -1397,6 +1398,12 @@ export const api = {
       editar: (id: string, body: Partial<Sintoma>) => req<Sintoma>(`/api/saude/sintomas/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
       passou: (id: string) => req<Sintoma>(`/api/saude/sintomas/${id}/passou`, { method: 'POST' }),
       apagar: (id: string) => req<{ ok: boolean }>(`/api/saude/sintomas/${id}`, { method: 'DELETE' }),
+    },
+    pressao: {
+      ler:    () => req<EstadoPressao>('/api/saude/pressao'),
+      criar:  (body: object) => req<EstadoPressao>('/api/saude/pressao', { method: 'POST', body: JSON.stringify(body) }),
+      editar: (id: string, body: object) => req<EstadoPressao>(`/api/saude/pressao/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+      apagar: (id: string) => req<EstadoPressao>(`/api/saude/pressao/${id}`, { method: 'DELETE' }),
     },
     cuidados: {
       listar: () => req<Cuidado[]>('/api/saude/cuidados'),

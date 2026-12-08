@@ -573,3 +573,12 @@ também usavam o dia UTC ("amanhã" dito às 22h marcava depois de amanhã). ⚠
 `handlers/grow.js` usar `agoraSP()`/`hojeSP()`, nunca `new Date()` como "hoje"
 (`eval:agenda-noite`). "Meus remédios", "consultas" e "tomei X" no zap saíam por
 `grupo_id` e mostravam os do parceiro; agora são por `user_id`.
+
+## Pressão arterial (08/12/2026, pedido do dono)
+
+Aba `/grow/saude/pressao` (Premium, Platinum e vitalício; fora do app de iPhone até a Apple aprovar, `semIos`). Migration 218. Regra pura em `services/pressao.js` (`eval:pressao`): faixas, médias, validação e leitor do WhatsApp.
+
+- ⚠️ O WhatsApp da pressão roda ANTES da pergunta pendente e antes da IA (`capturaPressao` no `webhook.js`): senão "minha pressão tá 12/8" responderia "de qual conta?". A frase precisa ter "pressão"; "12/8" sozinho nunca é medida. A pergunta pendente continua aberta.
+- ⚠️ O eval passa todas as frases do `sora-commands.ts` e do eval do interpretador pelo leitor. Afrouxou a frase? Rode.
+- Medida em casa: abaixo de 130/80. De 130/80 a 134/84 é "no limite" (12/8 não pode soar como alarme). 180 ou 110: medir de novo, 192 com sintomas. A orientação sai em qualquer plano e até se o banco falhar. Nunca escrever diagnóstico nem sugerir remédio.
+- A pressão de outra pessoa não é gravada.

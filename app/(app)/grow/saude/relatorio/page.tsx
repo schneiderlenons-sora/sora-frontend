@@ -16,6 +16,7 @@ import { useApi } from '@/lib/useApi';
 import { useHoje } from '@/lib/useHoje';
 import { useEhAppIos } from '@/lib/useOrigem';
 import { CHAVE_INTIMA, ddmmaa, duracaoTexto, INTENSIDADES, nomesDe, plural, repeticaoTexto, resumoDoSintoma, type Cuidado, type EstadoCiclo, type Sintoma } from '@/lib/saude-diario';
+import type { EstadoPressao } from '@/lib/pressao';
 import { chaveBemEstar, frasePadrao, type BemEstar } from '@/lib/bem-estar';
 import { Botao, Cartao, Opcoes, SemDados } from '@/components/saude/diario/ui';
 
@@ -43,7 +44,7 @@ export default function RelatorioPage() {
   const quem = phone || user?.id, hoje = useHoje(), ehIos = useEhAppIos();
   const nomePessoa = perfil?.name || '';
   const [meses, setMeses] = useState(6);
-  const [partes, setPartes] = useState<(string | number)[]>(['sintomas', 'humor', 'ciclo', 'remedios', 'cuidados', 'exames']);
+  const [partes, setPartes] = useState<(string | number)[]>(['sintomas', 'pressao', 'humor', 'ciclo', 'remedios', 'cuidados', 'exames']);
   const c = useApi<EstadoCiclo>(quem && !ehIos ? `${CHAVE_INTIMA}ciclo:${quem}:${hoje}` : null, api.saude.ciclo.ler);
   const s = useApi<Sintoma[]>(quem ? `${CHAVE_INTIMA}sintomas:${quem}` : null, api.saude.sintomas.listar);
   const k = useApi<Cuidado[]>(quem ? `${CHAVE_INTIMA}cuidados:${quem}` : null, api.saude.cuidados.listar);
@@ -51,6 +52,9 @@ export default function RelatorioPage() {
   const x = useApi<Exame[]>(phone ? `saude:exames:${phone}` : null, () => api.saude.exames.listar(phone));
   const h = useApi<Humor[]>(phone ? `${CHAVE_INTIMA}humor-ano:${phone}` : null, () => api.grow.humor.listar(phone, 366));
   const b = useApi<BemEstar>(phone ? chaveBemEstar(phone) : null, api.grow.humor.bemEstar);
+
+  // Opcional: se falhar, o relatório sai sem a parte da pressão.
+  const pr = useApi<EstadoPressao>(quem && !ehIos ? `${CHAVE_INTIMA}pressao:${quem}` : null, api.saude.pressao.ler);
 
   const erro = s.error || k.error || c.error;
   if (erro && (!s.data || !k.data || (!ehIos && !c.data))) return <div className="max-w-3xl mx-auto"><SemDados erro={erro} onTentar={() => { void s.mutate(); void k.mutate(); void c.mutate(); }} /></div>;
@@ -65,13 +69,15 @@ export default function RelatorioPage() {
   const feitos = k.data.flatMap((y) => y.registros.filter((r) => r.data.slice(0, 10) >= desde).map((r) => ({ ...r, nome: y.nome }))).sort((p, q) => q.data.localeCompare(p.data));
   const exames = (x.data || []).filter((y) => y.data >= desde);
   const humor = (h.data || []).filter((y) => y.data >= desde), noites = humor.filter((y) => y.sono_horas != null);
+  const pressao = (pr.data?.registros || []).filter((y) => y.data.slice(0, 10) >= desde);
+  const mediaPr = (l: number[]) => Math.round(l.reduce((p, q) => p + q, 0) / l.length);
   const conta = new Map<string, number>();
   humor.forEach((y) => y.emocoes?.forEach((e) => conta.set(e, (conta.get(e) || 0) + 1)));
   const emocoes = [...conta].sort((p, q) => q[1] - p[1]);
   const med = (l: number[]) => (l.reduce((p, q) => p + q, 0) / l.length).toFixed(1).replace('.', ',');
   const tem = (p: string) => partes.includes(p);
   const opcoes: [string, string][] = [
-    ['sintomas', 'Sintomas'], ...(humor.length ? [['humor', 'Humor e emoções']] as [string, string][] : []), ...(ciclo ? [['ciclo', 'Ciclo'], ['dias', 'Anotações do ciclo'], ['intimo', 'Relação sexual']] as [string, string][] : []),
+    ['sintomas', 'Sintomas'], ...(pressao.length ? [['pressao', 'Pressão']] as [string, string][] : []), ...(humor.length ? [['humor', 'Humor e emoções']] as [string, string][] : []), ...(ciclo ? [['ciclo', 'Ciclo'], ['dias', 'Anotações do ciclo'], ['intimo', 'Relação sexual']] as [string, string][] : []),
     ['remedios', 'Remédios em uso'], ['cuidados', 'Cuidados feitos'], ['exames', 'Exames'],
   ];
   const linhasDias = dias.map((d) => [ddmmaa(d.data), [
@@ -124,6 +130,12 @@ export default function RelatorioPage() {
               <h3 className="text-sm font-bold mt-5 mb-1">Registros</h3>
               <Tabela cab={['Data', 'Sintoma', 'Intensidade', 'Duração', 'Anotação']} linhas={sint.map((r) => [`${ddmmaa(r.data)}${r.hora ? ` ${r.hora.slice(0, 5)}` : ''}`, r.nome, r.intensidade ? INTENSIDADES[r.intensidade] : '', r.em_curso ? 'Em curso' : duracaoTexto(r.duracao_min), r.observacao || ''])} />
             </>}
+          </Parte>
+        )}
+        {tem('pressao') && pressao.length > 0 && (
+          <Parte titulo="Pressão arterial">
+            <p className="text-sm mb-3">Média de <b>{mediaPr(pressao.map((y) => y.sistolica))}/{mediaPr(pressao.map((y) => y.diastolica))} mmHg</b> em {plural(pressao.length, 'medida', 'medidas')}. Abaixo de 130/80: {pressao.filter((y) => y.sistolica < 130 && y.diastolica < 80).length}.</p>
+            <Tabela cab={['Data', 'Pressão (mmHg)', 'Batimentos', 'Anotação']} linhas={pressao.map((y) => [`${ddmmaa(y.data)}${y.hora ? ` ${y.hora.slice(0, 5)}` : ''}`, `${y.sistolica}/${y.diastolica}`, y.pulso || '', y.observacao || ''])} />
           </Parte>
         )}
         {tem('humor') && humor.length > 0 && (

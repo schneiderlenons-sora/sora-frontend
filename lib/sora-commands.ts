@@ -948,6 +948,15 @@ export const COMANDOS: Comando[] = [
     feature: 'grow_saude',
   },
   {
+    id: 'grow-pressao',
+    titulo: 'Registrar a pressão',
+    exemplo: 'minha pressão tá 12 por 8',
+    descricao: 'Guarda a medida com a hora e mostra a sua média. Dá para mandar os batimentos e o dia também. Só você vê.',
+    variantes: ['pressão 130 por 85 pulso 72', 'pressão 12/8 ontem às 22h', 'como está minha pressão?'],
+    categoria: 'grow-saude',
+    feature: 'grow_saude',
+  },
+  {
     id: 'grow-ciclo',
     titulo: 'Acompanhar o ciclo menstrual',
     exemplo: 'menstruei hoje',

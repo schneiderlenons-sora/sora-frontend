@@ -172,4 +172,10 @@ export const CHANGELOG: NovidadeEntry[] = [
     titulo: 'Emoções no Bem-estar',
     descricao: 'Ao registrar o humor, marque também o que você sentiu. No Premium, Platinum e vitalício, marque os sintomas do dia e veja quais costumam aparecer junto com cada emoção. Tudo pode entrar no relatório em PDF para a consulta.',
   },
+  {
+    versao: '1.27',
+    data: '2026-12-08',
+    titulo: 'Pressão arterial',
+    descricao: 'Em Saúde, no site, a aba Pressão guarda cada medida com hora e batimentos, mostra a média e o gráfico, e entra no PDF para a consulta. No WhatsApp, é só mandar "minha pressão tá 12 por 8". Nos planos Premium, Platinum e vitalício.',
+  },
 ];

@@ -48,6 +48,8 @@ export default function ModalExame({ phone, onClose, onSuccess }: Props) {
     setErro('');
     if (!nome.trim()) { setErro('Informe o nome do exame.'); return; }
     if (!valor.trim()) { setErro('Informe o valor.'); return; }
+    // "120/80" salvava só o 120, sem avisar.
+    if (/\d\s*(\/|x|por)\s*\d/i.test(valor)) { setErro(/press/i.test(nome) ? 'A pressão tem lugar próprio: Saúde, aba Pressão.' : 'Informe um número só.'); return; }
     const v = parseFloat(valor.replace(',', '.'));
     if (isNaN(v)) { setErro('Valor inválido.'); return; }
     setLoading(true);
