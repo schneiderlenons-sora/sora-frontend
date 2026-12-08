@@ -109,7 +109,7 @@ sql/213_compromisso_repete.sql — compromissos.intervalo_dias + lembrete_proxim
 sql/214_google_agenda.sql — tabela google_agenda_conexoes + gatilhos em compromissos, consultas, tarefas e aniversarios (só marcam quem conectou). Sem ela o card do Google Agenda não aparece. ✅ Rodada em 06/12 (gatilhos testados).
 sql/215_fora_do_saldo.sql — rodada em 07/12/2026: marca o importado que não entrou no saldo. Sem ela tudo funciona, mas excluir um importado segue estornando o saldo.
 sql/217_emocoes_humor.sql — rodada e testada em produção em 08/12/2026: emoções no humor e origem do sintoma. Sem ela o Bem-estar funciona como antes, sem emoções.
-sql/218_pressao_arterial.sql — A RODAR (entregue em 08/12/2026): pressão arterial. Sem ela a aba Pressão avisa que está sendo ativada e o WhatsApp diz que não conseguiu anotar; o resto da Saúde segue igual.
+sql/218_pressao_arterial.sql — rodada e testada em produção em 08/12/2026: pressão arterial. 
 sql/216_saude_ciclo_sintomas.sql — rodada e testada em produção em 07/12/2026: ciclo menstrual, sintomas e cuidados. Sem ela as 3 abas mostram "sendo ativada" e o resto funciona.
 sql/208_transacao_data_travada.sql — transacoes.data_travada (a reconciliação de parcelas não reescreve a linha) + trava as 4 parcelas corrigidas do PicPay do relato de 27/11. Sem ela a reconciliação segue como antes — e o "Atualizar" (180 dias) desfaria a correção.
 ```
