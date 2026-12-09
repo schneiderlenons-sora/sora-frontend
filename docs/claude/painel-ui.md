@@ -348,3 +348,12 @@ codec — **todas medidas e todas certas**).
   NÃO batem com o banco (09/12: 492 contas, 103 grupos ativos em 30 dias, 84
   mil lançamentos). A `/sora` usa só "mais de 80 mil lançamentos". Não existe
   página pública do Negócios (`/negocios` é o painel).
+
+## Cópia da landing em /copia (09/12/2026) e mudanças aos poucos na /
+
+- `app/copia/page.tsx` + `components/landing/LandingPageCopia.tsx`: a composição
+  da `/` como estava em 09/12, antes de o dono começar a mexer aos poucos
+  (noindex). ⚠️ Congela só a ORDEM e QUAIS seções entram; o conteúdo de cada
+  seção é compartilhado. A cópia de verdade é o git.
+- Mudanças na `/` desde então: sem a seção dos agentes (`comAgentes={false}`
+  em `app/page.tsx`; a `/es` ainda mostra).
