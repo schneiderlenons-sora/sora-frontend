@@ -57,7 +57,8 @@ public abstract class BaseWidget extends AppWidgetProvider {
 
     /** Pede a TODOS os widgets da Sora pra atualizarem (depois de conectar ou mudar opcoes). */
     public static void atualizarTodos(Context c) {
-        Class<?>[] tipos = { LivreWidget.class, ContasWidget.class, CartaoWidget.class, LancarWidget.class };
+        Class<?>[] tipos = { LivreWidget.class, ContasWidget.class, CartaoWidget.class, LancarWidget.class,
+                HojeWidget.class, HabitosWidget.class };
         AppWidgetManager gerente = AppWidgetManager.getInstance(c);
         for (Class<?> t : tipos) {
             int[] ids = gerente.getAppWidgetIds(new ComponentName(c, t));

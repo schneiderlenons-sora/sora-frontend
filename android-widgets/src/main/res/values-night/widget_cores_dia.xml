@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fase 3 (gerar-fase3.cjs). -->
+<resources>
+    <color name="widget_ic_rosa">#F9A8D4</color>
+    <color name="widget_tile_rosa">#24F9A8D4</color>
+    <color name="widget_habito_aro">#52E0E6DF</color>
+</resources>

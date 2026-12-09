@@ -353,6 +353,34 @@ internet").
   recursos do Premium (o card vitalício a copia). Mostra as fases 3 e 4 como "Em breve".
   ⚠️ Quando a Apple aprovar a 1.2.0, trocar `widgets.disponivel` em `messages/*.json`
   e a entrada "Widgets no celular" de `lib/changelog.ts`.
-- **Fase 3:** "Hoje" e "Hábitos" com marcar feito. **Fase 4:** tela bloqueada,
-  Central de Controle, atualização por notificação no iPhone, "Mês em resumo",
-  "Meta".
+- **Fase 4 (não começada):** tela bloqueada, Central de Controle, atualização
+  por notificação no iPhone, "Mês em resumo", "Meta".
+
+## Widgets fase 3: "Hoje" e "Hábitos" (código pronto em 09/12/2026, sem build)
+
+- **Servidor (no ar):** `sora-backend/src/services/widgetDia.js` + rotas em
+  `routes/widget.js`: `GET /api/widget/hoje`, `GET /api/widget/habitos`,
+  `POST /api/widget/habitos/:id {feito, dia}`. Mesma chave do aparelho e mesmo
+  `acessoWidget` das fases 1 e 2; ETag → 304. Eval: `npm run eval:widget-dia`.
+  - ⚠️ **"Hoje" = o feed do resumo da manhã** (`montarFeed(..., paraBriefing: true)`),
+    no máximo 8 itens por hora; **"Hábitos" = a regra da aba**
+    (`habitoIntervalo.ehDoDia`). Nunca uma regra própria do widget: os dois
+    divergiriam do painel.
+  - Marcar é idempotente. Se o `dia` do toque já não é hoje (passou da
+    meia-noite), responde **409 `dia_virou`** com a lista nova e não grava.
+  - `sincronizarTreinoDoHabito` saiu de `routes/grow.js` pra `services/habitoTreino.js`
+    (o widget marca hábito de treino igual à aba).
+- **iPhone:** `SoraWidgets/ServicoDia.swift` + `WidgetsDia.swift` (kinds `SoraHoje`
+  médio/grande e `SoraHabitos` pequeno/médio). Marcar é `Button(intent: MarcarHabitoIntent)`:
+  muda o retrato na hora, depois vai ao servidor; erro desfaz. ⚠️ Entra só num
+  build NOVO (1.3.0) depois da aprovação da 1.2.0, e as notas da revisão precisam
+  citar os dois widgets novos.
+- **Android:** `Dia.java`, `HojeWidget.java`, `HabitosWidget.java`; recursos
+  gerados por `android-widgets/gerar/gerar-fase3.cjs` (rodar de novo se mudar
+  algo lá). O toque no hábito é um broadcast EXPLÍCITO pra `HabitosWidget`
+  (`MARCAR_HABITO`) com um segredo por instalação: o receptor é exportado e
+  sem o segredo qualquer app marcaria hábito. Os dois já estão em `aplicar.cjs`
+  e em `BaseWidget.atualizarTodos`. Entra no build 16 (o dono roda
+  `aplicar.cjs` + `bubblewrap build`).
+  - Compilado em 09/12 contra o `android-36/android.jar` do Bubblewrap com um
+    `R` falso (só sintaxe e tipos); o Swift não foi compilado (sem Mac).

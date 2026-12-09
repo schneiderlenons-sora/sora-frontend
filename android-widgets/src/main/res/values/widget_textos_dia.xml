@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Fase 3: Hoje e Hábitos -->
+    <string name="widget_hoje_nome">Hoje</string>
+    <string name="widget_hoje_descricao">Compromissos, tarefas e contas de hoje, como no resumo da manhã.</string>
+    <string name="widget_hoje_vazio">Nada marcado para hoje</string>
+    <string name="widget_hoje_vazio_sub">Compromissos, tarefas e contas aparecem aqui.</string>
+    <string name="widget_habitos_nome">Hábitos</string>
+    <string name="widget_habitos_descricao">Os hábitos de hoje. Toque para marcar como feito.</string>
+    <string name="widget_habitos_vazio">Nenhum hábito para hoje</string>
+    <string name="widget_habitos_vazio_sub">Crie hábitos na aba Hábitos da ForSora.</string>
+    <string name="widget_habitos_contagem">%1$d/%2$d</string>
+    <string name="widget_habito_marcar">%1$s. Toque para marcar como feito.</string>
+    <string name="widget_habito_desmarcar">%1$s, feito. Toque para desmarcar.</string>
+</resources>
