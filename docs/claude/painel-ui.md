@@ -370,4 +370,9 @@ codec — **todas medidas e todas certas**).
     Meta, Mês em resumo e Tela bloqueada como os outros. ⚠️ Decisão do dono
     (09/12), avisado de que esses três ainda NÃO existem no app (fase 4).
     Quando forem construídos, a prop pode ficar; antes disso, é risco de
-    reclamação/reembolso.
+    reclamação/reembolso;
+  - "E ainda tem mais." (`BlocoAbas id="mais"`, o mesmo da /sora) junta
+    Wrapped, Agentes e Sora Labs em abas, logo depois dos Planos. O CTA
+    "queroWrapped" saiu junto. Os agentes voltaram à / só dentro dessa aba;
+  - ChatGPT/Claude: `<AssistentesShowcase paragrafoKey="paragrafoEspecializada" />`
+    (frase nova em `assistentes.paragrafoEspecializada`, pt e es).
