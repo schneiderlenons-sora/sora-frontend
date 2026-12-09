@@ -365,4 +365,9 @@ codec — **todas medidas e todas certas**).
     somados no código a partir das linhas: mudou um valor, o resto acompanha;
   - Em conjunto: `<Showcase semCompartilhada />` + `CompartilhadaResumo.tsx`
     (3 passos + casa da Ana e do João, barras por pessoa);
-  - Personalização e "A Sora também é um app" depois dos Planos.
+  - Personalização e "A Sora também é um app" depois dos Planos;
+  - widgets: `<WidgetsShowcase todosDisponiveis />` tira o "Em breve" e mostra
+    Meta, Mês em resumo e Tela bloqueada como os outros. ⚠️ Decisão do dono
+    (09/12), avisado de que esses três ainda NÃO existem no app (fase 4).
+    Quando forem construídos, a prop pode ficar; antes disso, é risco de
+    reclamação/reembolso.
