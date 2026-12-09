@@ -331,3 +331,20 @@ codec — **todas medidas e todas certas**).
 - `AssistentesShowcase.tsx`: `/`, `/es`, `/financas` (Premium e Platinum), `/oferta` e `/kit` (prop `nota`: vitalício da Completa). ⚠️ Não imitar a tela do ChatGPT nem do Claude.
 - `ContasDemo.tsx`: a aba Contas, dentro de `PrevistosShowcase`.
 - Listas dos planos: `lib/planos-display.ts` **e** `messages/{pt,es}.json` (`pricing.planos`) são cópias: mudar nas duas. Google Agenda e widgets no Básico, ChatGPT/Claude no Premium. O card vitalício copia a lista do Premium e avisa "widgets não inclusos".
+
+## Landing enxuta /sora (09/12/2026, pedido do dono)
+
+- `app/sora/page.tsx`: a mesma oferta da `/` em ~19 telas no celular (a `/` tem
+  52; os planos chegam na tela ~13 em vez de ~45). Fora da busca (`noindex`)
+  enquanto a `/` for a oficial. Peças novas em `components/landing/sora/`
+  (`PassosSora`, `BlocoAbas`, `ExtrasSora`, `FaixaNegocios`).
+- As seções da `/` são REUSADAS com props opcionais (sem elas, a `/` não muda):
+  `Hero textos`, `SocialProof titulo/sub/metricas/compacto`, `Pricing resumo`,
+  `CtaFinal claro`, `InvestimentosShowcase claro`, `NegociosShowcase claro`,
+  `ProdutividadeShowcase onLight`.
+- ⚠️ `BlocoAbas` recebe o ícone pelo NOME (a página é do servidor; componente
+  não atravessa pro navegador).
+- ⚠️ Os números da prova social da `/` (12k usuários, +2M lançamentos, 4.9)
+  NÃO batem com o banco (09/12: 492 contas, 103 grupos ativos em 30 dias, 84
+  mil lançamentos). A `/sora` usa só "mais de 80 mil lançamentos". Não existe
+  página pública do Negócios (`/negocios` é o painel).
