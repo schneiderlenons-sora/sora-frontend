@@ -5,10 +5,10 @@ import Link from 'next/link';
 import { useAuth } from '@/contexts/AuthContext';
 import { api } from '@/lib/api';
 import { useVisivel } from '@/lib/useVisivel';
+import { ehDoDia, feitosDe } from '@/lib/habito-intervalo';
 import { Target, Check, Plus } from 'lucide-react';
 
 const iso = (d: Date) => { const z = new Date(d.getTime() - d.getTimezoneOffset() * 60000); return z.toISOString().slice(0, 10); };
-const diaSemBR = () => { const j = new Date().getDay(); return j === 0 ? 7 : j; };
 
 function GrowHabitosCard({ pronto = true }: { pronto?: boolean }) {
   const { phone, temAcessoGrow } = useAuth();
@@ -33,8 +33,7 @@ function GrowHabitosCard({ pronto = true }: { pronto?: boolean }) {
   useEffect(() => { if (pronto && visivel) carregar(); }, [pronto, visivel, carregar]);
 
   const hojeStr = iso(new Date());
-  const diaSem = diaSemBR();
-  const habitosHoje = habitos.filter(h => h.ativo && (h.dias_semana || [1, 2, 3, 4, 5, 6, 7]).includes(diaSem));
+  const habitosHoje = habitos.filter(h => h.ativo && ehDoDia(h, feitosDe(h, registros), hojeStr));
   const feitos = new Set(registros.filter(r => r.data === hojeStr && r.concluido).map(r => r.habito_id));
   const habFeitos = habitosHoje.filter(h => feitos.has(h.id)).length;
   const habPct = habitosHoje.length ? Math.round((habFeitos / habitosHoje.length) * 100) : 0;

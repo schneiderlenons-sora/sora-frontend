@@ -111,6 +111,7 @@ sql/215_fora_do_saldo.sql — rodada em 07/12/2026: marca o importado que não e
 sql/217_emocoes_humor.sql — rodada e testada em produção em 08/12/2026: emoções no humor e origem do sintoma. Sem ela o Bem-estar funciona como antes, sem emoções.
 sql/218_pressao_arterial.sql — rodada e testada em produção em 08/12/2026: pressão arterial. 
 sql/219_compromisso_anexos.sql — rodada e testada em produção em 08/12/2026: arquivos do compromisso.
+sql/220_habito_intervalo.sql — hábito a cada X dias. A RODAR (08/12/2026). Sem ela só essa opção responde "ainda está sendo liberado".
 sql/216_saude_ciclo_sintomas.sql — rodada e testada em produção em 07/12/2026: ciclo menstrual, sintomas e cuidados. Sem ela as 3 abas mostram "sendo ativada" e o resto funciona.
 sql/208_transacao_data_travada.sql — transacoes.data_travada (a reconciliação de parcelas não reescreve a linha) + trava as 4 parcelas corrigidas do PicPay do relato de 27/11. Sem ela a reconciliação segue como antes — e o "Atualizar" (180 dias) desfaria a correção.
 ```

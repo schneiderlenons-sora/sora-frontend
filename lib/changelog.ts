@@ -184,4 +184,10 @@ export const CHANGELOG: NovidadeEntry[] = [
     titulo: 'Agenda: descrição, arquivos e aviso no seu tempo',
     descricao: 'Cada compromisso agora tem uma descrição, que também vai no lembrete do WhatsApp, e aceita até 5 arquivos. Eles são excluídos 90 dias depois, e dá para guardar no Drive os que você quiser manter. O aviso pode ser 1h30, 2 horas ou o tempo que você escolher, até 2 dias antes.',
   },
+  {
+    versao: '1.29',
+    data: '2026-12-08',
+    titulo: 'Hábitos a cada 10, 15 ou 30 dias',
+    descricao: 'Nem todo hábito é de toda semana. Ao criar ou editar um hábito, escolha "A cada X dias" e o intervalo que quiser, até 365. A conta recomeça no dia em que você marca como feito, e a Sora mostra quando é a próxima vez. No WhatsApp: "novo hábito trocar o filtro a cada 15 dias".',
+  },
 ];

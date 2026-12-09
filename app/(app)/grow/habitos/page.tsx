@@ -5,6 +5,7 @@ import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { api } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
+import { contaNoDia, ehDoDia, feitosDe, porIntervalo, proximaData, quandoTexto, sequencia } from '@/lib/habito-intervalo';
 import ModalHabito, { periodoDoHorario } from '@/components/habitos/ModalHabito';
 import GrowHero from '@/components/grow/GrowHero';
 import RotinaSemanal from '@/components/grow/RotinaSemanal';
@@ -65,6 +66,12 @@ function maiorStreak(habitoId: string, registros: any[]) {
     prev = d;
   }
   return max;
+}
+
+/** Sequência pra mostrar: dias seguidos, ou VEZES seguidas no "a cada X dias". */
+function sequenciaDe(h: any, registros: any[]): { atual: number; maior: number; un: 'd' | 'x' } {
+  if (porIntervalo(h)) return { ...sequencia(h, feitosDe(h, registros), iso(new Date())), un: 'x' };
+  return { atual: calcularStreak(h.id, registros), maior: maiorStreak(h.id, registros), un: 'd' };
 }
 
 export default function HabitosPage() {
@@ -157,15 +164,20 @@ export default function HabitosPage() {
   }
 
   const hoje = iso(new Date());
-  const diaSemHoje = diaSemanaBR(new Date());
   const habitosAtivos = habitos.filter(h => h.ativo);
-  const habitosDeHoje = habitosAtivos.filter(h => (h.dias_semana || [1,2,3,4,5,6,7]).includes(diaSemHoje));
+  const habitosDeHoje = habitosAtivos.filter(h => ehDoDia(h, feitosDe(h, registros), hoje));
+  // "A cada X dias" que ainda não chegou: fica à vista, com a data.
+  const habitosDepois = habitosAtivos
+    .filter(h => porIntervalo(h) && !habitosDeHoje.includes(h))
+    .map(h => ({ h, proxima: proximaData(h, feitosDe(h, registros), hoje) }))
+    .sort((a, b) => a.proxima.localeCompare(b.proxima));
   const concluidosHoje = new Set(
     registros.filter(r => r.data === hoje && r.concluido).map(r => r.habito_id)
   );
 
   const progressoHoje = habitosDeHoje.length > 0
     ? <><strong className="text-foreground tabular">{concluidosHoje.size}</strong> de <strong className="text-foreground tabular">{habitosDeHoje.length}</strong> hábitos concluídos hoje.</>
+    : habitosAtivos.length > 0 ? <>Nenhum hábito para hoje.</>
     : <>Crie seu primeiro hábito e comece a construir consistência.</>;
 
   return (
@@ -209,7 +221,8 @@ export default function HabitosPage() {
               Na Visão é só leitura; editar só na Semana. */}
           {tab === 'visao'      && (
             <div className="space-y-4">
-              <TabVisao habitos={habitosDeHoje} registros={registros} concluidos={concluidosHoje} onToggle={toggleHabito} onNew={() => { setEditando(null); setModalOpen(true); }} onEdit={(h: any) => { setEditando(h); setModalOpen(true); }} />
+              <TabVisao habitos={habitosDeHoje} temOutros={habitosAtivos.length > 0} registros={registros} concluidos={concluidosHoje} onToggle={toggleHabito} onNew={() => { setEditando(null); setModalOpen(true); }} onEdit={(h: any) => { setEditando(h); setModalOpen(true); }} />
+              <ProximosHabitos itens={habitosDepois} hoje={hoje} onToggle={toggleHabito} onEdit={(h: any) => { setEditando(h); setModalOpen(true); }} />
               <RotinaSemanal phone={phone} readOnly />
             </div>
           )}
@@ -247,12 +260,13 @@ export default function HabitosPage() {
       )}
 
       {modalOpen && phone && (
-        <ModalHabito phone={phone} habito={editando} onClose={() => { setModalOpen(false); setEditando(null); }} onSuccess={(info) => {
+        <ModalHabito phone={phone} habito={editando} feitos={editando ? feitosDe(editando, registros) : undefined} onClose={() => { setModalOpen(false); setEditando(null); }} onSuccess={(info) => {
           carregar(true); setModalOpen(false); setEditando(null);
           if (info?.novo) {
-            const praHoje = (info.dias?.length ? info.dias : [1,2,3,4,5,6,7]).includes(diaSemanaBR(new Date()));
+            const praHoje = info.proxima ? info.proxima <= hoje : (info.dias?.length ? info.dias : [1,2,3,4,5,6,7]).includes(diaSemanaBR(new Date()));
             flash(praHoje
               ? `✓ Hábito "${info.nome}" criado!`
+              : info.proxima ? `✓ "${info.nome}" criado! A primeira vez é ${quandoTexto(info.proxima, hoje)}.`
               : `✓ "${info.nome}" criado! Hoje não é dia dele — aparece na Visão nos dias marcados (ou veja em Gerenciar).`, true);
           }
         }} />
@@ -264,7 +278,32 @@ export default function HabitosPage() {
 // ═══════════════════════════════════════════════════════════════════
 // TAB 1 — VISÃO
 // ═══════════════════════════════════════════════════════════════════
-function TabVisao({ habitos, registros, concluidos, onToggle, onNew, onEdit }: any) {
+/** Hábitos "a cada X dias" que ainda não chegaram. O botão marca como feito hoje. */
+function ProximosHabitos({ itens, hoje, onToggle, onEdit }: any) {
+  if (!itens.length) return null;
+  return (
+    <div>
+      <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-2 px-1">Mais pra frente</p>
+      <div className="rounded-2xl border border-border/40 divide-y divide-border/40" style={{ background: 'hsl(var(--bg-card) / 0.5)' }}>
+        {itens.map(({ h, proxima }: any) => (
+          <div key={h.id} className="flex items-center gap-3 px-4 py-2.5">
+            <span className="text-xl flex-shrink-0">{h.icone}</span>
+            <button onClick={() => onEdit(h)} className="flex-1 min-w-0 text-left min-h-[44px]" aria-label={`Editar ${h.nome}`}>
+              <span className="block text-sm font-semibold text-foreground truncate">{h.nome}</span>
+              <span className="block text-[11px] text-muted-foreground">{fmtData(proxima)}, {quandoTexto(proxima, hoje)} · a cada {h.intervalo_dias} dias</span>
+            </button>
+            <button onClick={() => onToggle(h)} aria-label={`Marcar ${h.nome} como feito hoje`}
+                    className="flex-shrink-0 min-h-[44px] px-3 rounded-xl border border-border/60 text-xs font-bold text-foreground hover:border-primary/40">
+              Já fiz
+            </button>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function TabVisao({ habitos, temOutros, registros, concluidos, onToggle, onNew, onEdit }: any) {
   const total = habitos.length;
   const feitos = concluidos.size;
   const pct = total > 0 ? Math.round((feitos / total) * 100) : 0;
@@ -292,11 +331,13 @@ function TabVisao({ habitos, registros, concluidos, onToggle, onNew, onEdit }: a
         <div className="text-7xl mb-4">🐋</div>
         <p className="text-lg font-bold text-foreground">Nenhum hábito pra hoje</p>
         <p className="text-sm text-muted-foreground mt-2 max-w-md mx-auto leading-relaxed">
-          Crie seu primeiro hábito — beber água, ler, treinar, meditar. Comece pequeno e seja consistente.
+          {temOutros
+            ? 'Os seus hábitos são de outros dias. Aproveite a folga.'
+            : 'Crie seu primeiro hábito — beber água, ler, treinar, meditar. Comece pequeno e seja consistente.'}
         </p>
         <button onClick={onNew}
                 className="inline-flex items-center gap-1.5 px-4 py-2 mt-5 rounded-xl bg-primary text-white text-sm font-bold hover:opacity-90">
-          <Plus size={14} /> Criar primeiro hábito
+          <Plus size={14} /> {temOutros ? 'Novo hábito' : 'Criar primeiro hábito'}
         </button>
       </div>
     );
@@ -344,9 +385,12 @@ function TabVisao({ habitos, registros, concluidos, onToggle, onNew, onEdit }: a
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
               {list.map((h: any) => {
                 const feito = concluidos.has(h.id);
-                const streak = calcularStreak(h.id, registros);
+                const { atual: streak, un } = sequenciaDe(h, registros);
+                const hojeIso = iso(new Date());
+                const proxima = porIntervalo(h) ? proximaData(h, feitosDe(h, registros), feito ? '9999-12-31' : hojeIso) : null;
                 return (
-                  <HabitoCard key={h.id} habito={h} feito={feito} streak={streak} onToggle={() => onToggle(h)} onEdit={() => onEdit(h)} />
+                  <HabitoCard key={h.id} habito={h} feito={feito} streak={streak} un={un}
+                    prazo={proxima && (feito ? `próxima: ${fmtData(proxima)}` : proxima < hojeIso ? quandoTexto(proxima, hojeIso) : null)} onToggle={() => onToggle(h)} onEdit={() => onEdit(h)} />
                 );
               })}
             </div>
@@ -358,7 +402,7 @@ function TabVisao({ habitos, registros, concluidos, onToggle, onNew, onEdit }: a
 }
 
 // ─── CARD DE HÁBITO ─────────────────────────────────────────────────
-function HabitoCard({ habito, feito, streak, onToggle, onEdit }: any) {
+function HabitoCard({ habito, feito, streak, un = 'd', prazo, onToggle, onEdit }: any) {
   const cor = habito.cor || BRAND;
   return (
     <div
@@ -400,10 +444,15 @@ function HabitoCard({ habito, feito, streak, onToggle, onEdit }: any) {
             {streak > 0 && (
               <span className={`inline-flex items-center gap-1 text-[10px] font-bold ${streak >= 7 ? 'text-orange-600 dark:text-orange-400 sora-streak-glow' : 'text-muted-foreground'}`}>
                 <Flame size={10} className={streak >= 7 ? 'animate-pulse' : ''} />
-                {streak}d
+                {streak}{un}
               </span>
             )}
-            {habito.horario_lembrete && (
+            {porIntervalo(habito) && (
+              <span className="text-[10px] text-muted-foreground tabular">
+                a cada {habito.intervalo_dias} dias{prazo && <> · <span className={feito ? '' : 'font-bold text-amber-700 dark:text-amber-400'}>{prazo}</span></>}
+              </span>
+            )}
+            {habito.horario_lembrete && !porIntervalo(habito) && (
               <span className="text-[10px] text-muted-foreground tabular">⏰ {habito.horario_lembrete.slice(0, 5)}</span>
             )}
             {habito.treino_id && (
@@ -527,20 +576,27 @@ function TabSemana({ habitosAtivos, registros, onToggle }: any) {
 
         {/* Linhas de hábitos */}
         {habitosAtivos.map((h: any) => {
-          const diasDoHabito = new Set(h.dias_semana || [1,2,3,4,5,6,7]);
+          const feitosH = feitosDe(h, registros);
+          const espacado = porIntervalo(h);
+          const proximaH = espacado ? proximaData(h, feitosH, '9999-12-31') : '';
           return (
             <div key={h.id} className="grid border-b border-border/40 last:border-b-0" style={{ gridTemplateColumns: 'minmax(120px, 180px) repeat(7, minmax(52px, 1fr))' }}>
               <div className="p-2.5 flex items-center gap-2 min-w-0">
                 <span className="text-base flex-shrink-0">{h.icone}</span>
-                <p className="text-xs font-semibold text-foreground truncate">{h.nome}</p>
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-foreground truncate">{h.nome}</p>
+                  {espacado && <p className="text-[10px] text-muted-foreground">a cada {h.intervalo_dias} dias</p>}
+                </div>
               </div>
               {semana.map((d, i) => {
                 const dIso = iso(d);
-                const diaSem = diaSemanaBR(d);
-                const programado = diasDoHabito.has(diaSem);
                 const feito = concluidosPorDia[dIso]?.has(h.id);
                 const futuro = ehFuturo(d);
                 const ehHoje = dIso === hojeIso;
+                // "A cada X dias": o círculo fica no dia previsto (atrasado = hoje),
+                // e qualquer dia que já passou aceita a marcação.
+                const previsto = espacado && dIso === (proximaH < hojeIso ? hojeIso : proximaH);
+                const programado = espacado ? (!futuro || previsto) : ehDoDia(h, feitosH, dIso);
 
                 return (
                   <button
@@ -561,6 +617,8 @@ function TabSemana({ habitosAtivos, registros, onToggle }: any) {
                            style={{ background: h.cor || BRAND }}>
                         <Check size={14} className="text-white" strokeWidth={3.5} />
                       </div>
+                    ) : espacado && !previsto ? (
+                      <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground/30" />
                     ) : (
                       <div className="w-7 h-7 rounded-full border-2 hover:scale-110 transition-transform"
                            style={{ borderColor: `${h.cor || BRAND}80` }} />
@@ -579,8 +637,7 @@ function TabSemana({ habitosAtivos, registros, onToggle }: any) {
           </div>
           {semana.map((d, i) => {
             const dIso = iso(d);
-            const diaSem = diaSemanaBR(d);
-            const programados = habitosAtivos.filter((h: any) => (h.dias_semana || [1,2,3,4,5,6,7]).includes(diaSem));
+            const programados = habitosAtivos.filter((h: any) => contaNoDia(h, feitosDe(h, registros), dIso, hojeIso));
             const total = programados.length;
             const feitos = programados.filter((h: any) => concluidosPorDia[dIso]?.has(h.id)).length;
             const futuro = ehFuturo(d);
@@ -619,13 +676,15 @@ function TabHeatmap({ habitosAtivos, registros }: any) {
     const dowInicio = diaSemanaBR(inicio); // 1-7
     inicio.setDate(inicio.getDate() - (dowInicio - 1));
 
+    const hojeIso = iso(hoje);
+    const feitosPor = new Map<string, string[]>(habitosAtivos.map((h: any) => [h.id, feitosDe(h, registros)]));
     const totalDias = Math.ceil((hoje.getTime() - inicio.getTime()) / 86400000) + 1;
 
     for (let i = 0; i < totalDias; i++) {
       const d = new Date(inicio); d.setDate(inicio.getDate() + i);
       const dIso = iso(d);
       const dow = diaSemanaBR(d);
-      const programados = habitosAtivos.filter((h: any) => (h.dias_semana || [1,2,3,4,5,6,7]).includes(dow));
+      const programados = habitosAtivos.filter((h: any) => contaNoDia(h, feitosPor.get(h.id) || [], dIso, hojeIso));
       const feitos = programados.filter((h: any) =>
         registros.some((r: any) => r.habito_id === h.id && r.data === dIso && r.concluido)
       ).length;
@@ -801,18 +860,17 @@ function StatHeat({ icon: Icon, label, value, unit, cor, pulse }: any) {
 function TabConquistas({ habitos, registros }: any) {
   const ativos = habitos.filter((h: any) => h.ativo);
 
-  const dadosHabitos = useMemo(() => ativos.map((h: any) => ({
-    h,
-    streak: calcularStreak(h.id, registros),
-    maior: maiorStreak(h.id, registros),
-  })).sort((a: any, b: any) => b.streak - a.streak), [ativos, registros]);
+  const dadosHabitos = useMemo(() => ativos.map((h: any) => {
+    const { atual, maior, un } = sequenciaDe(h, registros);
+    return { h, streak: atual, maior, un };
+  }).sort((a: any, b: any) => b.streak - a.streak), [ativos, registros]);
 
   const totalCheckins = registros.filter((r: any) => r.concluido).length;
-  const maiorStreakGeral = Math.max(0, ...dadosHabitos.map((d: any) => d.maior));
+  const maiorStreakGeral = Math.max(0, ...dadosHabitos.filter((d: any) => d.un === 'd').map((d: any) => d.maior)); // conquistas são em DIAS seguidos
   const teveGapERetornou = useMemo(() => {
     // tem algum hábito com streak >= 3 atual + algum gap >= 2 dias no histórico
     return dadosHabitos.some((d: any) => {
-      if (d.streak < 3) return false;
+      if (d.un !== 'd' || d.streak < 3) return false;
       const datas = registros.filter((r: any) => r.habito_id === d.h.id && r.concluido).map((r: any) => r.data).sort();
       for (let i = 1; i < datas.length; i++) {
         const diff = Math.round((new Date(datas[i]).getTime() - new Date(datas[i-1]).getTime()) / 86400000);
@@ -825,13 +883,15 @@ function TabConquistas({ habitos, registros }: any) {
   // Semana perfeita: 7 dias consecutivos com 100% dos hábitos do dia
   const semanaPerfeita = useMemo(() => {
     const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
+    const hojeIso = iso(hoje);
+    const feitosPor = new Map<string, string[]>(ativos.map((h: any) => [h.id, feitosDe(h, registros)]));
     let consec = 0, max = 0;
     for (let i = 0; i < 90; i++) {
       const d = new Date(hoje); d.setDate(d.getDate() - i);
       const dIso = iso(d);
-      const dow = diaSemanaBR(d);
-      const programados = ativos.filter((h: any) => (h.dias_semana || [1,2,3,4,5,6,7]).includes(dow));
-      if (programados.length === 0) continue;
+      const programados = ativos.filter((h: any) => contaNoDia(h, feitosPor.get(h.id) || [], dIso, hojeIso));
+      // Só os semanais abrem o dia: uma marcação avulsa não faz "dia perfeito".
+      if (!programados.some((h: any) => !porIntervalo(h))) continue;
       const feitos = programados.filter((h: any) =>
         registros.some((r: any) => r.habito_id === h.id && r.data === dIso && r.concluido)
       ).length;
@@ -849,7 +909,7 @@ function TabConquistas({ habitos, registros }: any) {
     // Primeira semana (7d), Consistente (30d), Centenário (100d) — primeiro hábito que atingiu
     [['semana_perfeita', 7], ['consistente', 30], ['centenario', 100]].forEach(([k, n]) => {
       let firstDate: string | null = null;
-      ativos.forEach((h: any) => {
+      ativos.filter((h: any) => !porIntervalo(h)).forEach((h: any) => {
         const datasH = registros.filter((r: any) => r.habito_id === h.id && r.concluido).map((r: any) => r.data).sort();
         let cur = 0, prev: Date | null = null;
         for (const dStr of datasH) {
@@ -897,7 +957,7 @@ function TabConquistas({ habitos, registros }: any) {
       <div>
         <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-3 px-1">Streaks ativos</p>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-          {dadosHabitos.map(({ h, streak, maior }: any) => {
+          {dadosHabitos.map(({ h, streak, maior, un }: any) => {
             const marco = marcosProgresso(streak);
             const cor = h.cor || BRAND;
             return (
@@ -910,7 +970,7 @@ function TabConquistas({ habitos, registros }: any) {
                   </div>
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-bold text-foreground truncate">{h.nome}</p>
-                    <p className="text-[10px] text-muted-foreground tabular">maior: {maior}d</p>
+                    <p className="text-[10px] text-muted-foreground tabular">maior: {maior}{un}{un === 'x' && ` · a cada ${h.intervalo_dias} dias`}</p>
                   </div>
                   <div className="text-right">
                     <p className={`text-3xl font-bold tabular tracking-tight leading-none ${streak >= 7 ? 'sora-streak-glow' : ''}`}
@@ -919,7 +979,7 @@ function TabConquistas({ habitos, registros }: any) {
                     </p>
                     <p className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground mt-0.5 flex items-center gap-0.5 justify-end">
                       {streak >= 7 && <Flame size={9} className="animate-pulse text-orange-500" />}
-                      dias
+                      {un === 'd' ? 'dias' : streak === 1 ? 'vez' : 'vezes'}
                     </p>
                   </div>
                 </div>
@@ -927,7 +987,7 @@ function TabConquistas({ habitos, registros }: any) {
                   <>
                     <div className="flex items-center justify-between mb-1">
                       <span className="text-[10px] text-muted-foreground">Próximo marco</span>
-                      <span className="text-[10px] font-bold tabular text-foreground">{marco.faltam}d → {marco.proximo}</span>
+                      <span className="text-[10px] font-bold tabular text-foreground">{marco.faltam}{un} → {marco.proximo}</span>
                     </div>
                     <div className="h-1.5 rounded-full bg-muted overflow-hidden">
                       <div className="h-full transition-all duration-700" style={{ width: `${marco.pct}%`, background: cor }} />
@@ -1058,7 +1118,7 @@ function TabGerenciar({ phone, habitos, registros, incluirArquivados, setInclArq
              style={{ background: 'hsl(var(--bg-card) / 0.5)' }}>
           {ordemLocal.map((h, i) => {
             const arquivado = !h.ativo;
-            const streak = calcularStreak(h.id, registros);
+            const { atual: streak, un } = sequenciaDe(h, registros);
             return (
               <div key={h.id}
                    draggable={!arquivado}
@@ -1078,10 +1138,10 @@ function TabGerenciar({ phone, habitos, registros, incluirArquivados, setInclArq
                 <div className="flex-1 min-w-0">
                   <p className={`text-sm font-bold text-foreground truncate ${arquivado ? 'line-through' : ''}`}>{h.nome}</p>
                   <div className="flex items-center gap-2 mt-0.5 text-[10px] text-muted-foreground tabular flex-wrap">
-                    {streak > 0 && <span className="inline-flex items-center gap-0.5"><Flame size={9} /> {streak}d</span>}
-                    {h.horario_lembrete && <span>⏰ {h.horario_lembrete.slice(0, 5)}</span>}
+                    {streak > 0 && <span className="inline-flex items-center gap-0.5"><Flame size={9} /> {streak}{un}</span>}
+                    {h.horario_lembrete && !porIntervalo(h) && <span>⏰ {h.horario_lembrete.slice(0, 5)}</span>}
                     <span>
-                      {h.dias_semana?.length === 7 ? 'Todo dia' :
+                      {porIntervalo(h) ? `A cada ${h.intervalo_dias} dias` : h.dias_semana?.length === 7 ? 'Todo dia' :
                         (h.dias_semana || []).map((d: number) => DIAS_LBL[d]).join(' ')}
                     </span>
                     {arquivado && <span className="text-amber-600 dark:text-amber-400 font-bold uppercase tracking-wider text-[9px]">arquivado</span>}

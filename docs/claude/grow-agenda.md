@@ -591,3 +591,14 @@ Aba `/grow/saude/pressao` (Premium, Platinum e vitalício; fora do app de iPhone
   - ⚠️ A limpeza só toca em caminho `{pessoa}/agenda-…`, nunca no que um item do Drive aponta, e leitura que falha não apaga nada.
   - "Guardado" = existe `dados_itens.arquivo_url` com o mesmo caminho (sem cópia). Apagar no Drive um arquivo que ainda está num compromisso tira só o item.
   - A linha sobrevive ao compromisso apagado (`on delete set null`, sem FK de pessoa) pra limpeza achar o arquivo.
+
+## Hábito "a cada X dias" (08/12/2026, sugestão de cliente)
+
+Migration 220: `habitos.intervalo_dias` (2 a 365; NULL = dias da semana, como sempre), `intervalo_inicio`, `intervalo_desde`. Regra pura em `services/habitoIntervalo.js`, porte em `lib/habito-intervalo.ts` (`eval:habito-intervalo` nos dois repositórios).
+- Próxima vez = última vez FEITA + X. Venceu e não fez: continua na lista de hoje. Dia passado sem marcar não pesa em "dia perfeito", heatmap nem resumos.
+- Sequência em VEZES (folga de 20%). As conquistas "N dias seguidos" ignoram esses hábitos.
+- ⚠️ "O hábito é de hoje?" se responde só com `ehDoDia` (nunca `dias_semana.includes`): painel, card do Dashboard, JOB 1H, "fiz todos", "hábitos".
+- ⚠️ A última vez pode ser mais antiga que a janela de `registros`: `comHistorico` manda `feitos_antes`.
+- `intervalo_desde` só nasce quando a data é escolhida na EDIÇÃO: marcações anteriores deixam de empurrar a próxima.
+- WhatsApp: "novo hábito trocar o filtro a cada 15 dias" (também quinzenal, mensal, "de 10 em 10 dias"); "novo hábito …" vai direto ao Grow, sem IA.
+- ⚠️ **Em aberto:** `habitos.horario_lembrete` (o "Lembrete no WhatsApp" de cada hábito) não é lido por nenhum cron. Só o lembrete geral de Gerenciar envia.

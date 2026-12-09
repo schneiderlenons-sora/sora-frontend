@@ -771,7 +771,7 @@ export const COMANDOS: Comando[] = [
     titulo: 'Criar um hábito novo',
     exemplo: 'novo hábito beber água',
     descricao: 'Cria o hábito na hora, sem abrir o painel. "criar" e "adicionar" funcionam no lugar de "novo".',
-    variantes: ['criar hábito meditar', 'adicionar hábito ler 10 páginas'],
+    variantes: ['criar hábito meditar', 'adicionar hábito ler 10 páginas', 'novo hábito trocar o filtro a cada 15 dias'],
     categoria: 'grow-habitos',
     feature: 'sora_grow',
     destaque: true,

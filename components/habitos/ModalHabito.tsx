@@ -2,6 +2,8 @@
 
 import { useState, useMemo } from 'react';
 import { api } from '@/lib/api';
+import { hojeSP } from '@/lib/hoje';
+import { MAX_INTERVALO, MIN_INTERVALO, intervaloValido, porIntervalo, proximaData, quandoTexto } from '@/lib/habito-intervalo';
 import { X, Loader2, Check, AlertCircle, Target, Trash2, Bell, BellOff, Sparkles, Dumbbell } from 'lucide-react';
 
 const ICONES = [
@@ -28,6 +30,8 @@ const DIAS = [
   { v: 4, l: 'Qui' }, { v: 5, l: 'Sex' }, { v: 6, l: 'Sáb' }, { v: 7, l: 'Dom' },
 ];
 
+const INTERVALOS = [10, 15, 30];
+
 const PERIODOS = [
   { v: 'manha',  l: 'Manhã',     emoji: '🌅', hora: '07:00' },
   { v: 'tarde',  l: 'Tarde',     emoji: '☀️', hora: '14:00' },
@@ -48,16 +52,23 @@ function periodoDoHorario(h?: string | null): string {
 interface Props {
   phone:    string;
   habito?:  any;
+  /** Dias em que este hábito já foi feito (pra calcular a próxima vez). */
+  feitos?:  string[];
   onClose:  () => void;
-  onSuccess: (info?: { nome: string; dias: number[]; novo: boolean }) => void;
+  onSuccess: (info?: { nome: string; dias: number[]; novo: boolean; proxima?: string }) => void;
 }
 
-export default function ModalHabito({ phone, habito, onClose, onSuccess }: Props) {
+export default function ModalHabito({ phone, habito, feitos = [], onClose, onSuccess }: Props) {
   const ed = !!habito;
   const [nome, setNome]           = useState(habito?.nome || '');
   const [icone, setIcone]         = useState(habito?.icone || '🎯');
   const [cor, setCor]             = useState(habito?.cor || 'hsl(var(--primary))');
   const [dias, setDias]           = useState<number[]>(habito?.dias_semana || [1,2,3,4,5,6,7]);
+  // "A cada X dias" (migration 220)
+  const eraIntervalo = porIntervalo(habito);
+  const [repete, setRepete]       = useState<'semana' | 'intervalo'>(eraIntervalo ? 'intervalo' : 'semana');
+  const [intervaloTxt, setIntervalo] = useState(String(habito?.intervalo_dias || 15));
+  const [dataEscolhida, setDataEscolhida] = useState('');
   const [periodo, setPeriodo]     = useState(habito?.horario_lembrete ? 'custom' : 'livre');
   const [horarioCustom, setHorario] = useState(habito?.horario_lembrete?.slice(0, 5) || '07:00');
   const [lembreteAtivo, setLembrete] = useState(!!habito?.horario_lembrete);
@@ -74,6 +85,16 @@ export default function ModalHabito({ phone, habito, onClose, onSuccess }: Props
     return PERIODOS.find(p => p.v === periodo)?.hora || null;
   }, [periodo, horarioCustom, lembreteAtivo]);
 
+  const porDias = repete === 'intervalo';
+  const intervalo = /^\d+$/.test(intervaloTxt.trim()) ? Number(intervaloTxt) : NaN;
+  const intervaloOk = intervaloValido(intervalo);
+  const hoje = hojeSP();
+  // Sem data escolhida à mão: segue a última vez feita, ou começa hoje.
+  const proximaCalculada = eraIntervalo && intervaloOk
+    ? proximaData({ ...habito, intervalo_dias: intervalo }, feitos, '9999-12-31')
+    : hoje;
+  const proxima = dataEscolhida || proximaCalculada;
+
   function toggleDia(d: number) {
     setDias(dias.includes(d) ? dias.filter(x => x !== d) : [...dias, d].sort());
   }
@@ -81,19 +102,26 @@ export default function ModalHabito({ phone, habito, onClose, onSuccess }: Props
   async function salvar() {
     setErro('');
     if (!nome.trim()) { setErro('Dê um nome ao hábito.'); return; }
-    if (dias.length === 0) { setErro('Selecione pelo menos um dia.'); return; }
+    if (porDias && !intervaloOk) { setErro(`Escolha um intervalo de ${MIN_INTERVALO} a ${MAX_INTERVALO} dias.`); return; }
+    if (!porDias && dias.length === 0) { setErro('Selecione pelo menos um dia.'); return; }
     setLoading(true);
     try {
       const body: any = {
         nome: nome.trim(), icone, cor,
         dias_semana: dias,
-        horario_lembrete: horarioFinal,
+        // "A cada X dias" não tem período do dia: o horário salvo fica como estava.
+        ...(porDias && ed ? {} : { horario_lembrete: porDias ? null : horarioFinal }),
         motivo: motivo.trim() || null,
         tipo,
       };
+      // Hábito por semana não manda estes campos: salvar nunca depende da 220.
+      if (porDias) {
+        body.intervalo_dias = intervalo;
+        if (dataEscolhida || !eraIntervalo) body.intervalo_inicio = proxima;
+      } else if (eraIntervalo) body.intervalo_dias = null;
       if (ed) await api.grow.habitos.editar(habito.id, body);
       else    await api.grow.habitos.criar({ phone, ...body });
-      onSuccess({ nome: nome.trim(), dias, novo: !ed });
+      onSuccess({ nome: nome.trim(), dias, novo: !ed, proxima: porDias ? proxima : undefined });
     } catch (e: any) { setErro(e.message); } finally { setLoading(false); }
   }
 
@@ -152,11 +180,11 @@ export default function ModalHabito({ phone, habito, onClose, onSuccess }: Props
                         style={{ background: `color-mix(in srgb, ${corPreview} 15%, transparent)`, color: corPreview }}>
                     {isConstruir ? '✅ construir' : '❌ eliminar'}
                   </span>
-                  {horarioFinal && (
+                  {horarioFinal && !porDias && (
                     <span className="text-[9px] text-muted-foreground tabular">⏰ {horarioFinal}</span>
                   )}
                   <span className="text-[9px] text-muted-foreground">
-                    {dias.length === 7 ? 'Todo dia' : `${dias.length}×/sem`}
+                    {porDias ? (intervaloOk ? `A cada ${intervalo} dias` : 'A cada X dias') : dias.length === 7 ? 'Todo dia' : `${dias.length}×/sem`}
                   </span>
                 </div>
               </div>
@@ -223,7 +251,55 @@ export default function ModalHabito({ phone, habito, onClose, onSuccess }: Props
             </div>
           </div>
 
+          {/* Repetição: dias da semana × a cada X dias */}
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-1.5">Repete</p>
+            <div className="grid grid-cols-2 gap-2">
+              {([['semana', 'Dias da semana', 'toda semana'], ['intervalo', 'A cada X dias', '10, 15, 30…']] as const).map(([v, l, d]) => (
+                <button key={v} type="button" onClick={() => setRepete(v)} aria-pressed={repete === v}
+                  className={`p-3 rounded-xl border text-left transition-all ${
+                    repete === v ? 'border-primary bg-primary/10 dark:bg-primary/15 ring-1 ring-primary' : 'border-border bg-muted/20 hover:border-primary/40'
+                  }`}>
+                  <span className="block text-xs font-bold text-foreground">{l}</span>
+                  <span className="block text-[10px] text-muted-foreground">{d}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {porDias && (
+            <div className="space-y-3">
+              <div>
+                <label htmlFor="habito-intervalo" className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-1.5 block">A cada quantos dias</label>
+                <div className="grid grid-cols-4 gap-2">
+                  {INTERVALOS.map(n => (
+                    <button key={n} type="button" onClick={() => setIntervalo(String(n))} aria-pressed={intervalo === n} aria-label={`A cada ${n} dias`}
+                      className={`min-h-[44px] rounded-xl border text-sm font-bold tabular transition-all ${
+                        intervalo === n ? 'border-primary bg-primary/10 dark:bg-primary/15 text-primary' : 'border-border bg-muted/20 text-muted-foreground hover:border-primary/40'
+                      }`}>
+                      {n}
+                    </button>
+                  ))}
+                  <input id="habito-intervalo" value={intervaloTxt} onChange={e => setIntervalo(e.target.value.replace(/\D/g, '').slice(0, 3))}
+                    inputMode="numeric" className="input text-center tabular min-w-0 min-h-[44px]" />
+                </div>
+                {!intervaloOk && <p className="text-[11px] text-red-600 dark:text-red-400 mt-1.5">Escolha de {MIN_INTERVALO} a {MAX_INTERVALO} dias.</p>}
+              </div>
+              <div>
+                <label htmlFor="habito-proxima" className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-1.5 block">
+                  {eraIntervalo ? 'Próxima vez' : 'Primeira vez'}
+                </label>
+                <input id="habito-proxima" type="date" value={proxima} onChange={e => setDataEscolhida(e.target.value)} className="input" />
+                <p className="text-[11px] text-muted-foreground leading-relaxed mt-1.5">
+                  {quandoTexto(proxima, hoje).replace(/^./, c => c.toUpperCase())}. Depois, a conta recomeça no dia em que você marcar como feito.
+                  Se passar da data, o hábito continua na sua lista. Para a Sora avisar no WhatsApp, ligue o lembrete em Gerenciar.
+                </p>
+              </div>
+            </div>
+          )}
+
           {/* Dias da semana */}
+          {!porDias && <>
           <div>
             <label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-1.5 flex items-center justify-between">
               <span>Dias da semana</span>
@@ -284,6 +360,7 @@ export default function ModalHabito({ phone, habito, onClose, onSuccess }: Props
               </button>
             </div>
           )}
+          </>}
 
           {/* Motivo / Por quê */}
           <div>

@@ -68,6 +68,7 @@
     "eval:ainda-vem-mes-back": "npx tsx lib/ainda-vem-mes-back.eval.mjs",
     "eval:notas": "npx tsx lib/notas.eval.mjs",
     "eval:selo-cartao": "npx tsx lib/selo-cartao.eval.mjs",
+    "eval:habito-intervalo": "npx tsx lib/habito-intervalo.eval.mjs",
     "eval:hoje": "npx tsx lib/hoje.eval.mjs",
     "eval:primeiro-lancamento": "npx tsx lib/primeiro-lancamento.eval.mjs",
     "eval:tarefas": "npx tsx lib/tarefas.eval.mjs",
