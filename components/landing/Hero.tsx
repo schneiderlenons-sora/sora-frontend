@@ -12,9 +12,11 @@ import HeroBackground from './HeroBackground';
 
 const BRAND = '#61ce70';
 
-export default function Hero() {
+/** `textos`: troca qualquer texto do catálogo `hero` (ex.: a /sora testa outra promessa). */
+export default function Hero({ textos }: { textos?: Partial<Record<string, string>> } = {}) {
   const { user } = useAuth();
-  const t = useTranslations('hero');
+  const tCat = useTranslations('hero');
+  const t = (k: string) => textos?.[k] ?? tCat(k);
 
   return (
     <section className="relative isolate overflow-hidden pt-10 lg:pt-20 pb-20 lg:pb-32">

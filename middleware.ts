@@ -22,7 +22,7 @@ import { PARAM_AFILIADO, COOKIE_AFILIADO, DIAS_COOKIE, normalizarCodigoAfiliado 
 const ROTAS_PUBLICAS = [
   '/', '/login', '/signup', '/recuperar-senha', '/redefinir-senha',
   // Vendas e funis — visitante sem conta é o público delas.
-  '/oferta', '/kit', '/checkout-vitalicio', '/financas', '/chat', '/quiz', '/tour',
+  '/oferta', '/kit', '/checkout-vitalicio', '/financas', '/sora', '/chat', '/quiz', '/tour',
   '/termos', '/privacidade',
   // Documentação da Sora no ChatGPT/Claude: os dois diretórios exigem página aberta.
   '/assistentes', '/sobre',

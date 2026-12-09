@@ -15,7 +15,10 @@ const ICONES = { premium: Sparkles, platinum: Crown } as const;
 // (forsora.com) passa `false`; /financas e afins seguem mostrando.
 // `esperaLista` (usado no /es): o checkout MXN ainda não existe → o CTA vira
 // captura de interesse ("Próximamente") em vez de mandar pro /signup em BRL.
-export default function Pricing({ vitalicio = true, esperaLista = false }: { vitalicio?: boolean; esperaLista?: boolean }) {
+/** `resumo`: mostra só os N primeiros recursos de cada plano, com "Ver todos"
+ *  (abre os três juntos, pra comparar). Sem ele, a lista vem inteira. */
+export default function Pricing({ vitalicio = true, esperaLista = false, resumo }: { vitalicio?: boolean; esperaLista?: boolean; resumo?: number }) {
+  const [verTudo, setVerTudo] = useState(false);
   const [anual, setAnual] = useState(false); // mensal por padrão
   const locale = useLocale();
   const t = useTranslations('pricing');
@@ -172,7 +175,7 @@ export default function Pricing({ vitalicio = true, esperaLista = false }: { vit
 
                   {/* Features list */}
                   <ul className="space-y-2.5">
-                    {pt.features.map(f => (
+                    {(resumo && !verTudo ? pt.features.slice(0, resumo) : pt.features).map(f => (
                       <li key={f} className="flex items-start gap-2 text-[13px] text-zinc-700 dark:text-white/75 leading-snug">
                         <span className="mt-0.5 flex-shrink-0 w-4 h-4 rounded-full flex items-center justify-center"
                               style={{ background: `${p.cor}22` }}>
@@ -182,6 +185,12 @@ export default function Pricing({ vitalicio = true, esperaLista = false }: { vit
                       </li>
                     ))}
                   </ul>
+                  {resumo && pt.features.length > resumo && (
+                    <button type="button" onClick={() => setVerTudo((v) => !v)} aria-expanded={verTudo}
+                            className="mt-4 min-h-[44px] w-full rounded-xl text-[13px] font-semibold text-zinc-600 hover:text-zinc-900 hover:bg-zinc-50 dark:text-white/60 dark:hover:text-white dark:hover:bg-white/[0.04] transition-colors">
+                      {verTudo ? 'Mostrar menos' : `Ver todos os recursos (+${pt.features.length - resumo})`}
+                    </button>
+                  )}
 
                 </div>
               </div>

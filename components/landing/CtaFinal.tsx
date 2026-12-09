@@ -7,16 +7,19 @@ import { useAuth } from '@/contexts/AuthContext';
 
 const BRAND = '#61ce70';
 
-export default function CtaFinal() {
+/** `claro`: o quadro segue o tema (verde-claro no tema claro). Sem ele, é
+ *  escuro em qualquer tema, como na landing principal. */
+export default function CtaFinal({ claro = false }: { claro?: boolean }) {
   const { user } = useAuth();
   const t = useTranslations('ctaFinal');
+  const k = (escuro: string, luz: string) => (claro ? luz : escuro);
 
   return (
     <section className="relative py-24 lg:py-36 border-t border-zinc-200/50 dark:border-white/[0.04]">
       <div className="max-w-5xl mx-auto px-5 sm:px-8">
 
-        <div className="relative rounded-[2.5rem] overflow-hidden border border-zinc-200 dark:border-white/[0.08] p-12 sm:p-16 lg:p-24 text-center"
-             style={{ background: 'linear-gradient(135deg, #0a0a0a 0%, #1a1a1e 100%)' }}>
+        <div className={`relative rounded-[2.5rem] overflow-hidden border p-12 sm:p-16 lg:p-24 text-center ${k('border-zinc-200 dark:border-white/[0.08]', 'border-[#61ce70]/25 bg-gradient-to-br from-[#f3fbf5] to-[#e0f3e6] dark:border-white/[0.08] dark:from-[#0a0a0a] dark:to-[#1a1a1e]')}`}
+             style={claro ? undefined : { background: 'linear-gradient(135deg, #0a0a0a 0%, #1a1a1e 100%)' }}>
 
           {/* Decorative bg */}
           <div aria-hidden className="absolute inset-0 pointer-events-none">
@@ -26,7 +29,7 @@ export default function CtaFinal() {
             {/* Grid pattern */}
             <div className="absolute inset-0 opacity-[0.04]"
                  style={{
-                   backgroundImage: `linear-gradient(to right, white 1px, transparent 1px), linear-gradient(to bottom, white 1px, transparent 1px)`,
+                   backgroundImage: `linear-gradient(to right, ${claro ? '#14532d' : 'white'} 1px, transparent 1px), linear-gradient(to bottom, ${claro ? '#14532d' : 'white'} 1px, transparent 1px)`,
                    backgroundSize: '60px 60px',
                    maskImage: 'radial-gradient(ellipse at center, black 0%, transparent 70%)',
                    WebkitMaskImage: 'radial-gradient(ellipse at center, black 0%, transparent 70%)',
@@ -43,9 +46,9 @@ export default function CtaFinal() {
             <div className="absolute bottom-24 right-12 w-2 h-2 rounded-full opacity-60" style={{ background: BRAND }} />
           </div>
 
-          <div className="relative text-white">
+          <div className={`relative ${k('text-white', 'text-zinc-900 dark:text-white')}`}>
             {/* Badge */}
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full mb-6 border border-white/15 bg-white/5 backdrop-blur-sm">
+            <div className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full mb-6 border backdrop-blur-sm ${k('border-white/15 bg-white/5', 'border-zinc-900/10 bg-white/70 dark:border-white/15 dark:bg-white/5')}`}>
               <Sparkles size={11} style={{ color: BRAND }} />
               <span className="text-[11px] font-bold tracking-widest uppercase">{t('badge')}</span>
             </div>
@@ -57,7 +60,7 @@ export default function CtaFinal() {
               </span>
             </h2>
 
-            <p className="text-lg lg:text-xl text-white/65 max-w-2xl mx-auto leading-relaxed mb-10">
+            <p className={`text-lg lg:text-xl max-w-2xl mx-auto leading-relaxed mb-10 ${k('text-white/65', 'text-zinc-600 dark:text-white/65')}`}>
               {t('subtitulo')}
             </p>
 
@@ -70,12 +73,12 @@ export default function CtaFinal() {
               </Link>
 
               <a href="#pricing"
-                 className="inline-flex items-center gap-2 px-6 py-4 text-base font-bold rounded-2xl border border-white/15 bg-white/[0.03] backdrop-blur-sm text-white/90 hover:bg-white/[0.08] transition-all">
+                 className={`inline-flex items-center gap-2 px-6 py-4 text-base font-bold rounded-2xl border backdrop-blur-sm transition-all ${k('border-white/15 bg-white/[0.03] text-white/90 hover:bg-white/[0.08]', 'border-zinc-900/10 bg-white text-zinc-800 hover:bg-zinc-50 dark:border-white/15 dark:bg-white/[0.03] dark:text-white/90 dark:hover:bg-white/[0.08]')}`}>
                 {t('verPlanos')}
               </a>
             </div>
 
-            <p className="text-xs text-white/40 mt-8">
+            <p className={`text-xs mt-8 ${k('text-white/40', 'text-zinc-500 dark:text-white/40')}`}>
               {t('rodape')}
             </p>
           </div>

@@ -37,11 +37,16 @@ function Foto({ nome, img, cor, tamanho }: { nome: string; img: string; cor: str
   );
 }
 
-export default function SocialProof() {
+type Metrica = { valor: string; label: string };
+/** Sem props = o texto do catálogo. A /sora passa outro título e números
+ *  conferidos no banco; `metricas={[]}` esconde a faixa de números. */
+export default function SocialProof({ titulo, sub, metricas, compacto = false }: {
+  titulo?: [string, string]; sub?: string; metricas?: Metrica[]; compacto?: boolean;
+} = {}) {
   const t = useTranslations('socialProof');
   const dtxt = t.raw('depoimentos') as { role: string; quote: string }[];
   const DEPOIMENTOS = DEPOIMENTO_STYLE.map((s, i) => ({ ...s, ...dtxt[i] }));
-  const METRICAS = t.raw('metricas') as { valor: string; label: string }[];
+  const METRICAS = metricas ?? (t.raw('metricas') as Metrica[]);
   const [ativo, setAtivo] = useState(2);
   const [compact, setCompact] = useState(false); // avatares menores no mobile
 
@@ -67,7 +72,7 @@ export default function SocialProof() {
   const tamPorDist = (dist: number) => (compact ? [104, 54, 36] : [160, 82, 54])[dist];
 
   return (
-    <section className="relative py-24 lg:py-36 border-t border-zinc-200/50 dark:border-white/[0.04] overflow-hidden">
+    <section className={`relative ${compacto ? 'py-16 lg:py-24' : 'py-24 lg:py-36'} border-t border-zinc-200/50 dark:border-white/[0.04] overflow-hidden`}>
       <div aria-hidden className="absolute inset-0 pointer-events-none">
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[900px] h-[500px] opacity-30 dark:opacity-20"
              style={{ background: 'radial-gradient(ellipse, rgba(97,206,112,0.16) 0%, transparent 62%)' }} />
@@ -75,17 +80,17 @@ export default function SocialProof() {
 
       <div className="relative max-w-6xl mx-auto px-5 sm:px-8">
 
-        <div className="text-center mb-12 lg:mb-16">
+        <div className={`text-center ${compacto ? 'mb-8 lg:mb-10' : 'mb-12 lg:mb-16'}`}>
           <p className="text-[11px] font-bold tracking-[0.25em] uppercase text-zinc-500 dark:text-white/40 mb-4">{t('label')}</p>
           <h2 className="text-4xl sm:text-5xl lg:text-6xl font-bold leading-[1.05] tracking-[-0.03em] max-w-3xl mx-auto">
-            {t('tituloL1')}<br />
-            <span className="text-zinc-400 dark:text-white/30">{t('tituloL2')}</span>
+            {titulo?.[0] ?? t('tituloL1')}<br />
+            <span className="text-zinc-400 dark:text-white/30">{titulo?.[1] ?? t('tituloL2')}</span>
           </h2>
-          <p className="mt-5 text-lg text-zinc-600 dark:text-white/60">{t('sub')}</p>
+          <p className="mt-5 text-lg text-zinc-600 dark:text-white/60">{sub ?? t('sub')}</p>
         </div>
 
         {/* Métricas — barra única com divisórias */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 rounded-3xl border border-zinc-200 dark:border-white/[0.06] bg-zinc-50/70 dark:bg-white/[0.02] overflow-hidden mb-16 lg:mb-20">
+        {METRICAS.length > 0 && <div className="grid grid-cols-2 lg:grid-cols-4 rounded-3xl border border-zinc-200 dark:border-white/[0.06] bg-zinc-50/70 dark:bg-white/[0.02] overflow-hidden mb-16 lg:mb-20">
           {METRICAS.map((m, i) => (
             <div key={m.label}
                  className={`text-center px-4 py-7 ${i % 2 === 1 ? 'border-l' : ''} lg:border-l ${i === 0 ? 'lg:border-l-0' : ''} ${i >= 2 ? 'border-t lg:border-t-0' : ''} border-zinc-200 dark:border-white/[0.06]`}>
@@ -96,7 +101,7 @@ export default function SocialProof() {
               </p>
             </div>
           ))}
-        </div>
+        </div>}
 
         {/* Carrossel de depoimentos */}
         <div className="flex flex-col items-center">
