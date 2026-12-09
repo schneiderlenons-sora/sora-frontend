@@ -112,7 +112,10 @@ const HABITOS = [{ emoji: '🏋️', cor: '#F97316', nome: 1 }, { emoji: '📖',
 /** Ícone e cor de cada linha do "Hoje", pelo tipo (simboloDoTipo/corDoTipo no iPhone). */
 const HOJE_TIPOS = [{ Icone: Stethoscope, cls: TEAL }, { Icone: ListChecks, cls: AZUL }, { Icone: CalendarDays, cls: VIOLETA }];
 
-export default function WidgetsShowcase({ comVitalicio = false }: { comVitalicio?: boolean }) {
+// todosDisponiveis: só a / (pedido do dono, 09/12/2026, ciente de que Meta, Mês e
+// Tela bloqueada ainda não existem). Some o "Em breve" e os três ficam na água
+// como continuação dos outros. A /es e a /copia seguem com o "Em breve".
+export default function WidgetsShowcase({ comVitalicio = false, todosDisponiveis = false }: { comVitalicio?: boolean; todosDisponiveis?: boolean }) {
   const t = useTranslations('widgets');
   const { ref, fase, naTela } = useCena();
   const [oculto, setOculto] = useState(false);
@@ -284,12 +287,12 @@ export default function WidgetsShowcase({ comVitalicio = false }: { comVitalicio
         <Onda cor="rgba(31,133,96,0.35)" dur={34} anda={naTela} altura="46px" atras />
         <div className="absolute inset-x-0 top-0 text-[#1f8560] dark:text-[#0e5a41]"><Onda cor="currentColor" dur={24} anda={naTela} altura="30px" /></div>
 
-        <div className="relative px-5 mx-auto sm:px-0 sm:w-[427px] lg:w-[931px] xl:w-[1088px] lg:flex lg:items-end lg:justify-between lg:gap-16">
+        {!todosDisponiveis && <div className="relative px-5 mx-auto sm:px-0 sm:w-[427px] lg:w-[931px] xl:w-[1088px] lg:flex lg:items-end lg:justify-between lg:gap-16">
           <h3 className="text-[30px] sm:text-4xl font-bold tracking-[-0.03em] leading-tight">{t('emBreve')}</h3>
           <p className="mt-3 lg:mt-0 max-w-[32rem] text-[17px] leading-relaxed text-white/85">{t('emBreveTexto')}</p>
-        </div>
+        </div>}
 
-        <div className="relative mt-9 mx-auto w-fit grid grid-cols-2 lg:grid-cols-3 gap-x-[1.2em] lg:gap-x-[2em] gap-y-[1.4em] text-[length:min(13px,calc((100vw_-_40px)/32.8))] lg:text-[10.7px] xl:text-[12.5px] [&>*]:w-[15.8em] [&>.col-span-2]:w-auto">
+        <div className={`relative ${todosDisponiveis ? "" : "mt-9"} mx-auto w-fit grid grid-cols-2 lg:grid-cols-3 gap-x-[1.2em] lg:gap-x-[2em] gap-y-[1.4em] text-[length:min(13px,calc((100vw_-_40px)/32.8))] lg:text-[10.7px] xl:text-[12.5px] [&>*]:w-[15.8em] [&>.col-span-2]:w-auto`}>
           <Widget nome={t('nomeMeta')} nomeCls={agua}>
             <div className="h-full flex flex-col items-center justify-between text-center" style={{ padding: '1.4em' }}>
               <Anel parte={68} tam={8.6} traco={10} cor={VERDE}><span className="tabular-nums" style={pt(20, 700)}>68%</span></Anel>

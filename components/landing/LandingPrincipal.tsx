@@ -80,7 +80,7 @@ export default function LandingPrincipal() {
       <ProdutividadeShowcase />
       <DriveShowcase />
       {/* Só onde se vende assinatura: vitalício e Kit não têm widgets */}
-      <WidgetsShowcase />
+      <WidgetsShowcase todosDisponiveis />
       <SocialProof />
       <CtaPlanos fraseKey="queroParticipar" />
       <SoraLabs />
