@@ -45,7 +45,7 @@ export default function RelatorioPage() {
   const nomePessoa = perfil?.name || '';
   const [meses, setMeses] = useState(6);
   const [partes, setPartes] = useState<(string | number)[]>(['sintomas', 'pressao', 'humor', 'ciclo', 'remedios', 'cuidados', 'exames']);
-  const c = useApi<EstadoCiclo>(quem && !ehIos ? `${CHAVE_INTIMA}ciclo:${quem}:${hoje}` : null, api.saude.ciclo.ler);
+  const c = useApi<EstadoCiclo>(quem ? `${CHAVE_INTIMA}ciclo:${quem}:${hoje}` : null, api.saude.ciclo.ler);
   const s = useApi<Sintoma[]>(quem ? `${CHAVE_INTIMA}sintomas:${quem}` : null, api.saude.sintomas.listar);
   const k = useApi<Cuidado[]>(quem ? `${CHAVE_INTIMA}cuidados:${quem}` : null, api.saude.cuidados.listar);
   const m = useApi<Remedio[]>(phone ? `saude:medicamentos:${phone}` : null, () => api.saude.medicamentos.listar(phone));
@@ -54,11 +54,11 @@ export default function RelatorioPage() {
   const b = useApi<BemEstar>(phone ? chaveBemEstar(phone) : null, api.grow.humor.bemEstar);
 
   // Opcional: se falhar, o relatório sai sem a parte da pressão.
-  const pr = useApi<EstadoPressao>(quem && !ehIos ? `${CHAVE_INTIMA}pressao:${quem}` : null, api.saude.pressao.ler);
+  const pr = useApi<EstadoPressao>(quem ? `${CHAVE_INTIMA}pressao:${quem}` : null, api.saude.pressao.ler);
 
   const erro = s.error || k.error || c.error;
-  if (erro && (!s.data || !k.data || (!ehIos && !c.data))) return <div className="max-w-3xl mx-auto"><SemDados erro={erro} onTentar={() => { void s.mutate(); void k.mutate(); void c.mutate(); }} /></div>;
-  if (!s.data || !k.data || (!ehIos && !c.data)) return <SectionSkeleton />;
+  if (erro && (!s.data || !k.data || !c.data)) return <div className="max-w-3xl mx-auto"><SemDados erro={erro} onTentar={() => { void s.mutate(); void k.mutate(); void c.mutate(); }} /></div>;
+  if (!s.data || !k.data || !c.data) return <SectionSkeleton />;
 
   const desde = `${deslocaMes(mesDe(hoje), 1 - meses)}-01`;
   const ciclo = c.data?.ativo ? c.data : null, a = ciclo?.analise;

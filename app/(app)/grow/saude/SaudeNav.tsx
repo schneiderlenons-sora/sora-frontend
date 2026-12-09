@@ -3,20 +3,18 @@
 import Link from 'next/link';
 import { useEffect, useRef } from 'react';
 import { usePathname } from 'next/navigation';
-import { useEhAppIos } from '@/lib/useOrigem';
 import {
   LayoutDashboard, Dumbbell, Apple,
   CalendarHeart, Pill, Ruler, Droplet, HeartPulse, CalendarCheck, Activity,
 } from 'lucide-react';
 
-// ⚠️ `semIos`: o Ciclo e a Pressão ficam fora do app de iPhone, pra TODO MUNDO (revisor
-// inclusive), enquanto a Apple não aprova a 1.2.0: dado íntimo novo exige rever
-// a Privacidade do app na loja. No navegador do iPhone abrem normal.
-const TABS: { href: string; label: string; icon: typeof Pill; semIos?: boolean }[] = [
+// ⚠️ As MESMAS abas em todo lugar, app de iPhone inclusive. Esconder aba no app
+// "até a Apple aprovar" é o que a regra 5.6 da Apple proíbe (recusa de dez/2026).
+const TABS: { href: string; label: string; icon: typeof Pill }[] = [
   { href: '/grow/saude/dashboard', label: 'Dashboard',  icon: LayoutDashboard },
-  { href: '/grow/saude/ciclo',     label: 'Ciclo',      icon: Droplet, semIos: true },
+  { href: '/grow/saude/ciclo',     label: 'Ciclo',      icon: Droplet },
   { href: '/grow/saude/sintomas',  label: 'Sintomas',   icon: HeartPulse },
-  { href: '/grow/saude/pressao',   label: 'Pressão',    icon: Activity, semIos: true },
+  { href: '/grow/saude/pressao',   label: 'Pressão',    icon: Activity },
   { href: '/grow/saude/cuidados',  label: 'Cuidados',   icon: CalendarCheck },
   { href: '/grow/saude/treinos',   label: 'Treinos',    icon: Dumbbell },
   { href: '/grow/saude/nutricao',  label: 'Nutrição',   icon: Apple },
@@ -29,16 +27,15 @@ const TABS: { href: string; label: string; icon: typeof Pill; semIos?: boolean }
 // de Hábitos). Renderizada por cada página logo após o card de título.
 export default function SaudeNav() {
   const pathname = usePathname();
-  const ehIos = useEhAppIos();
   const faixa = useRef<HTMLDivElement>(null);
   // São 10 abas: no celular a ativa vem pro centro (e não some atrás do botão de tema).
   useEffect(() => {
     const f = faixa.current, a = f?.querySelector<HTMLElement>('[aria-current]');
     if (f && a) f.scrollLeft += a.getBoundingClientRect().left - f.getBoundingClientRect().left - (f.clientWidth - a.offsetWidth) / 2;
-  }, [pathname, ehIos]);
+  }, [pathname]);
   return (
     <div ref={faixa} className="flex items-center gap-1 overflow-x-auto scrollbar-none -mx-1 px-1 max-md:pr-14">
-      {TABS.filter(t => !(t.semIos && ehIos)).map(({ href, label, icon: Icon }) => {
+      {TABS.map(({ href, label, icon: Icon }) => {
         const ativo = pathname === href || (pathname === '/grow/saude' && href === '/grow/saude/dashboard');
         return (
           <Link

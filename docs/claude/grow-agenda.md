@@ -536,8 +536,10 @@ Premium, Platinum e vitalício (`grow_saude` + `requireGrow`). Migration 216.
   de iPhone; agora não roda.
 - ⚠️ Estimativa, nunca garantia nem diagnóstico; a janela fértil não serve pra
   evitar gravidez. Atraso não "rola" a previsão pra frente.
-- ⚠️ **iPhone:** o Ciclo fica fora do app (`semIos`) até a Apple aprovar a versão
-  e a Privacidade do app ser revista. No Android a Saúde inteira fica fora.
+- ⚠️ **iPhone:** desde 09/12/2026 o Ciclo e a Pressão aparecem no app como no site.
+  NUNCA esconder aba no app "até a Apple aprovar": é o que a regra 5.6 recusa
+  (ver "Histórico da revisão" em docs/APP-STORE.md). Dado de saúde novo = rever a
+  Privacidade do app na loja ANTES do envio. No Android a Saúde inteira fica fora.
 - Impressão: o painel rola por dentro; o CSS do relatório solta a altura
   (`*:has(#relatorio-saude)`), senão o PDF sai cortado na 1ª página.
 
@@ -576,7 +578,7 @@ também usavam o dia UTC ("amanhã" dito às 22h marcava depois de amanhã). ⚠
 
 ## Pressão arterial (08/12/2026, pedido do dono)
 
-Aba `/grow/saude/pressao` (Premium, Platinum e vitalício; fora do app de iPhone até a Apple aprovar, `semIos`). Migration 218. Regra pura em `services/pressao.js` (`eval:pressao`): faixas, médias, validação e leitor do WhatsApp.
+Aba `/grow/saude/pressao` (Premium, Platinum e vitalício; no app de iPhone também desde 09/12/2026). Migration 218. Regra pura em `services/pressao.js` (`eval:pressao`): faixas, médias, validação e leitor do WhatsApp.
 
 - ⚠️ O WhatsApp da pressão roda ANTES da pergunta pendente e antes da IA (`capturaPressao` no `webhook.js`): senão "minha pressão tá 12/8" responderia "de qual conta?". A frase precisa ter "pressão"; "12/8" sozinho nunca é medida. A pergunta pendente continua aberta.
 - ⚠️ O eval passa todas as frases do `sora-commands.ts` e do eval do interpretador pelo leitor. Afrouxou a frase? Rode.

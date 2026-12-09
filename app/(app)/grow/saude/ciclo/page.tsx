@@ -12,7 +12,6 @@ import { useAuth } from '@/contexts/AuthContext';
 import { api } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
 import { useHoje } from '@/lib/useHoje';
-import { useEhAppIos } from '@/lib/useOrigem';
 import { CHAVE_INTIMA, COR_FERTIL, COR_MENST, ddmm, diaMes, diasEntre, plural, type AnaliseCiclo, type Ciclo, type EstadoCiclo } from '@/lib/saude-diario';
 import AnelCiclo from '@/components/saude/diario/AnelCiclo';
 import AtivarCiclo from '@/components/saude/diario/AtivarCiclo';
@@ -74,8 +73,8 @@ const Pagina = ({ children }: { children: React.ReactNode }) => <div className="
 
 export default function CicloPage() {
   const { phone, user } = useAuth();
-  const ehIos = useEhAppIos(), hoje = useHoje();
-  const { data, error, mutate } = useApi<EstadoCiclo>((phone || user) && !ehIos ? `${CHAVE_INTIMA}ciclo:${phone || user?.id}:${hoje}` : null, api.saude.ciclo.ler);
+  const hoje = useHoje();
+  const { data, error, mutate } = useApi<EstadoCiclo>((phone || user) ? `${CHAVE_INTIMA}ciclo:${phone || user?.id}:${hoje}` : null, api.saude.ciclo.ler);
   const [dia, setDia] = useState<string | null>(null);
   const [datas, setDatas] = useState<Ciclo | 'novo' | null>(null);
   const [ajustes, setAjustes] = useState(false);
@@ -83,7 +82,6 @@ export default function CicloPage() {
   const [erro, setErro] = useState('');
   const receber = (e: EstadoCiclo) => { void mutate(e, { revalidate: false }); };
 
-  if (ehIos) return <Pagina><Cartao className="text-center !py-12"><h1 className="text-lg font-bold text-foreground">O Ciclo não faz parte do aplicativo</h1></Cartao></Pagina>;
   if (!data) return error ? <Pagina><SemDados erro={error} onTentar={() => mutate()} /></Pagina> : <SectionSkeleton />;
   if (!data.ativo) return <Pagina><AtivarCiclo hoje={hoje} onPronto={receber} /></Pagina>;
 
