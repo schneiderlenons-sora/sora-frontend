@@ -47,7 +47,7 @@ const HERO = {
   badge: 'Assistente financeira no WhatsApp',
   tituloParte1: 'Mande um áudio.',
   tituloDestaque: 'A Sora organiza',
-  tituloParte2: 'seu dinheiro.',
+  tituloParte2: 'sua vida.',
   subheadInicio: 'Gastos, cartões e contas pelo WhatsApp, com o seu banco lançando sozinho.',
   subheadDestaque: 'E ainda agenda, hábitos e tarefas',
   subheadFim: ' no mesmo lugar.',
