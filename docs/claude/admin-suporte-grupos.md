@@ -208,3 +208,7 @@ também** — `papelNoGrupo` e `administracaoDoGrupo` fazem isso.
 De passagem: o menu ⋮ do membro ficava preso no card (`animate-fade-in`) e o
 card seguinte cobria a parte de baixo do "Remover do grupo"; o card sobe pra
 `z-30` enquanto o menu está aberto.
+
+## Excluir conta apaga os arquivos (08/12/2026)
+
+O storage não sai em cascata: `lib/apagar-arquivos-conta.ts` esvazia a pasta da pessoa em `dados-arquivos` (Drive, Saúde e Agenda) e os prints dos chamados dela, antes de apagar a conta no admin. ⚠️ Se falhar, a conta não é apagada e dá pra repetir. Bucket novo com arquivo de cliente entra ali.
