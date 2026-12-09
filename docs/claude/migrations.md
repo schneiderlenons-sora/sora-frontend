@@ -112,7 +112,7 @@ sql/217_emocoes_humor.sql — rodada e testada em produção em 08/12/2026: emo�
 sql/218_pressao_arterial.sql — rodada e testada em produção em 08/12/2026: pressão arterial. 
 sql/219_compromisso_anexos.sql — rodada e testada em produção em 08/12/2026: arquivos do compromisso.
 sql/220_habito_intervalo.sql — hábito a cada X dias. A RODAR (08/12/2026). Sem ela só essa opção responde "ainda está sendo liberado".
-sql/221_metas_vida.sql — metas de vida do Grow (hábito, peso, contagem). A RODAR (09/12/2026). Sem ela a aba mostra "estão chegando".
+sql/221_metas_vida.sql — metas de vida do Grow (hábito, peso, contagem). RODADA e testada em produção (09/12/2026).
 sql/216_saude_ciclo_sintomas.sql — rodada e testada em produção em 07/12/2026: ciclo menstrual, sintomas e cuidados. Sem ela as 3 abas mostram "sendo ativada" e o resto funciona.
 sql/208_transacao_data_travada.sql — transacoes.data_travada (a reconciliação de parcelas não reescreve a linha) + trava as 4 parcelas corrigidas do PicPay do relato de 27/11. Sem ela a reconciliação segue como antes — e o "Atualizar" (180 dias) desfaria a correção.
 ```
