@@ -350,7 +350,9 @@ internet").
 - **Na landing (07/12/2026):** `components/landing/WidgetsShowcase.tsx`, SÓ em página
   que vende assinatura (`/`, `/es` e `/financas`; nesta com `comVitalicio`, que avisa
   que o vitalício não inclui). ⚠️ Nunca na `/oferta`, no `/kit` nem na lista de
-  recursos do Premium (o card vitalício a copia). Mostra as fases 3 e 4 como "Em breve".
+  recursos do Premium (o card vitalício a copia). Desde 09/12 (pedido do dono) Hoje e Hábitos
+  ficam na fileira de cima, com o desenho real; só a fase 4 continua "Em breve". ⚠️ Mudou
+  um widget de verdade = mudar o quadro dele aqui também.
   ⚠️ Quando a Apple aprovar a 1.2.0, trocar `widgets.disponivel` em `messages/*.json`
   e a entrada "Widgets no celular" de `lib/changelog.ts`.
 - **Fase 4 (não começada):** tela bloqueada, Central de Controle, atualização

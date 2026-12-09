@@ -857,8 +857,8 @@
     "ontem": "ayer"
   },
   "widgets": {
-    "titulo": "Tu dinero en la pantalla de inicio.",
-    "paragrafo": "Mira el celular y entérate de cuánto puedes gastar hoy, qué vence esta semana y cómo va tu tarjeta. Sin abrir nada.",
+    "titulo": "Tu dinero y tu día en la pantalla de inicio.",
+    "paragrafo": "Mira el celular y entérate de cuánto puedes gastar hoy, qué vence esta semana, cómo va tu tarjeta y qué tienes en tu día. Y marca un hábito como hecho sin abrir nada.",
     "esconder": "Ocultar los montos",
     "mostrar": "Mostrar los montos",
     "simbolo": "$",
@@ -909,7 +909,7 @@
     "audio": "Audio",
     "foto": "Foto",
     "emBreve": "Muy pronto",
-    "emBreveTexto": "Marca un hábito como hecho sin abrir la app, ve tu día y sigue tus metas. También en la pantalla de bloqueo.",
+    "emBreveTexto": "Sigue tus metas y el resumen del mes, y míralo todo también en la pantalla de bloqueo.",
     "nomeHabitos": "Hábitos",
     "habitos": [
       "Tomar agua",
@@ -918,8 +918,7 @@
       "Dormir temprano"
     ],
     "nomeHoje": "Hoy",
-    "hojeDia": "Viernes",
-    "hojeResumo": "3 cosas",
+    "hojeDia": "Viernes, 20 de nov.",
     "hojeItens": [
       {
         "hora": "10:00",

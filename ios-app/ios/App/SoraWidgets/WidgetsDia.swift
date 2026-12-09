@@ -278,14 +278,14 @@ private struct LinhaHoje: View {
             Text(item.titulo)
                 .font(.system(size: 13.5, weight: .semibold))
                 .strikethrough(item.feito)
-                .foregroundStyle( ? Color.secondary : Color.primary)
+                .foregroundStyle(item.feito ? Color.secondary : Color.primary)
                 .lineLimit(1)
             Spacer(minLength: 6)
             if let direita {
                 Text(direita)
                     .font(.system(size: 12.5, weight: item.hora != nil ? .bold : .medium))
                     .monospacedDigit()
-                    .foregroundStyle( ? Color.primary : Color.secondary)
+                    .foregroundStyle(item.hora != nil ? Color.primary : Color.secondary)
                     .lineLimit(1)
             }
         }
@@ -368,7 +368,7 @@ private struct LinhaHabito: View {
                 Text(h.icone).font(.system(size: 14))
                 Text(h.nome)
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle( ? Color.secondary : Color.primary)
+                    .foregroundStyle(h.feito ? Color.secondary : Color.primary)
                     .lineLimit(1)
                 Spacer(minLength: 0)
             }

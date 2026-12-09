@@ -3,18 +3,20 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import {
-  BookOpen, Camera, Check, CircleCheck, CreditCard, Droplet, Dumbbell, Eye, EyeOff, House, Mic, Minus, Moon, Plus, Wifi, Zap,
+  CalendarDays, Camera, Check, CircleCheck, CreditCard, Eye, EyeOff, House, ListChecks, Mic, Minus, Plus, Stethoscope, Wifi, Zap,
 } from 'lucide-react';
 
 // Widgets do celular na landing. A cena é a MARÉ do widget "Livre hoje": os que
-// já existem flutuam na linha d'água; os próximos estão submersos ("Em breve").
+// já existem estão no ar (a fileira de baixo, na linha d'água); os próximos estão
+// submersos ("Em breve").
 //
 // ⚠️ SÓ em página que vende plano MENSAL (/, /es, /financas). Vitalício e Kit não
 // têm widgets: nunca pôr na /oferta nem no /kit, nem na lista de recursos do
 // Premium (o card vitalício copia essa lista).
 // ⚠️ `disponivel` (messages) diz que no iPhone chega na próxima atualização:
 // trocar quando a Apple aprovar a 1.2.0.
-// ⚠️ O desenho dos 4 primeiros espelha ios-app/ios/App/SoraWidgets. Medidas em
+// ⚠️ O desenho dos 6 de cima espelha ios-app/ios/App/SoraWidgets (Hoje e Hábitos:
+// WidgetsDia.swift). Medidas em
 // `em`: o widget pequeno tem 15,8em (158 pt no iPhone) e a linha define a escala.
 
 const VERDE = '#61D17B';
@@ -70,6 +72,7 @@ const AMARELO = 'text-[#9A6200] dark:text-[#FFD24D] bg-[#9A6200]/[0.13] dark:bg-
 const CINZA = 'text-zinc-600 dark:text-zinc-300 bg-zinc-500/[0.14]';
 const CORAL = 'text-[#C8323A] dark:text-[#FF8F93] bg-[#E5484D]/[0.09] dark:bg-[#FF6B70]/[0.15]';
 const FOLHA = 'text-[#1F7A45] dark:text-[#7FE09A] bg-[#61D17B]/[0.15]';
+const TEAL = 'text-[#0F8A82] dark:text-[#3DD6C8] bg-[#0F8A82]/[0.12] dark:bg-[#3DD6C8]/[0.18]';
 const LARANJA = 'text-[#9A5B00] dark:text-[#FFC266] bg-[#F5A623]/[0.13] dark:bg-[#FFB347]/[0.15]';
 
 /** O quadro do widget, com o nome embaixo, como na tela inicial. */
@@ -104,19 +107,25 @@ function Anel({ parte, tam, traco, cor, children }: { parte: number; tam: number
 
 /** Gotas que caem da cauda: [x, y, tamanho] em em. */
 const GOTAS = [[-0.9, 20.2, 0.8], [1.1, 21.6, 0.5], [3.2, 21, 1], [-2.2, 18.2, 0.45]];
-const HABITOS = [Droplet, Dumbbell, BookOpen, Moon];
+/** Os 3 hábitos do widget pequeno: os que faltam primeiro, como no celular. */
+const HABITOS = [{ emoji: '🏋️', cor: '#F97316', nome: 1 }, { emoji: '📖', cor: '#8B5CF6', nome: 2 }, { emoji: '💧', cor: '#3B82F6', nome: 0 }];
+/** Ícone e cor de cada linha do "Hoje", pelo tipo (simboloDoTipo/corDoTipo no iPhone). */
+const HOJE_TIPOS = [{ Icone: Stethoscope, cls: TEAL }, { Icone: ListChecks, cls: AZUL }, { Icone: CalendarDays, cls: VIOLETA }];
 
 export default function WidgetsShowcase({ comVitalicio = false }: { comVitalicio?: boolean }) {
   const t = useTranslations('widgets');
   const { ref, fase, naTela } = useCena();
   const [oculto, setOculto] = useState(false);
-  const [feitos, setFeitos] = useState([true, true, false, false]);
+  const [feitos, setFeitos] = useState([false, false, true]);
   const $ = (chave: string) => (oculto ? `${t('simbolo')} ••••` : t(chave));
   const nomesHabitos = t.raw('habitos') as string[];
   const contas = t.raw('contas') as { titulo: string; sub: string; valor: string }[];
   const hoje = t.raw('hojeItens') as { hora: string; titulo: string }[];
   const nFeitos = feitos.filter(Boolean).length;
-  const ar = 'text-zinc-700 dark:text-white/80 lg:text-white';
+  // Legenda no ar (fundo claro) ou na água (verde escuro). A fileira de baixo
+  // fica na água no computador; no celular só o último widget.
+  const ar = 'text-zinc-700 dark:text-white/80';
+  const arMolha = 'text-zinc-700 dark:text-white/80 lg:text-white';
   const agua = 'text-white/90';
 
   return (
@@ -136,7 +145,7 @@ export default function WidgetsShowcase({ comVitalicio = false }: { comVitalicio
 
         <div className="relative mt-10 lg:mt-14 mx-auto w-fit grid grid-cols-2 lg:grid-cols-5 gap-x-[1.2em] lg:gap-x-[2em] gap-y-[1.4em] text-[length:min(13px,calc((100vw_-_40px)/32.8))] lg:text-[10.7px] xl:text-[12.5px] [&>*]:w-[15.8em] [&>.col-span-2]:w-auto">
           {/* A orca da logo. No celular ocupa o quadro vazio da grade; no computador salta por cima dos widgets. */}
-          <span aria-hidden className="relative order-last self-center justify-self-center !w-[12.5em] lg:absolute lg:-z-10 lg:right-[5em] lg:bottom-[calc(100%+3.4em)] lg:!w-[21em] motion-reduce:!animate-none"
+          <span aria-hidden className="relative order-last col-span-2 lg:col-span-1 self-center justify-self-center !w-[12.5em] lg:absolute lg:-z-10 lg:right-[5em] lg:bottom-[calc(100%+3.4em)] lg:!w-[21em] motion-reduce:!animate-none"
             style={{ opacity: fase === 'espera' ? 0 : 1, animation: fase === 'toca' ? 'orca-salto 1500ms cubic-bezier(.3,.6,.35,1) 250ms both' : 'none' }}>
             <span className="block aspect-[324/318] [mask:url(/landing/orca.webp)_center/contain_no-repeat] bg-[linear-gradient(160deg,#ffffff,#a9dcc6)] lg:bg-[linear-gradient(160deg,#38b184,#14694b)] lg:dark:bg-[linear-gradient(160deg,#ffffff,#a9dcc6)]" />
             {GOTAS.map(([x, y, d]) => (
@@ -202,7 +211,7 @@ export default function WidgetsShowcase({ comVitalicio = false }: { comVitalicio
             </div>
           </Widget>
 
-          <Widget nome={t('nomeCartao')} nomeCls="text-white" className="order-3 lg:order-none">
+          <Widget nome={t('nomeCartao')} nomeCls={ar} className="order-3 lg:order-none">
             <div className="h-full flex flex-col" style={{ padding: '1.6em' }}>
               <span className="flex items-center" style={{ gap: '0.7em' }}>
                 <span className={`grid place-items-center ${VIOLETA}`} style={{ width: '2.6em', height: '2.6em', borderRadius: '0.8em' }}><CreditCard size="1.4em" aria-hidden /></span>
@@ -223,6 +232,50 @@ export default function WidgetsShowcase({ comVitalicio = false }: { comVitalicio
               ))}
             </div>
           </Widget>
+
+          <Widget nome={t('nomeHabitos')} nomeCls={arMolha} className="order-3 lg:order-none lg:col-start-2">
+            <div className="h-full flex flex-col" style={{ padding: '1.4em' }}>
+              <span className="flex items-center justify-between">
+                <span className={SUAVE} style={pt(13, 600)}>{t('nomeHabitos')}</span>
+                <span className={`tabular-nums ${nFeitos === HABITOS.length ? 'text-[#1F7A45] dark:text-[#7FE09A]' : ''}`} style={pt(13, 700)}>{nFeitos}/{HABITOS.length}</span>
+              </span>
+              <div className="mt-auto flex flex-col" style={{ gap: '0.4em' }}>
+                {HABITOS.map((h, i) => (
+                  <button key={h.emoji} type="button" aria-pressed={feitos[i]} aria-label={nomesHabitos[h.nome]}
+                    onClick={() => setFeitos((f) => f.map((x, n) => (n === i ? !x : x)))}
+                    className="flex items-center text-left rounded-[0.8em] active:scale-[0.97] transition-transform focus-visible:outline-2 focus-visible:outline-[#1f8560]"
+                    style={{ gap: '0.8em', minHeight: '2.6em' }}>
+                    <span className="grid place-items-center rounded-full flex-shrink-0 text-white transition-colors"
+                      style={{ width: '2.2em', height: '2.2em', background: feitos[i] ? h.cor : 'transparent', boxShadow: feitos[i] ? 'none' : 'inset 0 0 0 0.18em rgba(120,120,128,0.45)' }}>
+                      {feitos[i] && <Check size="1.2em" strokeWidth={3.4} aria-hidden />}
+                    </span>
+                    <span aria-hidden style={pt(14)}>{h.emoji}</span>
+                    <span className={`whitespace-nowrap ${feitos[i] ? SUAVE : ''}`} style={pt(13, 600)}>{nomesHabitos[h.nome]}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </Widget>
+
+          <Widget nome={t('nomeHoje')} medio nomeCls="text-white" className="order-4 lg:order-none">
+            <div className="h-full flex flex-col" style={{ padding: '1.6em' }}>
+              <span className="flex items-center justify-between"><span style={pt(15, 700)}>{t('hojeDia')}</span><Marca /></span>
+              <div className="flex flex-col" style={{ gap: '0.7em', marginTop: '1em' }}>
+                {hoje.map((h, i) => {
+                  const { Icone, cls } = HOJE_TIPOS[i];
+                  return (
+                    <div key={h.titulo} className="flex items-center" style={{ gap: '0.9em' }}>
+                      <span className={`grid place-items-center flex-shrink-0 ${cls}`} style={{ width: '2.4em', height: '2.4em', borderRadius: '0.7em' }}>
+                        <Icone size="1.25em" strokeWidth={2.4} aria-hidden />
+                      </span>
+                      <span className="flex-1 min-w-0 truncate" style={pt(13.5, 600)}>{h.titulo}</span>
+                      <span className="tabular-nums" style={pt(12.5, 700)}>{h.hora}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </Widget>
         </div>
       </div>
 
@@ -236,39 +289,7 @@ export default function WidgetsShowcase({ comVitalicio = false }: { comVitalicio
           <p className="mt-3 lg:mt-0 max-w-[32rem] text-[17px] leading-relaxed text-white/85">{t('emBreveTexto')}</p>
         </div>
 
-        <div className="relative mt-9 mx-auto w-fit grid grid-cols-2 lg:grid-cols-6 gap-x-[1.2em] lg:gap-x-[2em] gap-y-[1.4em] text-[length:min(13px,calc((100vw_-_40px)/32.8))] lg:text-[8.9px] xl:text-[10.4px] [&>*]:w-[15.8em] [&>.col-span-2]:w-auto">
-          <Widget nome={t('nomeHabitos')} nomeCls={agua}>
-            <div className="h-full flex flex-col justify-between" style={{ padding: '1.3em 1.5em' }}>
-              <span className="flex justify-between"><span className={SUAVE} style={pt(13, 600)}>{t('nomeHabitos')}</span><span className="tabular-nums" style={pt(13, 700)}>{nFeitos}/4</span></span>
-              <div className="grid grid-cols-2 justify-items-center" style={{ gap: '0.7em' }}>
-                {HABITOS.map((Icone, i) => (
-                  <button key={i} type="button" aria-pressed={feitos[i]} aria-label={nomesHabitos[i]} onClick={() => setFeitos((f) => f.map((x, n) => (n === i ? !x : x)))}
-                    className={`rounded-full active:scale-90 transition-transform focus-visible:outline-2 focus-visible:outline-[#1f8560] ${feitos[i] ? 'text-[#1F7A45] dark:text-[#7FE09A]' : 'text-zinc-500 dark:text-zinc-400'}`}>
-                    <Anel parte={feitos[i] ? 100 : 0} tam={4.9} traco={9} cor={VERDE}>{feitos[i] ? <Check size="2.1em" strokeWidth={3} aria-hidden /> : <Icone size="2em" aria-hidden />}</Anel>
-                  </button>
-                ))}
-              </div>
-            </div>
-          </Widget>
-
-          <Widget nome={t('nomeHoje')} medio nomeCls={agua} className="order-2 lg:order-none">
-            <div className="h-full flex" style={{ padding: '1.6em', gap: '1.6em' }}>
-              <div className="flex flex-col flex-shrink-0" style={{ width: '7em' }}>
-                <span className="text-[#C8323A] dark:text-[#FF8F93]" style={pt(13, 600)}>{t('hojeDia')}</span>
-                <span style={pt(42, 600, { lineHeight: 1.1, letterSpacing: '-0.03em' })}>20</span>
-                <span className={`mt-auto ${SUAVE}`} style={pt(12)}>{t('hojeResumo')}</span>
-              </div>
-              <div className="flex-1 min-w-0 flex flex-col justify-between">
-                {hoje.map((h, i) => (
-                  <div key={h.titulo} className="flex items-center" style={{ gap: '0.9em' }}>
-                    <span className="rounded-full flex-shrink-0" style={{ width: '0.4em', height: '3.2em', background: [VERDE, '#5B9DF5', '#F2A900'][i] }} aria-hidden />
-                    <span className="min-w-0"><span className="block whitespace-nowrap" style={pt(13.5, 600)}>{h.titulo}</span><span className={`block ${SUAVE}`} style={pt(11.5)}>{h.hora}</span></span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </Widget>
-
+        <div className="relative mt-9 mx-auto w-fit grid grid-cols-2 lg:grid-cols-3 gap-x-[1.2em] lg:gap-x-[2em] gap-y-[1.4em] text-[length:min(13px,calc((100vw_-_40px)/32.8))] lg:text-[10.7px] xl:text-[12.5px] [&>*]:w-[15.8em] [&>.col-span-2]:w-auto">
           <Widget nome={t('nomeMeta')} nomeCls={agua}>
             <div className="h-full flex flex-col items-center justify-between text-center" style={{ padding: '1.4em' }}>
               <Anel parte={68} tam={8.6} traco={10} cor={VERDE}><span className="tabular-nums" style={pt(20, 700)}>68%</span></Anel>
@@ -276,7 +297,7 @@ export default function WidgetsShowcase({ comVitalicio = false }: { comVitalicio
             </div>
           </Widget>
 
-          <Widget nome={t('nomeMes')} nomeCls={agua} className="order-3 lg:order-none">
+          <Widget nome={t('nomeMes')} nomeCls={agua}>
             <div className="h-full flex flex-col" style={{ padding: '1.6em' }}>
               <span className={SUAVE} style={pt(12)}>{t('sobrou')}</span>
               <span className="tabular-nums whitespace-nowrap" style={pt(23, 700, { letterSpacing: '-0.02em' })}>{$('sobrouValor')}</span>
@@ -291,7 +312,7 @@ export default function WidgetsShowcase({ comVitalicio = false }: { comVitalicio
             </div>
           </Widget>
 
-          <Widget nome={t('nomeBloqueada')} vidro nomeCls={agua} className="order-3 lg:order-none">
+          <Widget nome={t('nomeBloqueada')} vidro nomeCls={agua} className="col-span-2 justify-self-center !w-[15.8em] lg:col-span-1">
             <div className="h-full flex flex-col items-center justify-between text-center" style={{ padding: '1.5em 1.2em' }}>
               <span><span className="block text-white/85" style={pt(11.5, 600)}>{t('bloqueadaData')}</span><span className="block tabular-nums" style={pt(40, 600, { lineHeight: 1.05, letterSpacing: '-0.03em' })}>9:41</span></span>
               <span className="flex items-center text-left" style={{ gap: '0.8em' }}>

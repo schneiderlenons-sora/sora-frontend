@@ -861,8 +861,8 @@
     "ontem": "ontem"
   },
   "widgets": {
-    "titulo": "Seu dinheiro na tela inicial.",
-    "paragrafo": "Olhe para o celular e saiba quanto dá para gastar hoje, o que vence na semana e como está a fatura. Sem abrir nada.",
+    "titulo": "Seu dinheiro e o seu dia na tela inicial.",
+    "paragrafo": "Olhe para o celular e saiba quanto dá para gastar hoje, o que vence na semana, como está a fatura e o que tem no seu dia. E marque um hábito como feito sem abrir nada.",
     "esconder": "Esconder os valores",
     "mostrar": "Mostrar os valores",
     "simbolo": "R$",
@@ -913,7 +913,7 @@
     "audio": "Áudio",
     "foto": "Foto",
     "emBreve": "Em breve",
-    "emBreveTexto": "Marque um hábito como feito sem abrir o app, veja o seu dia e acompanhe suas metas. Também na tela bloqueada.",
+    "emBreveTexto": "Acompanhe suas metas e o resumo do mês, e veja tudo isso também na tela bloqueada.",
     "nomeHabitos": "Hábitos",
     "habitos": [
       "Beber água",
@@ -922,8 +922,7 @@
       "Dormir cedo"
     ],
     "nomeHoje": "Hoje",
-    "hojeDia": "Sexta",
-    "hojeResumo": "3 itens",
+    "hojeDia": "Sexta, 20 de nov.",
     "hojeItens": [
       {
         "hora": "10:00",
