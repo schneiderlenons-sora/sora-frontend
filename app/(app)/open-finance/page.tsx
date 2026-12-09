@@ -12,8 +12,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import AbaBloqueada, { vePaywallCompleto } from '@/components/planos/AbaBloqueada';
-import { podeVerOpenFinance } from '@/lib/open-finance-access';
-import { limiteConexoesOf, PLANO_LABEL } from '@/lib/plans';
+import { podeVerOpenFinance, naAllowlistOpenFinance } from '@/lib/open-finance-access';
+import { limiteConexoesOf, limiteDe, PLANO_LABEL } from '@/lib/plans';
 import { isAdminEmail } from '@/lib/admin';
 import { api } from '@/lib/api';
 import IconeMarca from '@/components/ui/IconeMarca';
@@ -171,10 +171,15 @@ export default function OpenFinancePage() {
   // Conexões são limitadas por plano (≠ contas, que no Premium são ilimitadas).
   // Franquia do plano + conexões contratadas à parte (R$6/mês cada). O vitalício
   // não tem franquia, então o limite dele é só o que ele paga.
-  const limiteConexoes = limiteConexoesOf(plano, {
-    vitalicio: perfil?.vitalicio,
-    conexoesPagas: perfil?.of_conexoes_pagas,
-  });
+  // A lista de acesso entra com o limite do Premium, seja qual for o plano:
+  // espelho do backend (config/openFinanceAccess.js). Sem isso a conta de
+  // testes (vitalícia, a da revisão da Apple) via o botão de conectar travado.
+  const limiteConexoes = naAllowlistOpenFinance(perfil?.email, phone)
+    ? limiteDe('premium', 'conexoes_of')
+    : limiteConexoesOf(plano, {
+      vitalicio: perfil?.vitalicio,
+      conexoesPagas: perfil?.of_conexoes_pagas,
+    });
 
   const [conexoes, setConexoes] = useState<Conexao[]>([]);
   /** Conexão além do direito do plano (migration 179). `null` = em dia, ou o
