@@ -1,7 +1,7 @@
 'use client';
 
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { CalendarClock, CalendarDays, CreditCard, FolderOpen, HeartPulse, Landmark, LineChart, ListTodo } from 'lucide-react';
+import { ArrowRight, CalendarClock, CalendarDays, CreditCard, FolderOpen, HeartPulse, Landmark, LineChart, ListTodo } from 'lucide-react';
 
 // O ícone vai pelo NOME: a página é do servidor e não pode passar componente
 // (função) pra um componente do navegador.
@@ -22,6 +22,19 @@ export default function BlocoAbas({ id, titulo, sub, abas }: { id: string; titul
   const [ativa, setAtiva] = useState(0);
   const base = useId();
   const botoes = useRef<(HTMLButtonElement | null)[]>([]);
+  const topo = useRef<HTMLDivElement>(null);
+
+  // Troca pela navegação de BAIXO: volta pro começo da aba nova (logo abaixo
+  // do menu fixo), senão a pessoa cairia no meio dela.
+  const irPara = (i: number) => {
+    setAtiva(i);
+    const el = topo.current;
+    if (el) {
+      const reduz = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 72, behavior: reduz ? 'auto' : 'smooth' });
+    }
+  };
+  const proxima = (ativa + 1) % abas.length;
 
   const teclas = (e: KeyboardEvent) => {
     const passo = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
@@ -40,8 +53,12 @@ export default function BlocoAbas({ id, titulo, sub, abas }: { id: string; titul
       </div>
 
       {/* Abas: grudam embaixo do menu enquanto a seção da aba passa */}
-      <div className="sticky top-[64px] z-20 mt-8 py-3 bg-white/85 backdrop-blur-xl dark:bg-[#0a0a0a]/85">
+      <div ref={topo} className="sticky top-[64px] z-20 mt-8 py-3 bg-white/85 backdrop-blur-xl dark:bg-[#0a0a0a]/85">
         <div className="max-w-6xl mx-auto px-5 sm:px-8">
+          {/* No celular a pessoa passava direto sem notar as outras abas: diz onde está */}
+          <p className="mb-2 text-[13px] font-medium text-zinc-500 dark:text-white/50" aria-hidden>
+            {ativa + 1} de {abas.length} · toque pra ver os outros
+          </p>
           <div role="tablist" aria-label={titulo} onKeyDown={teclas}
                className="grid gap-1 p-1 rounded-2xl bg-zinc-100 dark:bg-white/[0.06] sm:inline-grid"
                style={{ gridTemplateColumns: `repeat(${abas.length}, minmax(0, 1fr))` }}>
@@ -66,10 +83,33 @@ export default function BlocoAbas({ id, titulo, sub, abas }: { id: string; titul
 
       {abas.map(({ conteudo }, i) => (
         <div key={i} role="tabpanel" id={`${base}-painel-${i}`} aria-labelledby={`${base}-aba-${i}`} hidden={i !== ativa}
-             className="[&>section]:border-t-0! [&>section]:pt-8! lg:[&>section]:pt-12!">
+             className="[&>section]:border-t-0! [&>section]:pt-8! lg:[&>section]:pt-12! [&>section]:pb-10! lg:[&>section]:pb-14!">
           {conteudo}
         </div>
       ))}
+
+      {/* As mesmas opções no FIM da aba: quem rolou até aqui vê que tem mais */}
+      <nav aria-label={`Outras partes: ${titulo}`} className="max-w-6xl mx-auto px-5 sm:px-8 pb-20 lg:pb-28">
+        <div className="rounded-3xl border border-zinc-200 bg-zinc-50 p-4 sm:p-5 dark:border-white/[0.08] dark:bg-white/[0.02]">
+          <p className="px-1 text-[14px] font-semibold text-zinc-900 dark:text-white">Veja também</p>
+          <div className={`mt-3 grid gap-2 ${['', '', 'sm:grid-cols-2', 'sm:grid-cols-3', 'sm:grid-cols-4'][Math.min(4, abas.length - 1)]}`}>
+            {[proxima, ...abas.map((_, i) => i).filter((i) => i !== ativa && i !== proxima)].map((i) => {
+              const Icone = ICONES[abas[i].icone];
+              const destaque = i === proxima;
+              return (
+                <button key={i} type="button" onClick={() => irPara(i)}
+                        className={`min-h-[52px] flex items-center gap-3 px-4 rounded-2xl text-left text-[15px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#61ce70] ${destaque
+                          ? 'bg-[#61ce70] text-[#0B3D21] hover:bg-[#56c065]'
+                          : 'bg-white text-zinc-800 border border-zinc-200 hover:bg-zinc-100 dark:bg-white/[0.04] dark:text-white/85 dark:border-white/10 dark:hover:bg-white/[0.08]'}`}>
+                  <Icone size={18} aria-hidden className={destaque ? '' : 'text-[#1F7A45] dark:text-[#7FE09A]'} />
+                  <span className="flex-1">{destaque ? `Próximo: ${abas[i].rotulo}` : abas[i].rotulo}</span>
+                  {destaque && <ArrowRight size={17} aria-hidden />}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </nav>
     </section>
   );
 }
