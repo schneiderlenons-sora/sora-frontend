@@ -2,6 +2,7 @@
 
 import { useState, useCallback, useMemo } from 'react';
 import dynamic from 'next/dynamic';
+import Link from 'next/link';
 import { useAuth } from '@/contexts/AuthContext';
 import { api } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
@@ -11,7 +12,7 @@ import PermissaoGuard from '@/components/ui/PermissaoGuard';
 import ContaDebitoSelect from '@/components/ui/ContaDebitoSelect';
 import {
   Plus, Sparkles, Pencil, Trash2, ArrowUpRight, ArrowDownLeft,
-  AlertCircle, Loader2, Check, X as XIcon, Flag, Calendar, Target as TargetIcon, TrendingUp as TrendingUpIcon, Shield as ShieldIcon } from 'lucide-react';
+  AlertCircle, Loader2, Check, X as XIcon, Flag, Calendar, Target as TargetIcon, TrendingUp as TrendingUpIcon, Shield as ShieldIcon, Trophy } from 'lucide-react';
 import { useDinheiro, useSimboloMoeda, useMoedaBase } from '@/lib/moeda-base';
 import { valorDasUnidades, textoDasUnidades } from '@/lib/moeda';
 // recharts sob demanda: fora do bundle inicial da página.
@@ -145,6 +146,10 @@ export default function MetasClient({ phoneInicial, initialMetas }: { phoneInici
               <p className="text-muted-foreground text-sm mt-2 max-w-md">
                 Acompanhe a evolução, aplique ou resgate quando precisar.
               </p>
+              {/* Metas que não são de dinheiro moram no Grow (migration 221). */}
+              <Link href="/grow/metas" className="inline-flex items-center gap-1.5 min-h-[32px] mt-2 text-xs font-semibold text-primary hover:underline underline-offset-2">
+                <Trophy size={13} aria-hidden /> Treino, peso, leitura: crie metas de vida no Grow
+              </Link>
             </div>
             <PermissaoGuard>
               <button onClick={() => { setEdicao(null); setNovaOpen(true); }}

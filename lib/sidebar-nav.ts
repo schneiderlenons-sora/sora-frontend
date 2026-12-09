@@ -153,6 +153,8 @@ export const GRUPOS: GrupoNav[] = [
         id: 'rotina', titulo: 'Rotina', tom: '#DDD6FE',
         itens: [
           { href: '/grow/habitos',   label: 'Hábitos',   icone: 'Target' },
+          // Metas que não são de dinheiro (221): treino pelo hábito, peso, contagem.
+          { href: '/grow/metas',     label: 'Metas de vida', icone: 'Trophy' },
           { href: '/grow/tarefas',   label: 'Tarefas',   icone: 'ListChecks' },
           { href: '/grow/agenda',    label: 'Agenda',    icone: 'CalendarDays', gate: 'grow_agenda', badge: 'Básico' },
           // ⚠️ Direto no PAINEL de cada um, não no índice (/grow/estudos,

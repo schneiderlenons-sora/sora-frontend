@@ -602,3 +602,14 @@ Migration 220: `habitos.intervalo_dias` (2 a 365; NULL = dias da semana, como se
 - `intervalo_desde` só nasce quando a data é escolhida na EDIÇÃO: marcações anteriores deixam de empurrar a próxima.
 - WhatsApp: "novo hábito trocar o filtro a cada 15 dias" (também quinzenal, mensal, "de 10 em 10 dias"); "novo hábito …" vai direto ao Grow, sem IA.
 - ⚠️ **Em aberto:** `habitos.horario_lembrete` (o "Lembrete no WhatsApp" de cada hábito) não é lido por nenhum cron. Só o lembrete geral de Gerenciar envia.
+
+## Metas de vida (09/12/2026, pedido da Tatiane)
+
+Grow → **Metas de vida** (`app/(app)/grow/metas`): metas que não são de dinheiro. Migration **221** (`metas_vida`, dado da PESSOA). As de dinheiro continuam em Finanças → Metas (link nos dois sentidos).
+- 3 tipos: **hábito** (conta os dias marcados desde `inicio`; "Desde o começo" usa o 1º registro), **peso** (de `peso_inicial` até `alvo` kg, pelo último registro de `pesos` feito DEPOIS do início) e **contagem** (soma à mão; `base` = o que já tinha, fora do ritmo).
+- ⚠️ O cálculo é SÓ do backend (`services/metaVida.js`, `eval:meta-vida`, 19 mil casos): o painel recebe `progresso` pronto, sem porte. Ritmo só depois de 7 dias (peso: 14); previsão nunca é hoje; 100% só quando alcança.
+- `concluida_em` é gravada na 1ª vez que chega (`acabouDeConcluir` dispara o confete uma vez). Mudar alvo, início ou hábito na edição, ou desfazer a soma, reabre.
+- Rotas em `routes/grow.js` (`/metas-vida`, `/opcoes`, `/:id/progresso`): o hábito é contado com `count`, nunca baixando linhas (limite de 1000). Sem a 221: lista vazia com `indisponivel` e 503 nas escritas.
+- ⚠️ **Peso é Saúde:** criar meta de peso exige Premium/Platinum (`temGrowPremium`); no app Android o tipo e os cards de peso somem (`semAndroid` da Saúde); a aba está em `ROTAS_SEM_PIXEL`. O ritmo do peso só descreve, nunca opina (sem conselho de saúde).
+- "Resetar conta" com o Grow apaga as metas (`routes/users.js`); excluir a conta apaga por cascata.
+- Ideias que ficaram de fora: meta ligada a Leituras/Estudos, aviso no WhatsApp ao marcar o hábito ("124 de 300").

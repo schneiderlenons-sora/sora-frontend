@@ -5,7 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import {
   LayoutDashboard, BarChart2, Landmark, CreditCard,
   Tag, Target, TrendingUp, Settings, LogOut, Menu, X, Users, ArrowLeftRight,
-  Flag, Download, Receipt, Briefcase,
+  Flag, Download, Receipt, Briefcase, Trophy,
   Heart, ListChecks, Home as HomeIcon, Activity, GraduationCap, Sparkles, Zap,
   MessageCircle, HelpCircle, CalendarDays, ChevronDown, Lock,
   Beaker, ArrowLeft, Wallet, Rocket, Check, Gift,
@@ -123,7 +123,7 @@ const ICONES_APP: Record<string, IconeLucide> = {
   Receipt, Flag, Target, BarChart2, Tag, TrendingUp, Percent, ListChecks,
   CalendarDays, GraduationCap, Activity, Heart, Home: HomeIcon, Plane,
   Clapperboard, BookOpen, Users, Zap, Bug, Palette, Gift, Lightbulb, Share2,
-  Megaphone, Shield, CalendarClock, Sparkles, MessageCircle, Bot, LayoutGrid,
+  Megaphone, Shield, CalendarClock, Sparkles, MessageCircle, Bot, LayoutGrid, Trophy,
 };
 
 const ICONES_NEGOCIOS: Record<string, IconeLucide> = {

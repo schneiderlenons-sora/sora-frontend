@@ -7,7 +7,7 @@
 // (components/analytics/GuardaSaude.tsx) quando a atual já tem pixel.
 import { MARCA_APP_IOS } from './app-ios';
 
-export const ROTAS_SEM_PIXEL = ['/grow/saude', '/grow/bem-estar'];
+export const ROTAS_SEM_PIXEL = ['/grow/saude', '/grow/bem-estar', '/grow/metas'];
 export const rotaSemPixel = (p: string | null | undefined) => ROTAS_SEM_PIXEL.some((r) => !!p?.startsWith(r));
 
 /** Condição em JS puro, checada DENTRO de cada script. Marca a página como "tem pixel". */

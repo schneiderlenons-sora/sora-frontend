@@ -190,4 +190,10 @@ export const CHANGELOG: NovidadeEntry[] = [
     titulo: 'Hábitos a cada 10, 15 ou 30 dias',
     descricao: 'Nem todo hábito é de toda semana. Ao criar ou editar um hábito, escolha "A cada X dias" e o intervalo que quiser, até 365. A conta recomeça no dia em que você marca como feito, e a Sora mostra quando é a próxima vez. No WhatsApp: "novo hábito trocar o filtro a cada 15 dias".',
   },
+  {
+    versao: '1.30',
+    data: '2026-12-09',
+    titulo: 'Metas de vida, além do dinheiro',
+    descricao: 'Em Grow, Metas de vida: "300 dias de treino" conta sozinha pelo seu hábito, "emagrecer 10 kg" anda a cada pesagem e "ler 24 livros" você soma com um toque. Com prazo, a Sora mostra se você está no ritmo pra chegar lá.',
+  },
 ];

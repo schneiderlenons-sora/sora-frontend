@@ -12,6 +12,7 @@ import type {
 } from '@/lib/lancamentos';
 import type { CategoriaPropria } from '@/lib/categorias-negocio';
 import type { RegistroPeso } from '@/lib/peso';
+import type { MetaVida, OpcoesMetaVida, TipoMetaVida } from '@/lib/metas-vida';
 import type { Funcionario } from '@/lib/funcionarios';
 import type { Frequencia } from '@/lib/frequencia-recorrencia';
 import type { DivisaoPedido, AcertoDivisao } from '@/lib/divisao';
@@ -1125,6 +1126,19 @@ export const api = {
         req<{ ok: boolean }>(`/api/grow/habitos/reordenar`, { method: 'POST', body: JSON.stringify({ phone, ordens }) }),
       lembrete: (phone: string, body: { ativo: boolean; horario?: string | null }) =>
         req<{ ok: boolean; lembrete: { ativo: boolean; horario: string | null } }>(`/api/grow/habitos/lembrete`, { method: 'POST', body: JSON.stringify({ phone, ...body }) }),
+    },
+
+    // Metas de vida (migration 221): o progresso vem pronto do servidor.
+    metasVida: {
+      listar: () => req<{ metas: MetaVida[]; podePeso?: boolean; indisponivel?: boolean }>('/api/grow/metas-vida'),
+      opcoes: () => req<OpcoesMetaVida>('/api/grow/metas-vida/opcoes'),
+      criar: (body: { tipo: TipoMetaVida; titulo: string; alvo: number; icone?: string | null; cor?: string | null; unidade?: string | null; habito_id?: string; peso_inicial?: number; atual?: number; inicio?: string; prazo?: string | null; registrar_peso?: boolean }) =>
+        req<MetaVida>('/api/grow/metas-vida', { method: 'POST', body: JSON.stringify(body) }),
+      editar: (id: string, body: Partial<{ titulo: string; alvo: number; icone: string | null; cor: string | null; unidade: string | null; habito_id: string; peso_inicial: number; inicio: string; prazo: string | null }>) =>
+        req<MetaVida>(`/api/grow/metas-vida/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+      progresso: (id: string, delta: number) =>
+        req<MetaVida>(`/api/grow/metas-vida/${id}/progresso`, { method: 'POST', body: JSON.stringify({ delta }) }),
+      apagar: (id: string) => req<{ ok: boolean }>(`/api/grow/metas-vida/${id}`, { method: 'DELETE' }),
     },
 
     tarefas: {
