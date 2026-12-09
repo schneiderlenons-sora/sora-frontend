@@ -15,7 +15,8 @@ type Resposta = { pergunta: string; texto: string; linhas: { nome: string; valor
 const IAS = [{ nome: 'ChatGPT', logo: '/landing/chatgpt.png' }, { nome: 'Claude', logo: '/brands/claude.png' }];
 const FOCO = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1f8560]';
 
-export default function AssistentesShowcase({ nota = 'planos' }: { nota?: 'planos' | 'vitalicio' | 'completa' }) {
+// paragrafoKey: a / usa outra frase (pedido do dono, 09/12); /es e /copia seguem com a de sempre.
+export default function AssistentesShowcase({ nota = 'planos', paragrafoKey = 'paragrafo' }: { nota?: 'planos' | 'vitalicio' | 'completa'; paragrafoKey?: 'paragrafo' | 'paragrafoEspecializada' }) {
   const t = useTranslations('assistentes');
   const [ia, setIa] = useState(0);
   const [qual, setQual] = useState(0);
@@ -27,7 +28,7 @@ export default function AssistentesShowcase({ nota = 'planos' }: { nota?: 'plano
       <div className="max-w-6xl mx-auto px-5 sm:px-8 grid lg:grid-cols-[0.82fr_1fr] gap-10 lg:gap-16 items-center">
         <div>
           <h2 className="text-[34px] sm:text-5xl font-bold leading-[1.05] tracking-[-0.035em] text-balance text-zinc-900 dark:text-white">{t('titulo')}</h2>
-          <p className="mt-5 text-lg leading-relaxed text-zinc-600 dark:text-white/65 max-w-[32rem]">{t('paragrafo')}</p>
+          <p className="mt-5 text-lg leading-relaxed text-zinc-600 dark:text-white/65 max-w-[32rem]">{t(paragrafoKey)}</p>
 
           <p id="ia-perguntas" className="mt-8 text-[15px] font-semibold text-zinc-900 dark:text-white">{t('experimente')}</p>
           <div role="group" aria-labelledby="ia-perguntas" className="mt-3 flex flex-col border-y border-zinc-200 dark:border-white/10 divide-y divide-zinc-200 dark:divide-white/10">

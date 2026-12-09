@@ -24,6 +24,8 @@ import WidgetsShowcase from '@/components/landing/WidgetsShowcase';
 import SoraLabs        from '@/components/landing/SoraLabs';
 import SocialProof     from '@/components/landing/SocialProof';
 import AssistentesShowcase from '@/components/landing/AssistentesShowcase';
+import AgentesShowcase from '@/components/landing/AgentesShowcase';
+import BlocoAbas from '@/components/landing/sora/BlocoAbas';
 import Pricing         from '@/components/landing/Pricing';
 import CtaPlanos       from '@/components/landing/CtaPlanos';
 import Faq             from '@/components/landing/Faq';
@@ -65,13 +67,11 @@ export default function LandingPrincipal() {
       <AgendaChat />
       <GoogleAgendaShowcase />
       <HabitosSaude />
-      <AssistentesShowcase />
+      <AssistentesShowcase paragrafoKey="paragrafoEspecializada" />
       <CtaPlanos fraseKey="comecarAgora" />
       {/* Seções com imagens/descrição (Clareza total → Wrapped) ANTES de Recursos */}
       <Showcase semCompartilhada />
       <CompartilhadaResumo />
-      <WrappedShowcase />
-      <CtaPlanos fraseKey="queroWrapped" />
       {/* Negócios vem logo após o bloco Wrapped/Gestão Compartilhada (decisão
           do dono): o visitante já viu o lado pessoal/compartilhado; aqui a
           Sora mostra que também cuida do negócio. CTA próprio em seguida. */}
@@ -83,8 +83,16 @@ export default function LandingPrincipal() {
       <WidgetsShowcase todosDisponiveis />
       <SocialProof />
       <CtaPlanos fraseKey="queroParticipar" />
-      <SoraLabs />
       <Pricing vitalicio={false} esperaLista={esperaLista} />
+      {/* Wrapped, Agentes e Sora Labs viraram um bloco só, com abas, depois
+          dos planos (pedido do dono, 09/12): são extras, não o motivo de assinar. */}
+      <BlocoAbas id="mais" titulo="E ainda tem mais."
+        sub="Seu mês resumido num story, agentes que avisam antes de virar problema e conteúdo novo todo mês no Sora Labs."
+        abas={[
+          { rotulo: 'Sora Wrapped', icone: 'Sparkles', conteudo: <WrappedShowcase /> },
+          { rotulo: 'Agentes', icone: 'Bot', conteudo: <AgentesShowcase /> },
+          { rotulo: 'Sora Labs', icone: 'FlaskConical', conteudo: <SoraLabs /> },
+        ]} />
       {/* Depois dos planos (pedido do dono, 09/12): quem já viu o preço vê o capricho */}
       <Personalizacao />
       <MobileShowcase />

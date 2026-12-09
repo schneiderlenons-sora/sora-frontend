@@ -1018,6 +1018,7 @@
   "assistentes": {
     "titulo": "Pregunta por tu dinero en ChatGPT o en Claude.",
     "paragrafo": "Conecta Sora a la IA que ya usas. Responde con los números de tu cuenta, no con consejos genéricos.",
+    "paragrafoEspecializada": "¿Quieres una respuesta más especializada que la de nuestra IA de WhatsApp? Conecta Sora a la IA que ya usas. Responde con los números de tu cuenta y traza los mejores planes financieros para ti.",
     "experimente": "Elige una pregunta",
     "escolha": "Elige la IA",
     "fonte": "Datos de Sora",

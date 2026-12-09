@@ -1,11 +1,11 @@
 'use client';
 
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { CalendarClock, CalendarDays, CreditCard, FolderOpen, HeartPulse, Landmark, LineChart, ListTodo } from 'lucide-react';
+import { Bot, CalendarClock, CalendarDays, CreditCard, FlaskConical, FolderOpen, HeartPulse, Landmark, LineChart, ListTodo, Sparkles } from 'lucide-react';
 
 // O ícone vai pelo NOME: a página é do servidor e não pode passar componente
 // (função) pra um componente do navegador.
-const ICONES = { CalendarClock, CalendarDays, CreditCard, FolderOpen, HeartPulse, Landmark, LineChart, ListTodo };
+const ICONES = { Bot, CalendarClock, CalendarDays, CreditCard, FlaskConical, FolderOpen, HeartPulse, Landmark, LineChart, ListTodo, Sparkles };
 
 // Junta várias seções da landing num bloco com abas: o visitante vê UMA por
 // vez em vez de rolar por todas. As seções continuam as mesmas da landing
