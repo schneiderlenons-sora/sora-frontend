@@ -34,14 +34,14 @@ export default function BlocoAbas({ id, titulo, sub, abas }: { id: string; titul
 
   return (
     <section id={id} className="relative scroll-mt-20 pt-20 lg:pt-28 border-t border-zinc-200/50 dark:border-white/[0.04]">
-      <div className="max-w-6xl mx-auto px-5 sm:px-8">
-        <h2 className="max-w-2xl text-4xl sm:text-5xl font-bold leading-[1.05] tracking-[-0.03em] text-zinc-900 dark:text-white">{titulo}</h2>
-        <p className="mt-5 max-w-2xl text-lg leading-relaxed text-zinc-600 dark:text-white/60">{sub}</p>
+      <div className="max-w-6xl mx-auto px-5 sm:px-8 text-center lg:text-left">
+        <h2 className="max-w-2xl mx-auto lg:mx-0 text-4xl sm:text-5xl font-bold leading-[1.05] tracking-[-0.03em] text-zinc-900 dark:text-white">{titulo}</h2>
+        <p className="mt-5 max-w-2xl mx-auto lg:mx-0 text-lg leading-relaxed text-zinc-600 dark:text-white/60">{sub}</p>
       </div>
 
       {/* Abas: grudam embaixo do menu enquanto a seção da aba passa */}
       <div className="sticky top-[64px] z-20 mt-8 py-3 bg-white/85 backdrop-blur-xl dark:bg-[#0a0a0a]/85">
-        <div className="max-w-6xl mx-auto px-5 sm:px-8">
+        <div className="max-w-6xl mx-auto px-5 sm:px-8 text-center lg:text-left">
           {/* No celular a pessoa passava direto sem notar as outras abas: diz onde está */}
           <p className="mb-2 text-[13px] font-medium text-zinc-500 dark:text-white/50" aria-hidden>
             {ativa + 1} de {abas.length} · toque pra ver os outros

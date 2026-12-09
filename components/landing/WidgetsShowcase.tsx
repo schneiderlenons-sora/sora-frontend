@@ -137,9 +137,9 @@ export default function WidgetsShowcase({ comVitalicio = false, todosDisponiveis
 
       {/* ── No ar: o que já existe ── */}
       <div className="relative z-10 pt-20 lg:pt-28">
-        <div className="px-5 mx-auto sm:px-0 sm:w-[427px] lg:w-[931px] xl:w-[1088px]">
-          <h2 className="max-w-[17ch] text-balance text-[34px] sm:text-5xl lg:text-6xl font-bold leading-[1.04] tracking-[-0.035em] text-zinc-900 dark:text-white">{t('titulo')}</h2>
-          <p className="mt-5 max-w-[34rem] text-lg leading-relaxed text-zinc-700 dark:text-white/70">{t('paragrafo')}</p>
+        <div className="px-5 mx-auto sm:px-0 sm:w-[427px] lg:w-[931px] xl:w-[1088px] text-center lg:text-left">
+          <h2 className="max-w-[17ch] mx-auto lg:mx-0 text-balance text-[34px] sm:text-5xl lg:text-6xl font-bold leading-[1.04] tracking-[-0.035em] text-zinc-900 dark:text-white">{t('titulo')}</h2>
+          <p className="mt-5 max-w-[34rem] mx-auto lg:mx-0 text-lg leading-relaxed text-zinc-700 dark:text-white/70">{t('paragrafo')}</p>
           <button type="button" onClick={() => setOculto((v) => !v)}
             className="mt-6 inline-flex items-center gap-2 min-h-[44px] px-5 rounded-full text-[15px] font-semibold bg-zinc-900 text-white dark:bg-white dark:text-zinc-900 active:scale-[0.97] transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1f8560]">
             {oculto ? <Eye size={17} aria-hidden /> : <EyeOff size={17} aria-hidden />} {oculto ? t('mostrar') : t('esconder')}

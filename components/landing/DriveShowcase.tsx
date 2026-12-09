@@ -79,7 +79,7 @@ export default function DriveShowcase() {
         {/* ---------- LINHA A: intro + chat salvar + Meu Drive ---------- */}
         <div className="grid lg:grid-cols-2 gap-10 lg:gap-14 items-center">
           {/* esquerda */}
-          <div>
+          <div className="text-center lg:text-left">
             <span className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-[13px] font-bold text-white shadow-sm"
                   style={{ background: `linear-gradient(135deg, ${BRAND}, ${BRAND_DARK})` }}>
               <Folder size={16} /> {t('badge')}
@@ -87,10 +87,10 @@ export default function DriveShowcase() {
             <h2 className="mt-6 text-4xl sm:text-5xl font-bold leading-[1.05] tracking-[-0.03em] text-zinc-900 dark:text-white">
               {t('tituloL1')}<br className="hidden sm:block" /> {t('tituloL2')}
             </h2>
-            <p className="mt-5 text-lg text-zinc-600 dark:text-white/60 leading-relaxed max-w-md">
+            <p className="mt-5 text-lg text-zinc-600 dark:text-white/60 leading-relaxed max-w-md mx-auto lg:mx-0">
               {t('desc')}
             </p>
-            <ul className="mt-8 space-y-3">
+            <ul className="mt-8 space-y-3 flex flex-col items-center lg:items-start">
               {PILLS.map((t) => (
                 <li key={t} className="flex items-center gap-3 w-fit pl-2 pr-5 py-2 rounded-full bg-zinc-50 dark:bg-white/[0.04] border border-zinc-200/70 dark:border-white/[0.08]">
                   <span className="w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0" style={{ background: `linear-gradient(135deg, ${BRAND}, ${BRAND_DARK})` }}>

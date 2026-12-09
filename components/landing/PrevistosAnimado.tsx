@@ -132,17 +132,17 @@ export default function PrevistosAnimado() {
   return (
     <section className="relative py-24 lg:py-32 border-t border-zinc-200/50 dark:border-white/[0.04]">
       <div className="relative max-w-6xl mx-auto px-5 sm:px-8 grid lg:grid-cols-[1fr_minmax(0,500px)] gap-12 lg:gap-16 items-center">
-        <div>
+        <div className="text-center lg:text-left">
           <p className="text-[11px] font-bold tracking-[0.25em] uppercase text-zinc-500 dark:text-white/40 mb-4">Previstos do mês</p>
           <h2 className="text-3xl sm:text-4xl lg:text-5xl font-bold leading-[1.08] tracking-[-0.03em] text-zinc-900 dark:text-white text-balance">
             Saiba hoje quanto vai sobrar no fim do mês.
           </h2>
-          <p className="mt-5 text-base lg:text-lg leading-relaxed text-zinc-600 dark:text-white/60 max-w-xl">
+          <p className="mt-5 text-base lg:text-lg leading-relaxed text-zinc-600 dark:text-white/60 max-w-xl mx-auto lg:mx-0">
             Gastos e receitas, fixos ou variáveis, num lugar só. A Sora soma tudo e mostra o resultado antes de o mês acabar.
           </p>
-          <ul className="mt-8 space-y-5">
+          <ul className="mt-8 space-y-6 lg:space-y-5 max-w-md mx-auto lg:mx-0">
             {pontos.map(({ Icone, t, d }) => (
-              <li key={t} className="flex gap-4">
+              <li key={t} className="flex flex-col items-center gap-2 lg:flex-row lg:items-start lg:gap-4">
                 <span className="grid place-items-center shrink-0 w-10 h-10 rounded-2xl bg-[#61ce70]/15">
                   <Icone size={18} className="text-[#1F7A45] dark:text-[#7FE09A]" aria-hidden />
                 </span>
@@ -156,7 +156,7 @@ export default function PrevistosAnimado() {
         </div>
 
         {/* ── O "aplicativo": como a aba aparece na Sora ── */}
-        <div ref={ref} role="img" aria-label="Exemplo da aba Previstos: fecha o mês em R$ 4.641,70, com salário e freelas a entrar e aluguel, academia, internet, streaming, luz e água a sair."
+        <div ref={ref} role="img" aria-label="Exemplo da aba Previstos: fecha o mês em R$ 5.484,20, com salário e freelas a entrar e aluguel, academia, internet, streaming, luz e água a sair."
              className="rounded-[28px] p-4 sm:p-5 bg-zinc-50 ring-1 ring-zinc-200 shadow-[0_30px_80px_-40px_rgba(15,23,42,0.35)] dark:bg-zinc-900 dark:ring-white/10">
           <div className="rounded-3xl bg-white p-5 ring-1 ring-zinc-200/70 dark:bg-white/[0.03] dark:ring-white/[0.06]">
             <div className="flex items-center justify-between">

@@ -57,17 +57,17 @@ export default function CompartilhadaResumo() {
   return (
     <section className="relative py-24 lg:py-32 border-t border-zinc-200/50 dark:border-white/[0.04]">
       <div className="max-w-6xl mx-auto px-5 sm:px-8 grid lg:grid-cols-[1fr_minmax(0,480px)] gap-12 lg:gap-16 items-center">
-        <div>
+        <div className="text-center lg:text-left">
           <p className="text-[11px] font-bold tracking-[0.25em] uppercase text-zinc-500 dark:text-white/40 mb-4">Em conjunto</p>
           <h2 className="text-3xl sm:text-4xl lg:text-5xl font-bold leading-[1.08] tracking-[-0.03em] text-zinc-900 dark:text-white text-balance">
             Casal ou família, todo mundo na mesma conta.
           </h2>
-          <p className="mt-5 text-base lg:text-lg leading-relaxed text-zinc-600 dark:text-white/60 max-w-xl">
+          <p className="mt-5 text-base lg:text-lg leading-relaxed text-zinc-600 dark:text-white/60 max-w-xl mx-auto lg:mx-0">
             Sem planilha dividida e sem “quem pagou isso?”. A casa inteira num lugar só.
           </p>
-          <ol className="mt-8 space-y-5">
+          <ol className="mt-8 space-y-6 lg:space-y-5 max-w-md mx-auto lg:mx-0">
             {passos.map((p, i) => (
-              <li key={p.t} className="flex gap-4">
+              <li key={p.t} className="flex flex-col items-center gap-2 lg:flex-row lg:items-start lg:gap-4">
                 <span className="grid place-items-center shrink-0 w-9 h-9 rounded-full bg-[#61ce70]/15 text-[14px] font-bold text-[#1F7A45] dark:text-[#7FE09A]">{i + 1}</span>
                 <div>
                   <p className="text-[15px] font-bold text-zinc-900 dark:text-white">{p.t}</p>

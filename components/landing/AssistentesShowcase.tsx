@@ -26,15 +26,15 @@ export default function AssistentesShowcase({ nota = 'planos', paragrafoKey = 'p
   return (
     <section id="chatgpt-claude" className="relative py-20 lg:py-28 border-t border-zinc-200/50 dark:border-white/[0.04]">
       <div className="max-w-6xl mx-auto px-5 sm:px-8 grid lg:grid-cols-[0.82fr_1fr] gap-10 lg:gap-16 items-center">
-        <div>
+        <div className="text-center lg:text-left">
           <h2 className="text-[34px] sm:text-5xl font-bold leading-[1.05] tracking-[-0.035em] text-balance text-zinc-900 dark:text-white">{t('titulo')}</h2>
-          <p className="mt-5 text-lg leading-relaxed text-zinc-600 dark:text-white/65 max-w-[32rem]">{t(paragrafoKey)}</p>
+          <p className="mt-5 text-lg leading-relaxed text-zinc-600 dark:text-white/65 max-w-[32rem] mx-auto lg:mx-0">{t(paragrafoKey)}</p>
 
           <p id="ia-perguntas" className="mt-8 text-[15px] font-semibold text-zinc-900 dark:text-white">{t('experimente')}</p>
           <div role="group" aria-labelledby="ia-perguntas" className="mt-3 flex flex-col border-y border-zinc-200 dark:border-white/10 divide-y divide-zinc-200 dark:divide-white/10">
             {respostas.map((x, i) => (
               <button key={x.pergunta} type="button" aria-pressed={qual === i} onClick={() => setQual(i)}
-                className={`min-h-[54px] flex items-center gap-3 text-left text-[16px] transition-colors ${FOCO} ${qual === i
+                className={`min-h-[54px] flex items-center justify-center lg:justify-start gap-3 text-center lg:text-left text-[16px] transition-colors ${FOCO} ${qual === i
                   ? 'font-semibold text-zinc-900 dark:text-white' : 'text-zinc-500 dark:text-white/55 hover:text-zinc-900 dark:hover:text-white'}`}>
                 <span aria-hidden className={`w-[3px] h-6 rounded-full transition-colors ${qual === i ? 'bg-[#61ce70]' : 'bg-transparent'}`} />{x.pergunta}
               </button>
