@@ -13,7 +13,9 @@ const SECAO_IMG = [
   { imgDark: '/landing/gestao-compartilhada.png', imgLight: '/landing/gestao-compartilhada-light.png' },
 ];
 
-export default function Showcase() {
+/** `semCompartilhada`: só a primeira parte (Clareza total). A forsora.com
+ *  mostra a gestão compartilhada no CompartilhadaResumo, mais curto. */
+export default function Showcase({ semCompartilhada = false }: { semCompartilhada?: boolean } = {}) {
   const t = useTranslations('showcase');
   const txt = t.raw('secoes') as { eyebrow: string; titulo: string; alt: string; sub: string }[];
 
@@ -58,7 +60,7 @@ export default function Showcase() {
     <GestaoCompartilhadaExtra key="compartilhada" />,
   ];
 
-  const SECOES = SECAO_IMG.map((s, i) => ({ ...s, ...txt[i], extra: EXTRAS[i] }));
+  const SECOES = SECAO_IMG.map((s, i) => ({ ...s, ...txt[i], extra: EXTRAS[i] })).slice(0, semCompartilhada ? 1 : undefined);
   return (
     <>
       {SECOES.map((s) => (

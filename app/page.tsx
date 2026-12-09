@@ -3,8 +3,8 @@
 // rev: hero-bg-overlays-v2
 export const revalidate = 0;
 
-import LandingPage from '@/components/landing/LandingPage';
+import LandingPrincipal from '@/components/landing/LandingPrincipal';
 
 export default function Page() {
-  return <LandingPage comAgentes={false} />;
+  return <LandingPrincipal />;
 }

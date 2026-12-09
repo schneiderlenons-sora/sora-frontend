@@ -35,9 +35,9 @@ import ViewContentTracker from '@/components/analytics/ViewContentTracker';
 // em componentes CLIENT (useTranslations) contra o provider de idioma mais
 // próximo — no /es é o app/es/layout.tsx (força es), então não depende do
 // layout raiz (que não re-renderiza na navegação client-side).
-// `comAgentes`: a seção "Uma equipe cuidando da sua vida" saiu da forsora.com
-// em 09/12/2026 (pedido do dono); a /es ainda mostra.
-export default function LandingPage({ esperaLista = false, comAgentes = true }: { esperaLista?: boolean; comAgentes?: boolean }) {
+// ⚠️ Desde 09/12/2026 a forsora.com tem composição PRÓPRIA (LandingPrincipal,
+// que o dono vai mudando aos poucos). Esta segue servindo a /es.
+export default function LandingPage({ esperaLista = false }: { esperaLista?: boolean }) {
   return (
     // Landing segue o tema escolhido (toggle na nav). bg/text theme-aware;
     // as seções já têm variantes light + dark:.
@@ -71,7 +71,7 @@ export default function LandingPage({ esperaLista = false, comAgentes = true }: 
       <AgendaChat />
       <GoogleAgendaShowcase />
       <HabitosSaude />
-      {comAgentes && <AgentesShowcase />}
+      <AgentesShowcase />
       <AssistentesShowcase />
       <CtaPlanos fraseKey="comecarAgora" />
       {/* Seções com imagens/descrição (Clareza total → Wrapped) ANTES de Recursos */}
