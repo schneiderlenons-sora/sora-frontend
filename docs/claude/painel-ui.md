@@ -355,5 +355,14 @@ codec — **todas medidas e todas certas**).
   da `/` como estava em 09/12, antes de o dono começar a mexer aos poucos
   (noindex). ⚠️ Congela só a ORDEM e QUAIS seções entram; o conteúdo de cada
   seção é compartilhado. A cópia de verdade é o git.
-- Mudanças na `/` desde então: sem a seção dos agentes (`comAgentes={false}`
-  em `app/page.tsx`; a `/es` ainda mostra).
+- ⚠️ A `/` tem composição PRÓPRIA: `components/landing/LandingPrincipal.tsx`.
+  `LandingPage.tsx` agora serve só a `/es`. Mexer na `/` = mexer na Principal.
+- Mudanças na `/` desde então (a `/es` e a `/copia` seguem como eram):
+  - sem a seção dos agentes;
+  - Previstos: `PrevistosAnimado.tsx` no lugar do `PrevistosShowcase` (sem
+    vídeo). Espelha a aba real ("Fecha o mês em" = hoje + a entrar − a sair),
+    grupos fixos/variáveis e a Luz confirmada depois de 2,6 s. Os totais são
+    somados no código a partir das linhas: mudou um valor, o resto acompanha;
+  - Em conjunto: `<Showcase semCompartilhada />` + `CompartilhadaResumo.tsx`
+    (3 passos + casa da Ana e do João, barras por pessoa);
+  - Personalização e "A Sora também é um app" depois dos Planos.
