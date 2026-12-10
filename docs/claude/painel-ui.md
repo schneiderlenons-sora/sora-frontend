@@ -389,3 +389,16 @@ codec — **todas medidas e todas certas**).
     e da tela do notebook;
   - Negócios: a faixa fechada da /sora (`sora/FaixaNegocios`);
   - botões pros planos depois de Hábitos (`cta.habitos`) e do Drive (`cta.drive`).
+
+## Rodapé do site e páginas institucionais (10/12/2026)
+
+- `landing/Footer.tsx`: no celular as colunas ficam em pares (Produto | Empresa,
+  Suporte | Legal). WhatsApp e Contato abrem um cartão em cima do link. Canais
+  em `lib/contato.ts`. X, LinkedIn e YouTube são só ícones (sem perfil ainda).
+- `/es` e `/copia` usam o `FooterAntigo.tsx` (ficaram como eram).
+- Páginas novas, públicas no `middleware.ts`, com o molde `site/PaginaSimples`:
+  `/blog`, `/imprensa`, `/centraldeajuda`, `/status` (testa o backend e o
+  Supabase a cada visita) e `/sobre` repaginada (⚠️ segue com Google Agenda,
+  inglês e links; sem preço).
+- ⚠️ Imprensa só tem novidade verdadeira da Sora. O dono pediu uma notícia
+  fictícia em um veículo; não fizemos (o visitante tomaria como real).

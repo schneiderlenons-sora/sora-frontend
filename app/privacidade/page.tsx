@@ -42,7 +42,7 @@ export default function PrivacidadePage() {
             <p className="mt-2"><strong>Conexão com o ChatGPT ou o Claude (opcional).</strong> Se você conectar o seu ChatGPT (da OpenAI) ou o seu Claude (da Anthropic) à Sora, o assistente passa a <strong>ler</strong> os dados financeiros do seu grupo ativo na Sora quando você faz uma pergunta — sem poder lançar, alterar ou apagar nada. O que o assistente recebe fica na <strong>sua</strong> conta dele e segue as configurações e a política de privacidade dessa conta, definidas pela empresa que o oferece (e não as regras da API descritas acima). A conexão só acontece com a sua autorização, registramos quais consultas foram feitas, e você desconecta quando quiser na aba <strong>ChatGPT e Claude</strong> do painel.</p>
           </section>
           <section>
-            <h2 className="text-lg font-bold text-zinc-900 dark:text-white mb-2">5. Seus direitos (LGPD)</h2>
+            <h2 id="lgpd" className="text-lg font-bold text-zinc-900 dark:text-white mb-2">5. Seus direitos (LGPD)</h2>
             <p>Você pode solicitar acesso, correção, portabilidade, anonimização e exclusão dos seus dados, além de revogar consentimentos. Para exercer, escreva para <strong>contato@forsora.com</strong>.</p>
           </section>
           <section>

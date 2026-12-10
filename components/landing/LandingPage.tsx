@@ -28,7 +28,7 @@ import Pricing         from '@/components/landing/Pricing';
 import CtaPlanos       from '@/components/landing/CtaPlanos';
 import Faq             from '@/components/landing/Faq';
 import CtaFinal        from '@/components/landing/CtaFinal';
-import Footer          from '@/components/landing/Footer';
+import Footer from '@/components/landing/FooterAntigo';
 import ViewContentTracker from '@/components/analytics/ViewContentTracker';
 // Composição compartilhada da landing (forsora.com e forsora.com/es). Os textos
 // vêm dos catálogos messages/{pt,es}.json via next-intl. Todo texto é resolvido
