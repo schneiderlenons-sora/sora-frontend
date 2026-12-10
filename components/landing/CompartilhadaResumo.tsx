@@ -15,7 +15,6 @@ const PESSOAS = [
 const LANCAMENTOS = [
   { desc: 'Mercado', valor: 230, quem: 0, via: 'pelo WhatsApp' },
   { desc: 'Gasolina', valor: 180, quem: 1, via: 'pelo WhatsApp' },
-  { desc: 'Farmácia', valor: 64.9, quem: 0, via: 'pelo painel' },
 ];
 const TOTAL = PESSOAS.reduce((s, p) => s + p.gasto, 0);
 const fmt = (n: number) => 'R$ ' + n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -77,17 +76,18 @@ export default function CompartilhadaResumo() {
           </ol>
         </div>
 
-        <div ref={ref} className="relative sm:pb-10">
-          <div className="relative sm:ml-[16%] overflow-hidden rounded-[28px] ring-1 ring-black/5 shadow-[0_30px_80px_-40px_rgba(15,23,42,0.45)] dark:ring-white/10">
+        {/* A tela fica no canto de baixo da foto (poltrona): o notebook com a Sora e o casal continuam à vista */}
+        <div ref={ref} className="relative sm:mb-[200px]">
+          <div className="relative overflow-hidden rounded-[28px] ring-1 ring-black/5 shadow-[0_30px_80px_-40px_rgba(15,23,42,0.45)] dark:ring-white/10">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/landing/gestao-compartilhada/casal-sofa.webp" width={985} height={795} loading="lazy"
                  alt="Casal no sofá olhando juntos as contas da casa na Sora, no notebook"
                  className="block w-full h-auto" />
           </div>
 
-          {/* A tela por cima da foto: no celular encosta embaixo; do sm pra cima flutua à esquerda */}
-          <div role="img" aria-label={`Exemplo: em dezembro a casa gastou ${fmt(TOTAL)}. Ana gastou ${fmt(PESSOAS[0].gasto)} e João ${fmt(PESSOAS[1].gasto)}. Mercado e gasolina lançados pelo WhatsApp, farmácia pelo painel.`}
-               className={`relative -mt-16 mx-3 sm:mx-0 sm:mt-0 sm:absolute sm:left-0 sm:bottom-0 sm:w-[288px] rounded-[24px] p-3.5 text-left bg-white/95 ring-1 ring-zinc-200 shadow-[0_24px_60px_-20px_rgba(15,23,42,0.45)] backdrop-blur-xl dark:bg-zinc-900/95 dark:ring-white/10 transition-all duration-700 ease-out ${on ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'}`}>
+          {/* No celular encosta embaixo da foto; do sm pra cima desce do canto inferior esquerdo */}
+          <div role="img" aria-label={`Exemplo: em dezembro a casa gastou ${fmt(TOTAL)}. Ana gastou ${fmt(PESSOAS[0].gasto)} e João ${fmt(PESSOAS[1].gasto)}. Mercado e gasolina lançados pelo WhatsApp.`}
+               className={`relative -mt-16 mx-3 sm:mx-0 sm:mt-0 sm:absolute sm:-left-6 sm:top-[74%] sm:w-[288px] rounded-[24px] p-3.5 text-left bg-white/95 ring-1 ring-zinc-200 shadow-[0_24px_60px_-20px_rgba(15,23,42,0.45)] backdrop-blur-xl dark:bg-zinc-900/95 dark:ring-white/10 transition-all duration-700 ease-out ${on ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'}`}>
             <div className="rounded-2xl bg-zinc-50 p-4 ring-1 ring-zinc-200/70 dark:bg-white/[0.04] dark:ring-white/[0.06]">
               <div className="flex items-center justify-between">
                 <p className="text-[12px] font-semibold text-zinc-500 dark:text-white/50">Casa da Ana e do João</p>
