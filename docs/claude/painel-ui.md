@@ -379,10 +379,13 @@ codec — **todas medidas e todas certas**).
   - Solução: `<Solucao pilaresKey="pilaresPrincipal" />` (listas novas do
     Finance e do Grow em `solucao.pilaresPrincipal`, pt e es);
   - Clareza total: `<Showcase limitesAnimado />` troca o vídeo das categorias
-    por `LimitesAnimado.tsx` (barras + aviso no WhatsApp, fiel ao
-    `services/limites.js`: avisa em 80% com o mesmo texto);
-  - Em conjunto: foto `gestao-compartilhada/casal-sofa.webp` (recorte da
-    imagem antiga, sem o celular) com a tela dos gastos dos dois no canto de
-    baixo, pra não cobrir o notebook;
+    por `LimitesAnimado.tsx` (barras com o iFood + o logo; a notificação do
+    WhatsApp desce numa tela bloqueada, fiel ao `services/limites.js`: avisa em
+    80% com o mesmo texto). O dono pediu notificação, NÃO conversa;
+  - Em conjunto: o texto e o quadro antigos ficam (o dono preferiu; não
+    redesenhar). Só entrou a foto `gestao-compartilhada/casal-sofa.webp`
+    (recorte da imagem antiga, sem o celular) logo abaixo do texto (ao lado no
+    computador), com um card pequeno no canto da poltrona, longe do rosto dela
+    e da tela do notebook;
   - Negócios: a faixa fechada da /sora (`sora/FaixaNegocios`);
   - botões pros planos depois de Hábitos (`cta.habitos`) e do Drive (`cta.drive`).
