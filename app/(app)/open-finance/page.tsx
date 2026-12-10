@@ -1103,7 +1103,11 @@ export default function OpenFinancePage() {
                 </div>
               </>
             ) : (
-              <div className="p-5 space-y-4">
+              /* Rola por dentro: com as escolhas de conexão o conteúdo passa da
+                 altura do modal (85dvh) em celular pequeno, e o modal corta o
+                 excesso — o botão "Autorizar" ficava fora de alcance. */
+              <div className="p-5 space-y-4 overflow-y-auto overscroll-contain min-h-0">
+
                 <div className="flex items-center gap-3">
                   <div className="w-11 h-11 rounded-xl bg-muted flex items-center justify-center overflow-hidden flex-shrink-0">
                     {logoInst(instSel)
