@@ -8,6 +8,7 @@ import { useSimboloMoeda, useMoedaBase } from '@/lib/moeda-base';
 import { parseNumeroDigitado, numeroParaCampo } from '@/lib/formato-br';
 import { valorDasUnidades, textoDasUnidades, unidadesDoValor } from '@/lib/moeda';
 import { proximoVencimento } from '@/lib/vencimento-divida';
+import { saldoInformado } from '@/lib/saldo-divida';
 // Quais contas podem pagar a parcela — a regra ja falhou dentro deste
 // componente (lista sempre vazia); hoje mora em lib e tem eval proprio.
 import { contasQuePagam } from '@/lib/contas-debito';
@@ -67,6 +68,16 @@ export default function NovaDividaModal({ phone, edicao, onClose, onSuccess }: P
   );
   const [valorParcelaRaw, setValorParcelaRaw] = useState(
     edicao?.valor_parcela ? String(unidadesDoValor(edicao.valor_parcela, moeda)) : ''
+  );
+  // A parcela só se preenche sozinha enquanto a pessoa não a digitou. Antes a
+  // trava era "o campo tem valor": no 1º dígito de "Total de parcelas" (o "3"
+  // de 360) a parcela virava total ÷ 3 e nunca mais era refeita.
+  const [parcelaDigitada, setParcelaDigitada] = useState(!!edicao?.valor_parcela);
+  // Saldo devedor de hoje, informado pela pessoa (só dívida manual). Usado em
+  // financiamento com parcela que muda (SAC): ver lib/saldo-divida.ts.
+  const ehDoBanco = !!edicao?.of_id;
+  const [saldoRaw,        setSaldoRaw]        = useState(
+    saldoInformado(edicao) ? String(unidadesDoValor(Number(edicao.saldo_devedor), moeda)) : ''
   );
   const [parcelasTotal,   setParcelasTotal]   = useState<string>(edicao?.parcelas_total?.toString() || '');
   const [parcelasPagas,   setParcelasPagas]   = useState<string>(edicao?.parcelas_pagas?.toString() || '0');
@@ -142,7 +153,7 @@ export default function NovaDividaModal({ phone, edicao, onClose, onSuccess }: P
 
   // Auto-calcula valor da parcela quando muda total ou parcelas
   useEffect(() => {
-    if (valorParcelaRaw) return; // user já editou manualmente
+    if (parcelaDigitada) return; // a pessoa já digitou a parcela
     if (!valorTotalRaw || !parcelasTotal) return;
     const total = valorDasUnidades(parseInt(valorTotalRaw, 10), moeda);
     const n = parseInt(parcelasTotal, 10);
@@ -150,7 +161,7 @@ export default function NovaDividaModal({ phone, edicao, onClose, onSuccess }: P
       setValorParcelaRaw(String(unidadesDoValor(total / n, moeda)));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [valorTotalRaw, parcelasTotal]);
+  }, [valorTotalRaw, parcelasTotal, parcelaDigitada]);
 
   const tipoSel = useMemo(() => TIPOS.find(t => t.v === tipo) || TIPOS[0], [tipo]);
   const ehConsorcio = tipo === 'consorcio';
@@ -178,6 +189,11 @@ export default function NovaDividaModal({ phone, edicao, onClose, onSuccess }: P
         indexador:      indexador || undefined,
         dia_vencimento: diaVencimento ? parseInt(diaVencimento, 10) : undefined,
         conta_pagamento_id: contaPagamento || null,
+        // Saldo devedor informado: vai preenchido, ou null para apagar um que
+        // existia. Nunca em dívida do Open Finance (o saldo é do banco).
+        ...(ehDoBanco ? {}
+          : saldoRaw && saldoRaw !== '0' ? { saldo_devedor: valorDasUnidades(parseInt(saldoRaw, 10), moeda) }
+          : saldoInformado(edicao) ? { saldo_devedor: null } : {}),
         data_inicio:    dataInicio || undefined,
         observacao:     observacao.trim() || undefined,
         imagem_url:     imagem || null,
@@ -417,7 +433,7 @@ export default function NovaDividaModal({ phone, edicao, onClose, onSuccess }: P
                 <input
                   inputMode="numeric"
                   value={fmtBR(valorParcelaRaw)}
-                  onChange={e => setValorParcelaRaw(e.target.value.replace(/\D/g, ''))}
+                  onChange={e => { const v = e.target.value.replace(/\D/g, ''); setValorParcelaRaw(v); setParcelaDigitada(!!v && v !== '0'); }}
                   className="input pl-9 tabular text-right"
                 />
               </div>
@@ -437,6 +453,31 @@ export default function NovaDividaModal({ phone, edicao, onClose, onSuccess }: P
               />
             </div>
           </div>
+
+          {/* Saldo devedor de hoje (opcional, só dívida manual) */}
+          {!ehDoBanco && (
+            <div>
+              <label htmlFor="saldo-devedor" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2 block">
+                Saldo devedor hoje
+                <span className="ml-1 text-[9px] font-normal normal-case text-muted-foreground/60">(opcional)</span>
+              </label>
+              <div className="relative">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-xs font-medium">{simbolo}</span>
+                <input
+                  id="saldo-devedor"
+                  inputMode="numeric"
+                  value={saldoRaw ? fmtBR(saldoRaw) : ''}
+                  onChange={e => setSaldoRaw(e.target.value.replace(/\D/g, ''))}
+                  placeholder="Veja no app do banco"
+                  className="input pl-9 tabular text-right"
+                />
+              </div>
+              <p className="mt-1.5 text-[11px] leading-snug text-muted-foreground">
+                Para financiamento com parcela que muda todo mês. Com ele preenchido, a Sora usa esse valor no lugar
+                de &quot;parcelas que faltam × parcela&quot; e o baixa a cada parcela paga. Atualize quando o banco mostrar outro.
+              </p>
+            </div>
+          )}
 
           {/* Preview progresso */}
           {totalNum > 0 && (

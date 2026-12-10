@@ -17,7 +17,7 @@ import {
   AlertTriangle, MoreVertical, Bell, BellOff, Trophy, Tag,
 } from 'lucide-react';
 import { tipoDaDivida } from '@/lib/tipos-divida';
-import { usaValorPago, saldoDaDivida, proximaParcela } from '@/lib/saldo-divida';
+import { usaValorPago, saldoDaDivida, proximaParcela, saldoInformado } from '@/lib/saldo-divida';
 import { useValores } from '@/lib/valores-ocultos';
 import BotaoOlhoValores from '@/components/ui/BotaoOlhoValores';
 import { useDinheiro } from '@/lib/moeda-base';
@@ -551,6 +551,9 @@ function DividaCard({ divida, ocultar, delay, onPagar, onEditar, onExcluir, onTo
           <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
             {concluida ? 'Quitada' : 'Saldo devedor'}
           </p>
+          {!concluida && saldoInformado(divida) && (
+            <p className="text-[10px] text-muted-foreground">informado por você</p>
+          )}
           <p className="text-lg font-bold tabular tracking-tight mt-0.5"
              style={{ color: concluida ? '#22c55e' : tipo.cor }}>
             {concluida ? `✓ ${fmt(0)}` : (ocultar ? '•••••' : fmt(saldoDevedor || divida.valor_total))}

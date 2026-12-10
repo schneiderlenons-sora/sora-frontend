@@ -760,3 +760,24 @@ parcela" seguiam R$ 193,50 (certo: R$ 187). A conta só olhava `parcelas_pagas`.
   roda quando a pessoa abre "Procurar o lançamento" no modal. A lista do
   `/conciliacao` (cara de empréstimo, alimenta as sugestões) NÃO mudou.
   Sem a migration 190 o pagamento grava sem o vínculo (`semVinculo`).
+
+## Saldo devedor informado pela pessoa (Breno, 10/12/2026)
+
+Relato: financiamento imobiliário com parcela que muda (SAC); o saldo saía
+"parcelas que faltam × parcela", errado. Agora a dívida MANUAL aceita o campo
+**Saldo devedor hoje** (mesma coluna `saldo_devedor` do Open Finance, sem
+migration nova).
+
+- Regra: `saldoInformado` / `saldoDepoisDoPagamento` em
+  `sora-backend/src/services/saldoDivida.js` (porte em `lib/saldo-divida.ts`,
+  `eval:saldo-divida` compara os dois). A cada parcela paga o saldo cai na
+  proporção das que faltam (`saldo × depois ÷ antes`) = amortização do SAC.
+  Juros de atraso não mexem. Sem `parcelas_total`, o saldo fica como informado.
+- Gravam o saldo novo: `POST /:id/pagar` e o "pagar dívida" do WhatsApp.
+  Quitar (painel e WhatsApp) usa o saldo informado como valor padrão.
+- ⚠️ **Open Finance não muda.** O "minhas dívidas" e o resumo do WhatsApp
+  seguem com parcelas × valor nas dívidas do banco (145 delas mostram número
+  diferente do painel, medido em 10/12/2026): decisão à parte, não mexida aqui.
+- Formulário: a parcela agora só se preenche sozinha enquanto a pessoa não a
+  digitou (antes travava em total ÷ 3 no 1º dígito de "360").
+- Testes: `pagarDividaRota.eval.js` §9–10 (rota e PUT) e `saldoDivida.eval.js` §9.

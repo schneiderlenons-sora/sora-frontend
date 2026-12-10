@@ -49,3 +49,27 @@ export function proximaParcela(d: DividaSaldo, ajuste: unknown = d?.ajuste_pagam
   if (!usaValorPago(d) || !Number(ajuste)) return parcela;
   return cent(Math.min(parcela, saldoDaDivida(d, ajuste)));
 }
+
+// ── Saldo devedor INFORMADO pela pessoa (dívida manual) ─────────────────────
+// Porte de `saldoInformado` / `saldoDepoisDoPagamento` do backend. Relato
+// (Breno, dez/2026): financiamento com parcela que muda (SAC). A pessoa informa
+// o saldo do banco; a cada parcela paga ele cai na proporção das parcelas que
+// faltam (a amortização constante do SAC). ⚠️ Nunca em dívida do Open Finance.
+
+type DividaInformada = DividaSaldo & { of_id?: string | null };
+
+/** Dívida manual com saldo devedor informado pela pessoa? */
+export function saldoInformado(d: DividaInformada | null | undefined): boolean {
+  return !!d && !d.of_id && d.saldo_devedor != null && d.saldo_devedor !== '' && Number.isFinite(Number(d.saldo_devedor));
+}
+
+/** Saldo informado depois de um pagamento que leva a contagem a `novasPagas` (null = não muda). */
+export function saldoDepoisDoPagamento(d: DividaInformada, novasPagas: number): number | null {
+  if (!saldoInformado(d)) return null;
+  const total = Number(d.parcelas_total) || 0;
+  const antes = Math.max(0, total - (Number(d.parcelas_pagas) || 0));
+  if (!total || antes <= 0) return null;
+  const depois = Math.max(0, total - (Number(novasPagas) || 0));
+  if (depois >= antes) return null;
+  return cent(Number(d.saldo_devedor) * depois / antes);
+}
