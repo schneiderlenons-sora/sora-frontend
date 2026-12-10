@@ -66,7 +66,7 @@ export default function CompartilhadaResumo() {
 
   return (
     <section className="relative py-24 lg:py-32 border-t border-zinc-200/50 dark:border-white/[0.04]">
-      <div className="max-w-6xl mx-auto px-5 sm:px-8 grid lg:grid-cols-[1fr_minmax(0,480px)] gap-10 lg:gap-x-16 lg:gap-y-14 items-center">
+      <div className="max-w-6xl mx-auto px-5 sm:px-8 grid lg:grid-cols-[1fr_minmax(0,480px)] gap-10 lg:gap-x-16 lg:gap-y-20 items-center">
         <div className="text-center lg:text-left lg:self-end">
           <p className="text-[11px] font-bold tracking-[0.25em] uppercase text-zinc-500 dark:text-white/40 mb-4">Em conjunto</p>
           <h2 className="text-3xl sm:text-4xl lg:text-5xl font-bold leading-[1.08] tracking-[-0.03em] text-zinc-900 dark:text-white text-balance">
@@ -85,9 +85,9 @@ export default function CompartilhadaResumo() {
                  alt="Casal no sofá olhando juntos as contas da casa na Sora, no notebook"
                  className="block w-full h-auto" />
           </div>
-          {/* Card pequeno: no celular encosta embaixo da foto; do sm pra cima desce do canto direito (sobre a blusa dela, longe do notebook) */}
+          {/* Card pequeno: no celular encosta embaixo da foto; do sm pra cima sai do canto de baixo à esquerda (poltrona), longe do rosto dela e da tela do notebook */}
           <div role="img" aria-label={`Exemplo: em dezembro a casa gastou ${fmt(TOTAL)}: Ana ${fmt(PESSOAS[0].gasto)}, João ${fmt(PESSOAS[1].gasto)} e Theo ${fmt(PESSOAS[2].gasto)}.`}
-               className={`relative -mt-10 mx-auto w-[244px] max-w-[calc(100%-24px)] sm:mx-0 sm:mt-0 sm:absolute sm:-right-5 sm:-bottom-10 sm:w-[236px] rounded-[20px] p-3 text-left bg-white/95 ring-1 ring-zinc-200 shadow-[0_24px_60px_-20px_rgba(15,23,42,0.45)] backdrop-blur-xl dark:bg-zinc-900/95 dark:ring-white/10 transition-all duration-700 ease-out ${fotoOn ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'}`}>
+               className={`relative -mt-10 mx-auto w-[244px] max-w-[calc(100%-24px)] sm:mx-0 sm:mt-0 sm:absolute sm:-left-4 lg:-left-12 sm:-bottom-12 sm:w-[236px] rounded-[20px] p-3 text-left bg-white/95 ring-1 ring-zinc-200 shadow-[0_24px_60px_-20px_rgba(15,23,42,0.45)] backdrop-blur-xl dark:bg-zinc-900/95 dark:ring-white/10 transition-all duration-700 ease-out ${fotoOn ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'}`}>
             <div className="flex items-center justify-between">
               <p className="text-[11px] font-semibold text-zinc-500 dark:text-white/50">Casa da Ana e do João</p>
               <div className="flex -space-x-1.5">
