@@ -375,4 +375,14 @@ codec — **todas medidas e todas certas**).
     Wrapped, Agentes e Sora Labs em abas, logo depois dos Planos. O CTA
     "queroWrapped" saiu junto. Os agentes voltaram à / só dentro dessa aba;
   - ChatGPT/Claude: `<AssistentesShowcase paragrafoKey="paragrafoEspecializada" />`
-    (frase nova em `assistentes.paragrafoEspecializada`, pt e es).
+    (frase nova em `assistentes.paragrafoEspecializada`, pt e es);
+  - Solução: `<Solucao pilaresKey="pilaresPrincipal" />` (listas novas do
+    Finance e do Grow em `solucao.pilaresPrincipal`, pt e es);
+  - Clareza total: `<Showcase limitesAnimado />` troca o vídeo das categorias
+    por `LimitesAnimado.tsx` (barras + aviso no WhatsApp, fiel ao
+    `services/limites.js`: avisa em 80% com o mesmo texto);
+  - Em conjunto: foto `gestao-compartilhada/casal-sofa.webp` (recorte da
+    imagem antiga, sem o celular) com a tela dos gastos dos dois no canto de
+    baixo, pra não cobrir o notebook;
+  - Negócios: a faixa fechada da /sora (`sora/FaixaNegocios`);
+  - botões pros planos depois de Hábitos (`cta.habitos`) e do Drive (`cta.drive`).
