@@ -10,6 +10,10 @@ public final class Opcoes {
         return Resumo.prefs(c).getBoolean("valores_" + id, true);
     }
 
+    /**
+     * O item escolhido do widget: o cartao (widget Cartao) ou a meta (widget
+     * Meta, fase 4). Mesma chave: cada widget tem o seu id, nunca colidem.
+     */
     public static String cartao(Context c, int id) {
         return Resumo.prefs(c).getString("cartao_" + id, null);
     }

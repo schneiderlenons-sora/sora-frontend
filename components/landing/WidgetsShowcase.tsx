@@ -112,9 +112,11 @@ const HABITOS = [{ emoji: '🏋️', cor: '#F97316', nome: 1 }, { emoji: '📖',
 /** Ícone e cor de cada linha do "Hoje", pelo tipo (simboloDoTipo/corDoTipo no iPhone). */
 const HOJE_TIPOS = [{ Icone: Stethoscope, cls: TEAL }, { Icone: ListChecks, cls: AZUL }, { Icone: CalendarDays, cls: VIOLETA }];
 
-// todosDisponiveis: só a / (pedido do dono, 09/12/2026, ciente de que Meta, Mês e
-// Tela bloqueada ainda não existem). Some o "Em breve" e os três ficam na água
-// como continuação dos outros. A /es e a /copia seguem com o "Em breve".
+// todosDisponiveis: só a / (pedido do dono, 09/12/2026). Some o "Em breve" e os
+// três ficam na água como continuação dos outros. A /es e a /copia seguem com o
+// "Em breve". Meta, Mês e Tela bloqueada: código pronto em 10/12/2026 (fase 4),
+// chegam aos clientes com o build 1.3.0 do iPhone e o próximo pacote do Android.
+// ⚠️ Mudou o desenho de um widget? Mude o quadro dele aqui também.
 export default function WidgetsShowcase({ comVitalicio = false, todosDisponiveis = false }: { comVitalicio?: boolean; todosDisponiveis?: boolean }) {
   const t = useTranslations('widgets');
   const { ref, fase, naTela } = useCena();

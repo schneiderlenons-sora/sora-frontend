@@ -22,13 +22,14 @@ import org.json.JSONObject;
 
 /**
  * Opcoes de um widget (toque e segure no widget -> Personalizar): mostrar ou
- * esconder os valores e, no do cartao, qual cartao. Abre como uma janelinha
- * por cima da tela inicial.
+ * esconder os valores e, no do cartao, qual cartao (no da Meta, fase 4, qual
+ * meta). Abre como uma janelinha por cima da tela inicial.
  */
 public class WidgetOpcoesActivity extends Activity {
 
     private int idWidget = AppWidgetManager.INVALID_APPWIDGET_ID;
     private boolean ehCartao;
+    private boolean ehMeta;
     private RadioGroup grupo;
     private TextView aviso;
     private String cartaoAtual;
@@ -48,6 +49,8 @@ public class WidgetOpcoesActivity extends Activity {
         AppWidgetProviderInfo info = AppWidgetManager.getInstance(this).getAppWidgetInfo(idWidget);
         ehCartao = info != null && info.provider != null
                 && info.provider.getClassName().equals(CartaoWidget.class.getName());
+        ehMeta = info != null && info.provider != null
+                && info.provider.getClassName().equals(MetaWidget.class.getName());
 
         setContentView(R.layout.widget_opcoes);
         final Switch valores = findViewById(R.id.widget_opcoes_valores);
@@ -56,15 +59,19 @@ public class WidgetOpcoesActivity extends Activity {
         valores.setChecked(Opcoes.mostrarValores(this, idWidget));
         cartaoAtual = Opcoes.cartao(this, idWidget);
 
-        findViewById(R.id.widget_opcoes_secao_cartao).setVisibility(ehCartao ? View.VISIBLE : View.GONE);
+        findViewById(R.id.widget_opcoes_secao_cartao).setVisibility(ehCartao || ehMeta ? View.VISIBLE : View.GONE);
         if (ehCartao) carregarCartoes();
+        if (ehMeta) {
+            ((TextView) findViewById(R.id.widget_opcoes_secao_titulo)).setText(R.string.widget_opcoes_meta);
+            carregarMetas();
+        }
 
         Button cancelar = findViewById(R.id.widget_opcoes_cancelar);
         Button salvar = findViewById(R.id.widget_opcoes_salvar);
         cancelar.setOnClickListener(x -> finish());
         salvar.setOnClickListener(x -> {
             String cartao = cartaoAtual;
-            if (ehCartao) {
+            if (ehCartao || ehMeta) {
                 View marcado = grupo.findViewById(grupo.getCheckedRadioButtonId());
                 if (marcado != null && marcado.getTag() != null) cartao = String.valueOf(marcado.getTag());
             }
@@ -118,6 +125,48 @@ public class WidgetOpcoesActivity extends Activity {
             r.setTag(c.optString("id"));
             grupo.addView(r);
             if (c.optString("id").equals(idEscolhido)) grupo.check(r.getId());
+        }
+    }
+
+    /** As metas do ultimo retrato guardado; sem retrato, busca (fora da linha principal). */
+    private void carregarMetas() {
+        JSONObject guardado = Dia.guardado(this, Dia.METAS);
+        if (guardado != null || !Resumo.conectado(this)) {
+            mostrarMetas(guardado);
+            return;
+        }
+        aviso.setText(R.string.widget_opcoes_carregando_metas);
+        aviso.setVisibility(View.VISIBLE);
+        final Context app = getApplicationContext();
+        final Handler principal = new Handler(Looper.getMainLooper());
+        new Thread(() -> {
+            final Resumo.Situacao s = Dia.buscar(app, Dia.METAS);
+            principal.post(() -> {
+                if (!isFinishing()) mostrarMetas(s.json);
+            });
+        }).start();
+    }
+
+    private void mostrarMetas(JSONObject retrato) {
+        grupo.removeAllViews();
+        JSONArray lista = retrato != null ? retrato.optJSONArray("metas") : null;
+        if (lista == null || lista.length() == 0) {
+            aviso.setText(Resumo.conectado(this) ? R.string.widget_opcoes_sem_meta : R.string.widget_opcoes_conecte_meta);
+            aviso.setVisibility(View.VISIBLE);
+            return;
+        }
+        aviso.setVisibility(View.GONE);
+        JSONObject escolhida = MetaWidget.escolhida(lista, cartaoAtual);
+        String idEscolhido = escolhida != null ? escolhida.optString("id") : null;
+        for (int i = 0; i < lista.length(); i++) {
+            JSONObject m = lista.optJSONObject(i);
+            if (m == null) continue;
+            RadioButton r = (RadioButton) getLayoutInflater().inflate(R.layout.widget_opcoes_cartao, grupo, false);
+            r.setId(View.generateViewId());
+            r.setText(m.optString("titulo", ""));
+            r.setTag(m.optString("id"));
+            grupo.addView(r);
+            if (m.optString("id").equals(idEscolhido)) grupo.check(r.getId());
         }
     }
 

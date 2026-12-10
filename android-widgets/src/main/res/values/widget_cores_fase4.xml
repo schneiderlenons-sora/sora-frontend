@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fase 4 (gerar-fase4.cjs). -->
+<resources>
+    <color name="widget_barra_trilho">#14171D19</color>
+    <color name="widget_saiu">#F08A8E</color>
+</resources>

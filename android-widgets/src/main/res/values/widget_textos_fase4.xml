@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Fase 4: Mês em resumo e Meta -->
+    <string name="widget_mes_nome">Mês em resumo</string>
+    <string name="widget_mes_descricao">Quanto entrou, quanto saiu e o saldo do mês.</string>
+    <string name="widget_mes_titulo">Saldo do mês</string>
+    <string name="widget_mes_entrou">Entrou</string>
+    <string name="widget_mes_saiu">Saiu</string>
+    <string name="widget_mes_desc">%1$s: %2$s. Entrou %3$s, saiu %4$s.</string>
+    <string name="widget_mes_desc_oculto">%1$s, valores escondidos.</string>
+    <string name="widget_meta_nome">Meta</string>
+    <string name="widget_meta_descricao">Quanto já foi guardado para uma meta.</string>
+    <string name="widget_meta_vazio">Nenhuma meta</string>
+    <string name="widget_meta_vazio_sub">Crie uma meta na aba Metas da Sora.</string>
+    <string name="widget_meta_desc">Meta %1$s, %2$s. %3$s.</string>
+    <string name="widget_meta_alcancada">Meta %1$s alcançada.</string>
+    <string name="widget_opcoes_meta">Meta</string>
+    <string name="widget_opcoes_carregando_metas">Buscando suas metas…</string>
+    <string name="widget_opcoes_sem_meta">Nenhuma meta criada na Sora.</string>
+    <string name="widget_opcoes_conecte_meta">Conecte o widget na aba Widgets da Sora para escolher a meta.</string>
+</resources>

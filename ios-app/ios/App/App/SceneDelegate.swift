@@ -1,5 +1,6 @@
 import UIKit
 import WebKit
+import WidgetKit
 import Capacitor
 
 class SceneDelegate: UIResponder, UIWindowSceneDelegate {
@@ -29,6 +30,15 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     func sceneDidBecomeActive(_ scene: UIScene) {
         AtalhoLancar.abrirPendente()
         NavegarApp.abrirPendente(em: window)
+    }
+
+    /// Fase 4: ao sair do app, os widgets se atualizam (o que a pessoa lançou ou
+    /// marcou aqui aparece na hora, sem esperar a consulta de hora em hora).
+    /// Barato: sem mudança o servidor responde 304. Só com o widget conectado.
+    func sceneDidEnterBackground(_ scene: UIScene) {
+        if ChaveWidget.chave != nil {
+            WidgetCenter.shared.reloadAllTimelines()
+        }
     }
 
     func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
@@ -63,7 +73,10 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 /// ⚠️ Lista FECHADA de caminhos: outros links do site seguem o caminho de antes.
 enum NavegarApp {
     static var pendente: URL?
-    private static let caminhos = ["/widgets", "/previstos", "/cartao-de-credito"]
+    // ⚠️ Todo widget novo com `widgetURL` precisa do caminho aqui. "/grow" faltou
+    // na fase 3 (Hoje → /grow/agenda, Hábitos → /grow/habitos): o app abria e a
+    // tela não mudava. Fase 4: "/metas" (Meta) e "/dashboard" (Mês em resumo).
+    private static let caminhos = ["/widgets", "/previstos", "/cartao-de-credito", "/grow", "/metas", "/dashboard"]
 
     static func destino(_ url: URL) -> URL? {
         guard let host = url.host?.lowercased(), host == "forsora.com" || host.hasSuffix(".forsora.com") else {

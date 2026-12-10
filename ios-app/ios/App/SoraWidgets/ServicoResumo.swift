@@ -13,6 +13,21 @@ struct ResumoWidget: Codable {
     let livre: LivreResumo?
     let contas: ContasResumo?
     let cartoes: [CartaoResumo]?
+    /// Fase 4 ("Mês em resumo"). Opcional: retrato guardado antes dela não tem.
+    let mes: MesResumo?
+}
+
+/// Os números do dashboard: entrou, saiu e o saldo do mês (fase 4).
+struct MesResumo: Codable {
+    let nome: String
+    let titulo: String
+    let negativo: Bool
+    let saldo_txt: String
+    let entrou_txt: String
+    let saiu_txt: String
+    let parte_entrou: Double
+    let parte_saiu: Double
+    let oculto_txt: String
 }
 
 struct LivreResumo: Codable {

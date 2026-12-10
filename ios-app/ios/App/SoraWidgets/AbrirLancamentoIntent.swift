@@ -34,6 +34,20 @@ struct AbrirLancamentoIntent: AppIntent {
     @MainActor
     func perform() async throws -> some IntentResult {
         #if MAIN_APP
+        // ⚠️ Os botões da Central de Controle (fase 4) usam este mesmo intent e
+        // não sabem se o aparelho está conectado (o widget "Lançar rápido" já
+        // mostra "Conectar" antes). Sem a chave, abre a aba Widgets em vez do
+        // WhatsApp, como o widget faz.
+        if ChaveWidget.chave == nil, let widgets = URL(string: "https://www.forsora.com/widgets") {
+            let janela = UIApplication.shared.connectedScenes
+                .compactMap { ($0 as? UIWindowScene)?.windows.first }.first
+            if UIApplication.shared.applicationState == .active {
+                NavegarApp.abrir(widgets, em: janela)
+            } else {
+                NavegarApp.pendente = widgets
+            }
+            return .result()
+        }
         if let destino = AtalhoLancar.whatsapp(acao: acao) {
             AtalhoLancar.abrir(destino)
         }

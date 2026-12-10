@@ -355,8 +355,8 @@ internet").
   um widget de verdade = mudar o quadro dele aqui também.
   ⚠️ Quando a Apple aprovar a 1.2.0, trocar `widgets.disponivel` em `messages/*.json`
   e a entrada "Widgets no celular" de `lib/changelog.ts`.
-- **Fase 4 (não começada):** tela bloqueada, Central de Controle, atualização
-  por notificação no iPhone, "Mês em resumo", "Meta".
+- **Fase 4 (código pronto em 10/12/2026, sem build):** ver a seção "Widgets fase 4"
+  abaixo. A atualização por notificação no iPhone ficou de fora (ver lá).
 
 ## Widgets fase 3: "Hoje" e "Hábitos" (código pronto em 09/12/2026, sem build)
 
@@ -386,3 +386,42 @@ internet").
   `aplicar.cjs` + `bubblewrap build`).
   - Compilado em 09/12 contra o `android-36/android.jar` do Bubblewrap com um
     `R` falso (só sintaxe e tipos); o Swift não foi compilado (sem Mac).
+
+## Widgets fase 4: "Mês em resumo", "Meta", tela bloqueada e Central de Controle (código pronto em 10/12/2026, sem build)
+
+- **Servidor (no ar, backend 4158ee1):**
+  - "Mês em resumo" = campo `mes` do `/api/widget/resumo` (`mes()` em
+    `widgetResumo.js`): os números do DASHBOARD (`calcularResumo`: receitas,
+    gastos, saldo). `TEXTOS` subiu para 4.
+  - "Meta" = `GET /api/widget/metas` (`services/widgetMetas.js`): a soma da aba
+    Metas (guardado + investido, `routes/metas.js`). Sem versão por grupo (a 201
+    não olha `metas`): ETag pelo hash do corpo, como "Hoje".
+  - Eval: `npm run eval:widget-fase4` (paridade com a aba Metas, rota, 304).
+  - ⚠️ % da meta arredonda PRA BAIXO (99,97% mostra 99%, nunca 100% em aberto).
+- **iPhone** (`SoraWidgets/WidgetsFase4.swift`, num `SoraFase4Bundle` à parte:
+  um WidgetBundle aceita até 10 itens):
+  - Tela inicial: Mês em resumo e Meta (escolhe a meta em Editar widget).
+  - Tela bloqueada: Livre pra gastar, Próxima conta e Meta.
+  - Central de Controle (iOS 18): "Lançar gasto" e "Áudio pra Sora", com o mesmo
+    `AbrirLancamentoIntent` do Lançar rápido. Sem widget conectado, o intent abre
+    a aba Widgets em vez do WhatsApp.
+  - O app recarrega os widgets ao ir pro fundo (`sceneDidEnterBackground`).
+  - ⚠️ `NavegarApp.caminhos` ganhou `/grow`, `/metas`, `/dashboard`. Faltava `/grow`
+    desde a fase 3: o toque em Hoje/Hábitos abria o app sem mudar de tela.
+  - Entra no MESMO build 1.3.0 da fase 3 (depois da aprovação da 1.2.0). As notas
+    da revisão precisam citar os widgets da tela bloqueada e os controles.
+- **Android** (`MesWidget.java`, `MetaWidget.java`; recursos por
+  `android-widgets/gerar/gerar-fase4.cjs`; registrados em `aplicar.cjs`):
+  - Mês em resumo e Meta. A escolha da meta usa a mesma chave de opções do cartão.
+  - Tela bloqueada e Central de Controle não existem no Android.
+  - Conferido em 10/12: `aapt2` compila e linka os recursos, o Java compila
+    contra o `R` real, e o Gradle roda numa cópia do projeto.
+  - O pacote 16 (1.4.0) já tinha sido gerado sem eles: entram no próximo
+    (`appVersionCode` 17, ou o 16 regerado se ele ainda não foi enviado).
+- **Ficou de fora: atualização por notificação no iPhone** (push de widget). Isso
+  exige uma chave APNs (.p8) no Render e uma API do WidgetKit que precisa ser
+  testada num Mac. Hoje a atualização é de hora em hora, ao sair do app e ao
+  conectar. Mudança feita pelo WhatsApp só aparece na consulta seguinte.
+- **Quando as lojas liberarem:** pôr Hoje, Hábitos, Mês e Meta na lista da aba
+  Widgets (`app/(app)/widgets/page.tsx`, `WIDGETS`). Depois, tirar o "Em breve"
+  da `/es` (`WidgetsShowcase`).

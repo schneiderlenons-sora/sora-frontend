@@ -23,6 +23,8 @@ public final class Dia {
 
     public static final String HOJE = "hoje";
     public static final String HABITOS = "habitos";
+    /** Fase 4: as metas financeiras (GET /api/widget/metas), mesmo cache e ETag. */
+    public static final String METAS = "metas";
 
     private static final long FRESCO_MS = 90 * 1000;
 

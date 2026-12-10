@@ -70,6 +70,8 @@ const RECEPTORES = [
   widget('CartaoWidget', 'Cartão', 'widget_cartao_nome', 'widget_cartao_info'),
   widget('HojeWidget', 'Hoje', 'widget_hoje_nome', 'widget_hoje_info'),
   widget('HabitosWidget', 'Hábitos', 'widget_habitos_nome', 'widget_habitos_info'),
+  widget('MesWidget', 'Mês em resumo', 'widget_mes_nome', 'widget_mes_info'),
+  widget('MetaWidget', 'Meta', 'widget_meta_nome', 'widget_meta_info'),
   {
     // Recebe o código da aba Widgets (forsora://widget/conectar?codigo=...)
     // e troca pela chave do aparelho. Sem tela: avisa e fecha.

@@ -684,7 +684,9 @@ enum Amostra {
                 ItemConta(titulo: "Fatura Nubank", sub: "Sexta, 21", valor_txt: "R$ 524,90", atrasada: false, icone: "cartao", origem: "fatura"),
             ],
             mais: 1),
-        cartoes: [CartaoResumo(id: "amostra", nome: "Nubank", valor_txt: "R$ 1.631,27", sub: "Fecha em 8 dias · vence 10/12", atraso_txt: "")]
+        cartoes: [CartaoResumo(id: "amostra", nome: "Nubank", valor_txt: "R$ 1.631,27", sub: "Fecha em 8 dias · vence 10/12", atraso_txt: "")],
+        mes: MesResumo(nome: "Dezembro", titulo: "Saldo do mês", negativo: false, saldo_txt: "R$ 2.004",
+                       entrou_txt: "5.200", saiu_txt: "3.196", parte_entrou: 1, parte_saiu: 0.615, oculto_txt: "R$ ••••")
     )
 
     static var situacao: SituacaoWidget { .ok(resumo, atualizadoEm: Date(), offline: false) }
