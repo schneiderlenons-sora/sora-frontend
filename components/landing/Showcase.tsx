@@ -4,6 +4,7 @@ import { useTranslations } from 'next-intl';
 import VideoLazy from '@/components/landing/VideoLazy';
 import CtaPlanos from '@/components/landing/CtaPlanos';
 import GestaoCompartilhadaExtra from '@/components/landing/GestaoCompartilhadaExtra';
+import LimitesAnimado from '@/components/landing/LimitesAnimado';
 
 // Seções de destaque (título + imagem + subtítulo) logo após o Open Finance.
 // Imagens em public/landing/ — versões separadas pra tema claro e escuro
@@ -14,8 +15,10 @@ const SECAO_IMG = [
 ];
 
 /** `semCompartilhada`: só a primeira parte (Clareza total). A forsora.com
- *  mostra a gestão compartilhada no CompartilhadaResumo, mais curto. */
-export default function Showcase({ semCompartilhada = false }: { semCompartilhada?: boolean } = {}) {
+ *  mostra a gestão compartilhada no CompartilhadaResumo, mais curto.
+ *  `limitesAnimado`: troca o vídeo das categorias pelos limites + aviso no
+ *  WhatsApp (forsora.com). /es e /copia seguem com o vídeo. */
+export default function Showcase({ semCompartilhada = false, limitesAnimado = false }: { semCompartilhada?: boolean; limitesAnimado?: boolean } = {}) {
   const t = useTranslations('showcase');
   const txt = t.raw('secoes') as { eyebrow: string; titulo: string; alt: string; sub: string }[];
 
@@ -43,15 +46,17 @@ export default function Showcase({ semCompartilhada = false }: { semCompartilhad
         <p className="mt-3 text-sm lg:text-base text-zinc-600 dark:text-white/55 leading-relaxed max-w-2xl mx-auto">
           {t('categorias.limites')}
         </p>
-        {/* Vídeo de tela de celular (9/16) — container estreito, senão ele
-            domina a seção e empurra o CTA pra fora da vista. */}
-        <div className="mt-8 mx-auto w-full max-w-[300px] sm:max-w-[340px]">
-          <VideoLazy
-            src="/landing/categorias/categorias.webm"
-            aspecto="9 / 16"
-            titulo={t('categorias.alt')}
-          />
-        </div>
+        {limitesAnimado ? <LimitesAnimado /> : (<>
+          {/* Vídeo de tela de celular (9/16) — container estreito, senão ele
+              domina a seção e empurra o CTA pra fora da vista. */}
+          <div className="mt-8 mx-auto w-full max-w-[300px] sm:max-w-[340px]">
+            <VideoLazy
+              src="/landing/categorias/categorias.webm"
+              aspecto="9 / 16"
+              titulo={t('categorias.alt')}
+            />
+          </div>
+        </>)}
         <div className="mt-10">
           <CtaPlanos fraseKey="verPlanos" />
         </div>

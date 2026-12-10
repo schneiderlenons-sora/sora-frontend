@@ -16,7 +16,7 @@ import OpenFinance     from '@/components/landing/OpenFinance';
 import PrevistosAnimado from '@/components/landing/PrevistosAnimado';
 import CompartilhadaResumo from '@/components/landing/CompartilhadaResumo';
 import InvestimentosShowcase from '@/components/landing/InvestimentosShowcase';
-import NegociosShowcase from '@/components/landing/NegociosShowcase';
+import FaixaNegocios from '@/components/landing/sora/FaixaNegocios';
 import WrappedShowcase from '@/components/landing/WrappedShowcase';
 import Personalizacao  from '@/components/landing/Personalizacao';
 import MobileShowcase   from '@/components/landing/MobileShowcase';
@@ -43,7 +43,7 @@ export default function LandingPrincipal() {
       <CupomFlutuante />
       <Hero />
       <Problema />
-      <Solucao />
+      <Solucao pilaresKey="pilaresPrincipal" />
       {/* Vindas da /kit — logo depois de "Os três pilares conversam entre si":
           a Solução apresenta o produto em abstrato e estas duas mostram a tela
           de verdade, que é o passo natural de quem acabou de entender a ideia.
@@ -67,18 +67,20 @@ export default function LandingPrincipal() {
       <AgendaChat />
       <GoogleAgendaShowcase />
       <HabitosSaude />
+      <CtaPlanos fraseKey="habitos" />
       <AssistentesShowcase paragrafoKey="paragrafoEspecializada" />
       <CtaPlanos fraseKey="comecarAgora" />
       {/* Seções com imagens/descrição (Clareza total → Wrapped) ANTES de Recursos */}
-      <Showcase semCompartilhada />
+      <Showcase semCompartilhada limitesAnimado />
       <CompartilhadaResumo />
       {/* Negócios vem logo após o bloco Wrapped/Gestão Compartilhada (decisão
           do dono): o visitante já viu o lado pessoal/compartilhado; aqui a
           Sora mostra que também cuida do negócio. CTA próprio em seguida. */}
-      <NegociosShowcase />
-      <CtaPlanos fraseKey="negocios" />
+      {/* Faixa fechada (a mesma da /sora): Negócios é outro público, abre só pra quem tocar */}
+      <FaixaNegocios />
       <ProdutividadeShowcase />
       <DriveShowcase />
+      <CtaPlanos fraseKey="drive" />
       {/* Só onde se vende assinatura: vitalício e Kit não têm widgets */}
       <WidgetsShowcase todosDisponiveis />
       <SocialProof />

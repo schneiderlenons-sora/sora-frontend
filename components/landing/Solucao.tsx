@@ -9,9 +9,10 @@ const PILAR_STYLE = [
   { cor: '#fbbf24', icon: Briefcase, bg: 'from-amber-500/8 to-amber-500/0' },
 ];
 
-export default function Solucao() {
+// pilaresKey: a / usa listas atualizadas (pedido do dono, 09/12); /es e /copia seguem com `pilares`.
+export default function Solucao({ pilaresKey = 'pilares' }: { pilaresKey?: 'pilares' | 'pilaresPrincipal' } = {}) {
   const t = useTranslations('solucao');
-  const pilares = t.raw('pilares') as { badge: string; titulo: string; desc: string; items: string[]; plan?: string }[];
+  const pilares = t.raw(pilaresKey) as { badge: string; titulo: string; desc: string; items: string[]; plan?: string }[];
   const PILARES = PILAR_STYLE.map((s, i) => ({ ...s, ...pilares[i] }));
   return (
     <section id="solucao" className="relative py-24 lg:py-36 border-t border-zinc-200/50 dark:border-white/[0.04]">

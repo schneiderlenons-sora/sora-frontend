@@ -102,6 +102,60 @@
           "Venta por WhatsApp: \"vendí 3 pasteles por 90 a doña María\""
         ]
       }
+    ],
+    "pilaresPrincipal": [
+      {
+        "badge": "Sora Finance",
+        "titulo": "Dinero bajo control.",
+        "desc": "Ten el control total de tu vida financiera con transacciones automáticas, cuentas, tarjetas, deudas, metas e inversiones. Todo por WhatsApp o desde el panel.",
+        "items": [
+          "Registros por audio, imagen o texto",
+          "Conexión Open Finance — el banco registra solo",
+          "Previsión de ingresos y gastos recurrentes",
+          "Informes inteligentes, metas, planificación anual",
+          "Gestión compartida",
+          "Límites mensuales y anuales por categoría, con alerta en WhatsApp",
+          "Deudas y pagos a plazos con aviso antes del vencimiento",
+          "Inversiones con cálculo automático de aportes",
+          "Integración con ChatGPT y Claude",
+          "Widgets en la pantalla del celular",
+          "Importación OFX",
+          "Wrapped mensual para compartir"
+        ]
+      },
+      {
+        "badge": "Sora Grow",
+        "titulo": "Vida bajo control.",
+        "desc": "Hábitos, salud, dietas, estudios, casa, bienestar. Sora te ayuda a ser quien quieres ser — todos los días.",
+        "items": [
+          "Hábitos con racha + heatmap estilo GitHub",
+          "Metas de vida: días de entrenamiento, kilos a bajar, libros leídos",
+          "Salud: consultas, medicinas, entrenamientos, peso, ciclo menstrual",
+          "Presión arterial, ánimo y síntomas en tu diario",
+          "Dieta: cálculo automático de macros por texto o foto",
+          "Estudios: cursos, exámenes, sesiones cronometradas",
+          "Tareas y bienestar conectados a tu calendario",
+          "Casa: control de despensa, lista de compras inteligente, recetas",
+          "Notas, archivos y documentos protegidos con contraseña",
+          "Recordatorios de compromisos en WhatsApp o en Google Calendar",
+          "Wrapped mensual para compartir"
+        ]
+      },
+      {
+        "badge": "Sora Negocios",
+        "titulo": "Negocio bajo control.",
+        "desc": "Para quien vende online o tiene tienda física. Caja, inventario, equipo y estado de resultados — cada empresa con su propia pestaña, y Sora se adapta al tipo de negocio.",
+        "items": [
+          "Múltiples empresas — digital, física o híbrida",
+          "Ventas, clientes y productos con margen por artículo",
+          "Inventario con costo promedio y control de compras",
+          "Flujo de caja, cuentas por pagar y por cobrar",
+          "Equipo: nómina, comisión por venta y cargas sociales",
+          "Estado de resultados con costo de ventas y punto de equilibrio",
+          "Integraciones Hotmart, Kiwify, Stripe y Eduzz",
+          "Venta por WhatsApp: \"vendí 3 pasteles por 90 a doña María\""
+        ]
+      }
     ]
   },
   "comoFunciona": {
@@ -745,7 +799,9 @@
     "queroParticipar": "Quiero unirme",
     "verPlanos": "Quiero empezar a organizar",
     "negocios": "Quiero Sora Negocios",
-    "investimentos": "Quiero seguir mis inversiones"
+    "investimentos": "Quiero seguir mis inversiones",
+    "habitos": "Quiero cuidar de mi rutina",
+    "drive": "Quiero todo organizado en un solo lugar"
   },
   "ctaFinal": {
     "badge": "La vida que quieres",

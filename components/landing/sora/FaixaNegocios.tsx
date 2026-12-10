@@ -13,7 +13,7 @@ export default function FaixaNegocios() {
   return (
     <section className="relative py-12 lg:py-16 border-t border-zinc-200/50 dark:border-white/[0.04]">
       <div className="max-w-6xl mx-auto px-5 sm:px-8">
-        <div className="flex flex-col gap-5 sm:flex-row sm:items-center rounded-3xl border border-zinc-200 bg-zinc-50 p-6 lg:p-8 dark:border-white/[0.08] dark:bg-white/[0.02]">
+        <div className="flex flex-col items-center text-center gap-5 sm:flex-row sm:text-left rounded-3xl border border-zinc-200 bg-zinc-50 p-6 lg:p-8 dark:border-white/[0.08] dark:bg-white/[0.02]">
           <span className="grid place-items-center shrink-0 w-12 h-12 rounded-2xl bg-[#61ce70]/15">
             <Store size={22} className="text-[#1F7A45] dark:text-[#7FE09A]" aria-hidden />
           </span>
