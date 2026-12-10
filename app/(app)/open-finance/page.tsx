@@ -207,6 +207,12 @@ export default function OpenFinancePage() {
   // os dois (Nubank e PagBank, por exemplo, vêm ["cpf","cnpj"]).
   const [cnpj, setCnpj] = useState('');
   const [ehPj, setEhPj] = useState(false);
+  // O que pedir ao banco e desde quando trazer — escolhidos ANTES de autorizar
+  // (pedido de cliente, 10/12/2026). A tela do banco não deixa desmarcar nada:
+  // quem decide o que é compartilhado é o pedido da Sora. O padrão é o de
+  // sempre; o servidor valida (escopoConexaoOF) e resolve "hoje" no fuso de SP.
+  const [escopo, setEscopo] = useState<'tudo' | 'cartao'>('tudo');
+  const [trazerDesde, setTrazerDesde] = useState<'historico' | 'hoje'>('historico');
   const [conectando, setConectando] = useState(false);
   const [debugOut, setDebugOut] = useState('');
   // URL de autorização do banco — mostrada como LINK (window.open é bloqueado no
@@ -368,6 +374,9 @@ export default function OpenFinancePage() {
         cpf:  docs.cpf,
         cnpj: docs.cnpj,
         instituicao_nome: nome,
+        // Só vai quando difere do padrão: sem escolha, o pedido é o de sempre.
+        ...(escopo === 'cartao' ? { escopo } : {}),
+        ...(trazerDesde === 'hoje' ? { importar_desde: 'hoje' } : {}),
       });
       // Abre o modal JÁ: se a URL veio no create, mostra o botão; senão o
       // polling preenche em ~1s. Recarregar a lista não bloqueia o modal.
@@ -381,7 +390,9 @@ export default function OpenFinancePage() {
         // horas (medido: 8 de 28 conexões, mediana de 5,7h). O usuário via só a
         // conta, concluía que falhou e reconectava — criando um consentimento
         // novo na Polp, cobrado, com o antigo ainda ativo.
-        setFlash('Conexão iniciada! A conta aparece em segundos; o cartão de crédito pode levar algumas horas — é normal, não precisa reconectar.');
+        setFlash(escopo === 'cartao'
+          ? 'Conexão iniciada! O cartão de crédito pode levar algumas horas pra aparecer — é normal, não precisa reconectar.'
+          : 'Conexão iniciada! A conta aparece em segundos; o cartão de crédito pode levar algumas horas — é normal, não precisa reconectar.');
         setTimeout(() => setFlash(''), 12000);
       }
       carregar();
@@ -1077,7 +1088,7 @@ export default function OpenFinancePage() {
                     <p className="py-10 text-center text-sm text-muted-foreground">Nenhum banco encontrado.</p>
                   ) : instsFiltradas.map(i => (
                     <button key={i.id} /* trocar de banco zera a escolha: o próximo pode não aceitar CNPJ */
-                      onClick={() => { setInstSel(i); setEhPj(false); }}
+                      onClick={() => { setInstSel(i); setEhPj(false); setEscopo('tudo'); setTrazerDesde('historico'); }}
                       className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-muted/50 active:bg-muted/70 text-left transition-colors"
                       style={{ minHeight: 44 }}>
                       <div className="w-9 h-9 rounded-lg bg-muted flex items-center justify-center overflow-hidden flex-shrink-0">
@@ -1157,6 +1168,18 @@ export default function OpenFinancePage() {
                     </>
                   );
                 })()}
+                <EscolhaConexao
+                  titulo="O que conectar" nome="of-escopo" valor={escopo} aoMudar={setEscopo}
+                  opcoes={[
+                    { v: 'tudo', rotulo: 'Conta e cartão', ajuda: 'Saldo, Pix e compras no cartão entram sozinhos.' },
+                    { v: 'cartao', rotulo: 'Só o cartão de crédito', ajuda: 'A conta corrente fica de fora: você segue lançando ela à mão ou pelo WhatsApp.' },
+                  ]} />
+                <EscolhaConexao
+                  titulo="Trazer movimentações" nome="of-trazer" valor={trazerDesde} aoMudar={setTrazerDesde}
+                  opcoes={[
+                    { v: 'historico', rotulo: 'Dos últimos meses', ajuda: 'O histórico recente que o banco enviar.' },
+                    { v: 'hoje', rotulo: 'Só a partir de hoje', ajuda: 'Nada antigo entra. Dá pra mudar depois em "Movimentações a partir de".' },
+                  ]} />
                 <p className="text-xs text-muted-foreground leading-relaxed">
                   Ao continuar, abrimos o ambiente seguro do banco pra você autorizar o acesso. A Sora
                   nunca vê sua senha.
@@ -1176,6 +1199,37 @@ export default function OpenFinancePage() {
         </div>
       )}
     </>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Escolha de duas opções na hora de conectar (o que pedir / desde quando).
+// Rádio nativo: teclado (setas) e leitor de tela funcionam sem código extra.
+function EscolhaConexao<T extends string>({ titulo, nome, valor, aoMudar, opcoes }: {
+  titulo: string; nome: string; valor: T; aoMudar: (v: T) => void;
+  opcoes: { v: T; rotulo: string; ajuda: string }[];
+}) {
+  return (
+    <fieldset>
+      <legend className="block text-[11px] font-bold uppercase tracking-widest text-muted-foreground mb-1.5">{titulo}</legend>
+      <div className="grid gap-2">
+        {opcoes.map((o) => {
+          const marcado = valor === o.v;
+          return (
+            <label key={o.v}
+              className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary/40 ${
+                marcado ? 'border-primary bg-primary/5' : 'border-border hover:bg-muted/50'}`}>
+              <input type="radio" name={nome} value={o.v} checked={marcado} onChange={() => aoMudar(o.v)}
+                className="mt-0.5 h-4 w-4 flex-shrink-0 accent-[#61D17B]" />
+              <span className="min-w-0">
+                <span className="block text-sm font-semibold text-foreground">{o.rotulo}</span>
+                <span className="block text-xs text-muted-foreground leading-relaxed">{o.ajuda}</span>
+              </span>
+            </label>
+          );
+        })}
+      </div>
+    </fieldset>
   );
 }
 

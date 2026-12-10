@@ -345,7 +345,10 @@ export const api = {
   openFinance: {
     instituicoes: () =>
       req<{ instituicoes: any[] }>('/api/open-finance/instituicoes'),
-    conectar: (body: { institution_id: number | string; cpf?: string; cnpj?: string; instituicao_nome?: string }) =>
+    /** `escopo: 'cartao'` = só o cartão de crédito; `importar_desde: 'hoje'` =
+     *  nada anterior ao dia da conexão (o servidor resolve "hoje" em SP). */
+    conectar: (body: { institution_id: number | string; cpf?: string; cnpj?: string; instituicao_nome?: string;
+      escopo?: 'tudo' | 'cartao'; importar_desde?: 'hoje' | string }) =>
       req<{ ok: boolean; externalId: string; status?: string; urlToAuthenticate?: string | null }>(
         '/api/open-finance/conectar', { method: 'POST', body: JSON.stringify(body) }),
     /** `cobertura` = conexão além do que o plano cobre (migration 179).

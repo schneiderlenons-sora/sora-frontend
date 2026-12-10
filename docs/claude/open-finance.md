@@ -203,6 +203,34 @@ nunca tinham vindo. Migration **202** (`of_conexoes.importar_desde`).
   Finance → `components/open-finance/ImportarDesdeModal.tsx` (portal; conta as
   que sairiam; "Salvar e apagar N" em vermelho; "Voltar a trazer tudo").
 
+## "Só o cartão de crédito" e "a partir de hoje" ao conectar (Arisson, 10/12/2026)
+
+Pedido de cliente: conectou o Itaú, a conta corrente veio junto e bagunçou o
+que ele lança à mão; queria só o cartão, sem histórico. A tela do banco não
+deixa desmarcar nada: quem escolhe o que é pedido é a Sora.
+
+- Regra: `sora-backend/src/services/escopoConexaoOF.js`
+  (`eval:conectar-so-cartao`, 61 verificações, 9/9 mutações). A tela de
+  conectar tem duas escolhas ("O que conectar" e "Trazer movimentações"), e
+  por padrão fica tudo como antes.
+- `POST /conectar { escopo: 'cartao', importar_desde: 'hoje'|AAAA-MM-DD }`.
+  ⚠️ "Tudo" continua **sem** `products`, porque a Polp resolve a combinação de
+  cada banco. Só o "cartão" manda `['CREDIT_CARD_ACCOUNT']`, e se o banco
+  recusar **não** cai para "tudo" (422 com texto). A lista crua
+  `req.body.products` deixou de ser aceita.
+- ⚠️ **O corte mora na linha BASE do upsert.** A migration 175 (`produtos`)
+  **não rodou**, então as duas primeiras tentativas do upsert caem. Com o corte
+  só nelas, a 1ª sincronização traria o passado.
+- ⚠️ **Reaproveitar tentativa morta:** recriar sem `products` reusa os da
+  tentativa velha. Por isso o "só cartão" vai explícito, e "tudo" sobre uma
+  tentativa velha só-cartão **não** reaproveita (segue o fluxo normal). O corte
+  é regravado na linha reaproveitada.
+- Sync: `ehSoCartao(consent.products)` (do provedor, não da nossa linha) pula
+  a lista de contas, cujo 403 abortaria o sync inteiro. Lista ausente,
+  desconhecida ou ilegível lê as contas como sempre.
+- ⚠️ Não testado contra um banco real: a regra de combinação é de cada banco.
+  Se um recusar, o cliente lê o aviso e pode escolher "Conta e cartão".
+
 ## Provedor do Open Finance instável (27/11/2026) — não é erro de login
 
 Relato (Tatiane): "Erro no login" + `Celcoin GET /consents/…/credit-cards →
