@@ -422,6 +422,6 @@ internet").
   exige uma chave APNs (.p8) no Render e uma API do WidgetKit que precisa ser
   testada num Mac. Hoje a atualização é de hora em hora, ao sair do app e ao
   conectar. Mudança feita pelo WhatsApp só aparece na consulta seguinte.
-- **Quando as lojas liberarem:** pôr Hoje, Hábitos, Mês e Meta na lista da aba
-  Widgets (`app/(app)/widgets/page.tsx`, `WIDGETS`). Depois, tirar o "Em breve"
-  da `/es` (`WidgetsShowcase`).
+- **Aba Widgets (10/12/2026, pedido do dono):** já lista Hoje, Hábitos, Mês e Meta,
+  com o aviso de que no iPhone chegam na próxima atualização. Tirar o aviso quando
+  a 1.3.0 for aprovada. Falta tirar o "Em breve" da `/es` (`WidgetsShowcase`).
