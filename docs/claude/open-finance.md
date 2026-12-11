@@ -230,6 +230,19 @@ deixa desmarcar nada: quem escolhe o que é pedido é a Sora.
   desconhecida ou ilegível lê as contas como sempre.
 - ⚠️ Não testado contra um banco real: a regra de combinação é de cada banco.
   Se um recusar, o cliente lê o aviso e pode escolher "Conta e cartão".
+- ⚠️ **O Itaú OBRIGA marcar a conta (11/12/2026, 1º uso real, Arisson).** A
+  Polp gravou o pedido só com `["CREDIT_CARD_ACCOUNT"]` (provado pelo
+  `diag-polp&recentes=48`), e mesmo assim a tela do banco trouxe "dados da
+  conta — obrigatório"; desmarcando, não deixa autorizar. Não é nosso pedido:
+  é o banco (ou a tradução da Celcoin em permissões). A saída é marcar a conta
+  lá: a sincronização pula as contas se o PROVEDOR **ou** a nossa linha
+  (`of_conexoes.produtos`, migration 175) disser só cartão
+  (`conexaoSoCartao`, `eval:conectar-so-cartao` 69/69). O painel avisa
+  embaixo da opção. Indício de que a Polp guarda o produto PEDIDO, não o
+  autorizado: conexões autorizadas listam os 5, inclusive câmbio.
+- `diag-polp&recentes=<horas>` (até 168): consentimentos recentes com
+  produtos, status e se viraram linha nossa — a tentativa abandonada some da
+  nossa tabela e só a Polp a guarda (6 dias).
 
 ## Provedor do Open Finance instável (27/11/2026) — não é erro de login
 

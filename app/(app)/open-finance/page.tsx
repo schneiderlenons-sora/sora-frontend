@@ -1178,6 +1178,15 @@ export default function OpenFinancePage() {
                     { v: 'tudo', rotulo: 'Conta e cartão', ajuda: 'Saldo, Pix e compras no cartão entram sozinhos.' },
                     { v: 'cartao', rotulo: 'Só o cartão de crédito', ajuda: 'A conta corrente fica de fora: você segue lançando ela à mão ou pelo WhatsApp.' },
                   ]} />
+                {/* Itaú (Arisson, 11/12/2026): a Sora pede só o cartão e mesmo
+                    assim a tela do banco exige marcar uma conta. A sincronização
+                    ignora a conta (escopoConexaoOF.conexaoSoCartao no backend). */}
+                {escopo === 'cartao' && (
+                  <p className="text-xs text-muted-foreground leading-relaxed -mt-1">
+                    Se a tela do banco pedir pra marcar também a conta corrente, pode marcar: a Sora
+                    traz só o cartão.
+                  </p>
+                )}
                 <EscolhaConexao
                   titulo="Trazer movimentações" nome="of-trazer" valor={trazerDesde} aoMudar={setTrazerDesde}
                   opcoes={[
