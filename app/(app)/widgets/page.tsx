@@ -14,7 +14,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import {
   Smartphone, CheckCircle2, AlertCircle, Loader2, Unplug, Zap, Waves, CalendarClock, CreditCard, EyeOff,
-  FlaskConical, Lock,
+  FlaskConical, Lock, Sun, ListChecks, Scale, Target,
 } from 'lucide-react';
 import GrowHero from '@/components/grow/GrowHero';
 import { useAuth } from '@/contexts/AuthContext';
@@ -36,6 +36,11 @@ const WIDGETS = [
   { icone: CalendarClock, nome: 'Próximas contas', texto: 'O que vence nos próximos 7 dias, com as atrasadas primeiro.' },
   { icone: CreditCard, nome: 'Cartão', texto: 'A fatura atual, quando fecha e quando vence.' },
   { icone: Zap, nome: 'Lançar rápido', texto: 'Gasto, receita, áudio ou foto direto no WhatsApp da Sora.' },
+  // Fases 3 e 4 (dez/2026): no Android desde os pacotes 16 e 17; no iPhone com a 1.3.0.
+  { icone: Sun, nome: 'Hoje', texto: 'Compromissos, tarefas e contas de hoje, como no resumo da manhã.' },
+  { icone: ListChecks, nome: 'Hábitos', texto: 'Os hábitos de hoje. Toque para marcar como feito.' },
+  { icone: Scale, nome: 'Mês em resumo', texto: 'Quanto entrou, quanto saiu e o saldo do mês.' },
+  { icone: Target, nome: 'Meta', texto: 'Quanto já foi guardado para uma meta. Escolha qual ao editar o widget.' },
 ];
 
 function haQuanto(iso: string | null): string {
@@ -226,6 +231,10 @@ export default function WidgetsPage() {
         <p className="mt-4 flex items-start gap-2 text-xs text-muted-foreground leading-relaxed">
           <EyeOff size={14} className="mt-0.5 flex-shrink-0" />
           Em cada widget dá pra esconder os valores: toque e segure nele e escolha editar.
+        </p>
+        {/* ⚠️ Tirar quando a 1.3.0 do iPhone for aprovada (fases 3 e 4 vão nela). */}
+        <p className="mt-2 text-xs text-muted-foreground leading-relaxed">
+          No iPhone, Hoje, Hábitos, Mês em resumo e Meta chegam na próxima atualização do app.
         </p>
       </section>
     </div>
