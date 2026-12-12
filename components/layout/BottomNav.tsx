@@ -324,7 +324,7 @@ export default function BottomNav({ onPerfil }: { onPerfil: () => void }) {
             onPointerDown={() => { jaNavegou.current = false; }}
             onPointerUp={() => { jaNavegou.current = true; setQuickOpen(true); }}
             onClick={() => { if (jaNavegou.current) { jaNavegou.current = false; return; } setQuickOpen(true); }}
-            className="absolute right-4 grid place-items-center rounded-2xl text-white active:scale-90 transition-transform"
+            className="absolute right-4 grid place-items-center rounded-2xl text-white active:scale-90 transition-transform [body[data-rodape-aberto]_&]:hidden"
             style={{
               width: 48, height: 48,
               bottom: 'calc(env(safe-area-inset-bottom, 0px) + 76px)',

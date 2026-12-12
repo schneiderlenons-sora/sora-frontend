@@ -208,4 +208,10 @@ export const CHANGELOG: NovidadeEntry[] = [
     titulo: 'Tudo o que você dividiu, num lugar só',
     descricao: 'Em Transações, a opção "Divididos" junta os gastos e as compras do cartão que você dividiu com outras pessoas, e mostra quanto cada uma te deve. Dá pra marcar vários, cobrar todos numa mensagem só no WhatsApp e registrar um pagamento que quita todos de uma vez. A opção aparece depois que você divide o primeiro gasto.',
   },
+  {
+    versao: '1.33',
+    data: '2026-12-12',
+    titulo: 'Reagendar várias tarefas de uma vez',
+    descricao: 'Em Tarefas, toque em "Selecionar", marque as que quiser e escolha a nova data. As atrasadas têm um atalho: "Reagendar", no quadro "Pra agora". Dá para desfazer logo depois.',
+  },
 ];

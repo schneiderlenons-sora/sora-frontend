@@ -1,6 +1,7 @@
 import type { AnexoAgenda } from '@/components/agenda/AnexosCompromisso';
 import type { Bloco, Pagina, PaginaItem } from '@/lib/paginas';
 import type { DonoSub, Rascunho, Subtarefa } from '@/lib/subtarefas';
+import type { Mudada, ResultadoDesfazer, ResultadoLote } from '@/lib/tarefasLote';
 import type { EstadoPressao } from '@/lib/pressao';
 import type { EstadoCiclo, ConfigCiclo, DiaCiclo, Sintoma, Cuidado } from '@/lib/saude-diario';
 import type { BemEstar } from '@/lib/bem-estar';
@@ -1188,6 +1189,11 @@ export const api = {
         req<any>(`/api/grow/tarefas/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
       deletar: (id: string, phone: string) =>
         req(`/api/grow/tarefas/${id}`, { method: 'DELETE', body: JSON.stringify({ phone }) }),
+      // Várias de uma vez: muda só o dia. `desfazer` devolve cada uma ao prazo anterior.
+      reagendar: (ids: string[], data: string) =>
+        req<ResultadoLote>('/api/grow/tarefas/reagendar', { method: 'POST', body: JSON.stringify({ ids, data }) }),
+      desfazerReagendar: (para: string, itens: Mudada[]) =>
+        req<ResultadoDesfazer>('/api/grow/tarefas/reagendar/desfazer', { method: 'POST', body: JSON.stringify({ para, itens }) }),
     },
 
     projetos: {

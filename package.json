@@ -74,6 +74,7 @@
     "eval:hoje": "npx tsx lib/hoje.eval.mjs",
     "eval:primeiro-lancamento": "npx tsx lib/primeiro-lancamento.eval.mjs",
     "eval:tarefas": "npx tsx lib/tarefas.eval.mjs",
+    "eval:tarefas-lote": "npx tsx lib/tarefasLote.eval.mjs",
     "eval:afiliados": "npx tsx lib/afiliados-regras.eval.mjs",
     "eval:afiliados-fluxo": "npx tsx lib/afiliados.eval.cjs",
     "eval:agenda-periodo": "npx tsx lib/agenda-periodo.eval.mjs",

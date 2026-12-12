@@ -640,3 +640,17 @@ Tarefa **e** compromisso têm subtarefas, cada uma com data, hora, observação 
 - ⚠️ O feed vai só até 6 meses: subtarefa cujo compromisso está mais longe busca o compromisso na lista ao tocar (`abrirEvento`).
 - **Arquivos:** ficam enquanto a tarefa está aberta e saem 90 dias depois de concluída (JOB 2A); os de subtarefa de compromisso, 90 dias após a última data dele; os guardados no Drive ficam. Contam na cota do Drive (caminho `tarefa-…`).
 - Regras simples de propósito: concluir a tarefa **não** marca as subtarefas, nem o contrário; compromisso que se repete tem **uma lista só** para todas as datas; não vai para o Google Agenda, nem para o aviso diário de tarefas, nem para o WhatsApp.
+
+## Reagendar várias tarefas de uma vez (12/12/2026, sugestão da Tatiane)
+
+Botão **"Selecionar"** (Lista e Quadro), "Selecionar todas" por grupo/coluna, barra "N selecionadas" → folha "Para quando?" (Hoje, Amanhã, Segunda, Em 7 dias ou outra data). Atalho **"Reagendar"** na faixa "Pra agora": já abre a folha com todas as atrasadas marcadas. Depois, aviso com **"Desfazer"** (12 s). **Sem migration.**
+
+- Backend: `services/tarefasLote.js`, rotas `POST /api/grow/tarefas/reagendar` e `…/reagendar/desfazer`. Frontend: `lib/tarefasLote.ts`, `components/grow/ReagendarTarefas.tsx`, estado na página. `eval:tarefas-lote` nos dois repositórios.
+- Muda **só o dia**: horário, prioridade, projeto e as datas das subtarefas ficam (a folha diz). Google Agenda acompanha pelo gatilho da 214.
+- Concluída, apagada ou de outra pessoa é **ignorada e contada**, nunca erro. Até 500 por pedido, gravadas de 100 em 100 (`faltaram` se uma parte falhar).
+- Desfazer devolve o prazo exato de cada uma e só mexe na que **ainda está** no dia do lote: quem foi mudada depois fica como está.
+- A data mínima no servidor é **ontem** de São Paulo: quem está a oeste ainda está em "hoje" lá.
+- A seleção atravessa busca, filtro e troca de visão; a folha lista todas (dá para desmarcar ali) antes de mudar.
+- ⚠️ Na seleção só o cartão tem `onClick`; caixinha e título sobem até ele. Outro `onClick` ali dentro marcaria duas vezes.
+- ⚠️ Caixinha é `rounded-sm`: com `rounded-md` (10px no tema) saía redonda, igual ao "concluir".
+- `body[data-rodape-aberto]` esconde o "+" do celular enquanto a barra ou o aviso está na tela.

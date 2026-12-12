@@ -29,7 +29,7 @@ import {
   CalendarClock, Repeat, LayoutGrid, List as ListIcon, Flame,
   Plane, ShoppingCart, Briefcase, HeartPulse, GraduationCap,
   Home as HomeIcon, Phone, Wallet, CircleDashed, ArrowRight, Circle, Search, Clock,
-  ListChecks, ChevronDown, Paperclip,
+  ListChecks, ChevronDown, Paperclip, SquareCheck,
 } from 'lucide-react';
 import GrowHero from '@/components/grow/GrowHero';
 import { casaBusca, compararHora, comHora } from '@/lib/tarefas';
@@ -39,6 +39,8 @@ import { useConfirmar } from '@/contexts/ConfirmContext';
 import { progressoDe, resumoDe, subtarefasDe, type Subtarefa } from '@/lib/subtarefas';
 import { useHoje } from '@/lib/useHoje';
 import { useRascunhosSub, useSubtarefas, type LojaSubtarefas } from '@/lib/useSubtarefas';
+import { BotaoMarcar, FolhaData, Rodape, type Aviso } from '@/components/grow/ReagendarTarefas';
+import { alternarTodas, aplicarDesfazer, aplicarLote, diaDe, ehAtrasada, nTarefas, textoDoDesfazer, textoDoResultado, type Mudada } from '@/lib/tarefasLote';
 
 const BRAND = 'hsl(var(--primary))';
 const VISAO_KEY = 'sora-grow-tarefas-visao';
@@ -278,6 +280,65 @@ export default function TarefasPage() {
     } catch (e: any) { alert(e.message || 'Não foi possível excluir o projeto.'); }
   }
 
+  // ── Reagendar várias de uma vez ───────────────────────────────────────
+  // `marcadas = null` = fora da seleção. A escolha atravessa busca, filtro e
+  // troca de visão: dá pra juntar tarefas de buscas diferentes, e a folha de
+  // data mostra a lista inteira antes de mudar. Concluída ou apagada sai sozinha,
+  // porque `selecionadas` é sempre recalculada a partir da lista viva.
+  const [marcadas, setMarcadas] = useState<ReadonlySet<string> | null>(null);
+  const [folha, setFolha] = useState<any[] | null>(null);
+  const [aviso, setAviso] = useState<(Aviso & { some?: number }) | null>(null);
+  const selecionadas = useMemo(() => marcadas ? tarefas.filter(t => !t.concluida && marcadas.has(t.id)) : [], [tarefas, marcadas]);
+  const selecionando = marcadas !== null;
+  const sairDaSelecao = useCallback(() => { setMarcadas(null); setFolha(null); }, []);
+  const alternarMarca = useCallback((t: any) => setMarcadas(m => alternarTodas(m || new Set(), [t.id])), []);
+  const marcarGrupo = (itens: any[]) => setMarcadas(m => alternarTodas(m || new Set(), itens.map(t => t.id)));
+  const porPrazo = (l: any[]) => [...l].sort((a, b) => (diaDe(a) || '9').localeCompare(diaDe(b) || '9') || compararHora(a, b));
+  const reagendarAtrasadas = () => {
+    const l = agora.filter(t => ehAtrasada(t, hojeISO()));
+    setMarcadas(new Set(l.map(t => t.id))); setFolha(porPrazo(l));
+  };
+
+  useEffect(() => {
+    if (!selecionando || folha) return;
+    const tecla = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !(e.target instanceof HTMLInputElement)) sairDaSelecao();
+    };
+    window.addEventListener('keydown', tecla);
+    return () => window.removeEventListener('keydown', tecla);
+  }, [selecionando, folha, sairDaSelecao]);
+  useEffect(() => {
+    if (!aviso?.some) return;
+    const t = setTimeout(() => setAviso(null), aviso.some);
+    return () => clearTimeout(t);
+  }, [aviso]);
+
+  async function confirmarReagendar(data: string) {
+    const r = await api.grow.tarefas.reagendar(selecionadas.map(t => t.id), data);
+    void mT((cur: any) => cur && aplicarLote(cur, r), { revalidate: true });
+    if (r.faltaram) { // só acima de 100: a parte que falhou continua marcada
+      const foram = new Set(r.mudadas.map(m => m.id));
+      setMarcadas(m => new Set([...(m || [])].filter(id => !foram.has(id))));
+      throw new Error(`${nTarefas(r.mudadas.length)} mudaram de dia, mas ${r.faltaram} não. Toque de novo para tentar as que faltam.`);
+    }
+    sairDaSelecao();
+    setAviso({
+      texto: textoDoResultado(r, hojeISO()), some: 12000,
+      ...(r.mudadas.length ? { acao: { rotulo: 'Desfazer', fazer: () => void desfazerReagendar(data, r.mudadas) } } : {}),
+    });
+  }
+
+  async function desfazerReagendar(para: string, mudadas: Mudada[]) {
+    setAviso(a => a && { ...a, some: undefined, ocupado: true });
+    try {
+      const r = await api.grow.tarefas.desfazerReagendar(para, mudadas);
+      void mT((cur: any) => cur && aplicarDesfazer(cur, mudadas, r), { revalidate: true });
+      setAviso({ texto: textoDoDesfazer(r), some: 6000 });
+    } catch (e: any) {
+      setAviso({ texto: e?.message || 'Não consegui desfazer agora.', erro: true, acao: { rotulo: 'Tentar de novo', fazer: () => void desfazerReagendar(para, mudadas) } });
+    }
+  }
+
   const abrirEdicao = (t: any) => { setEditando(t); setNovaOpen(true); };
   // `?abrir=<id>`: a subtarefa na Agenda leva direto à tarefa dela.
   useEffect(() => {
@@ -312,7 +373,8 @@ export default function TarefasPage() {
           Só existe quando tem algo. Banda vazia todo dia ensina a ignorar
           aquele espaço — e aí ela não serve nem quando importa. */}
       {!loading && !buscando && agora.length > 0 && (
-        <FaixaHoje itens={agora} onConcluir={alternarConcluida} onAbrir={abrirEdicao} />
+        <FaixaHoje itens={agora} onConcluir={alternarConcluida} onAbrir={abrirEdicao}
+                   marcadas={marcadas} onMarcar={alternarMarca} onReagendar={reagendarAtrasadas} />
       )}
 
       {/* ══ BUSCA ═══════════════════════════════════════════════════════
@@ -389,7 +451,7 @@ export default function TarefasPage() {
       )}
 
       {/* ══ TROCA DE VISÃO ══════════════════════════════════════════════ */}
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <p className="text-xs text-muted-foreground" aria-live="polite">
           {buscando ? (
             <><span className="tabular font-semibold text-foreground">{tarefasFiltradas.length}</span> {tarefasFiltradas.length === 1 ? 'tarefa encontrada' : 'tarefas encontradas'}</>
@@ -399,6 +461,16 @@ export default function TarefasPage() {
           {temFiltro && <> · <button onClick={limparTudo}
                                     className="underline hover:text-foreground">{buscando ? 'limpar' : 'limpar filtro'}</button></>}
         </p>
+        <div className="flex items-center gap-2 flex-shrink-0 ml-auto">
+        {(selecionando || tarefasFiltradas.some(t => !t.concluida)) && (
+          <button type="button" aria-pressed={selecionando}
+                  onClick={() => { if (selecionando) sairDaSelecao(); else setMarcadas(new Set()); }}
+                  className={`inline-flex items-center gap-1.5 px-3 min-h-11 rounded-xl text-xs font-bold border transition-colors ${
+                    selecionando ? 'border-primary/50 bg-primary/10 text-primary' : 'border-border/60 bg-card/60 text-muted-foreground hover:text-foreground'
+                  }`}>
+            {selecionando ? <X size={14} aria-hidden /> : <SquareCheck size={14} aria-hidden />} {selecionando ? 'Cancelar' : 'Selecionar'}
+          </button>
+        )}
         <div role="tablist" aria-label="Modo de visualização"
              className="inline-flex p-1 rounded-xl border border-border/60 bg-card/60 backdrop-blur-xl">
           {([['lista', ListIcon, 'Lista'], ['quadro', LayoutGrid, 'Quadro']] as const).map(([v, Icone, label]) => (
@@ -409,6 +481,7 @@ export default function TarefasPage() {
               <Icone size={13} /> {label}
             </button>
           ))}
+        </div>
         </div>
       </div>
 
@@ -432,12 +505,14 @@ export default function TarefasPage() {
                 <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-muted text-muted-foreground tabular">
                   {g.itens.length}
                 </span>
+                {selecionando && g.chave !== 'feitas' && <MarcarTodas itens={g.itens} marcadas={marcadas} onClick={marcarGrupo} nome={g.titulo} />}
               </div>
               <div className="space-y-2">
                 {g.itens.map((t, i) => (
                   <CardTarefa key={t.id} t={t} i={i} modo="lista" loja={subs}
                               onConcluir={alternarConcluida} onAbrir={abrirEdicao}
-                              onDeletar={deletarTarefa} onMover={moverTarefa} />
+                              onDeletar={deletarTarefa} onMover={moverTarefa}
+                              marcadas={marcadas} onMarcar={alternarMarca} />
                 ))}
               </div>
             </section>
@@ -460,9 +535,12 @@ export default function TarefasPage() {
                   <h2 className="text-sm font-bold text-foreground">{col.l}</h2>
                   <p className="text-[10px] text-muted-foreground">{col.sub}</p>
                 </div>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-muted text-muted-foreground tabular">
-                  {porColuna[col.v]?.length || 0}
-                </span>
+                <div className="flex items-center gap-2">
+                  {selecionando && col.v !== 'concluida' && porColuna[col.v]?.length > 0 && <MarcarTodas itens={porColuna[col.v]} marcadas={marcadas} onClick={marcarGrupo} nome={col.l} />}
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-muted text-muted-foreground tabular">
+                    {porColuna[col.v]?.length || 0}
+                  </span>
+                </div>
               </div>
               <div className="space-y-2">
                 {porColuna[col.v]?.length === 0 ? (
@@ -470,7 +548,8 @@ export default function TarefasPage() {
                 ) : porColuna[col.v].map((t: any, i: number) => (
                   <CardTarefa key={t.id} t={t} i={i} modo="quadro" colunaAtual={col.v} loja={subs}
                               onConcluir={alternarConcluida} onAbrir={abrirEdicao}
-                              onDeletar={deletarTarefa} onMover={moverTarefa} />
+                              onDeletar={deletarTarefa} onMover={moverTarefa}
+                              marcadas={marcadas} onMarcar={alternarMarca} />
                 ))}
               </div>
             </div>
@@ -489,6 +568,17 @@ export default function TarefasPage() {
         <ModalProjeto phone={phone} onClose={() => setNovoProjeto(false)}
                       onSuccess={() => { carregar(); setNovoProjeto(false); }} />
       )}
+
+      {(selecionando || aviso) && (
+        <Rodape aviso={aviso} onFecharAviso={() => setAviso(null)}
+                selecao={selecionando ? { total: selecionadas.length, onSair: sairDaSelecao, onReagendar: () => setFolha(porPrazo(selecionadas)) } : null} />
+      )}
+      {folha && (
+        <FolhaData itens={folha} marcadas={marcadas || new Set()} hoje={hojeISO()}
+                   prazoDe={t => { if (!t.data_vencimento) return null; const p = rotuloPrazo(t.data_vencimento); return { txt: comHora(p.txt, t.hora), cor: TOM_COR[p.tom] }; }}
+                   temSubtarefaComData={selecionadas.some(t => subtarefasDe(subs.itens, { tarefa_id: t.id }).some(x => !x.concluida && x.data))}
+                   onAlternar={alternarMarca} onConfirmar={confirmarReagendar} onFechar={() => setFolha(null)} />
+      )}
     </div>
   );
 }
@@ -496,7 +586,8 @@ export default function TarefasPage() {
 /* ═══════════════════════════════════════════════════════════════════════
    FAIXA HOJE — a resposta pra "o que eu faço agora?"
    ═══════════════════════════════════════════════════════════════════════ */
-function FaixaHoje({ itens, onConcluir, onAbrir }: any) {
+function FaixaHoje({ itens, onConcluir, onAbrir, marcadas, onMarcar, onReagendar }: any) {
+  const selecionando = !!marcadas;
   const atrasadas = itens.filter((t: any) => diasAte(t.data_vencimento) < 0).length;
   const cor = atrasadas > 0 ? '#ef4444' : '#f97316';
 
@@ -525,6 +616,12 @@ function FaixaHoje({ itens, onConcluir, onAbrir }: any) {
                 : <>{itens.length} vencendo hoje</>}
             </p>
           </div>
+          {atrasadas > 0 && (
+            <button type="button" onClick={onReagendar} aria-label={atrasadas === 1 ? 'Reagendar a tarefa atrasada' : `Reagendar as ${atrasadas} tarefas atrasadas`}
+                    className={`ml-auto min-h-11 px-3 inline-flex items-center gap-1.5 rounded-xl border border-border/60 bg-card/60 text-xs font-bold text-foreground hover:border-primary/50 flex-shrink-0 ${selecionando ? 'invisible' : ''}`}>
+              <CalendarClock size={14} aria-hidden /> Reagendar
+            </button>
+          )}
         </div>
 
         <ul className="space-y-1.5">
@@ -532,9 +629,10 @@ function FaixaHoje({ itens, onConcluir, onAbrir }: any) {
             const pri = priDe(t.prioridade);
             const pz = rotuloPrazo(t.data_vencimento);
             return (
-              <li key={t.id} className="flex items-center gap-2.5 rounded-2xl bg-card/60 border border-border/40 pl-1 pr-3 py-1">
-                <BotaoConcluir t={t} onConcluir={onConcluir} />
-                <button onClick={() => onAbrir(t)} className="flex-1 min-w-0 text-left py-1.5">
+              <li key={t.id} onClick={selecionando ? () => onMarcar(t) : undefined}
+                  className={`flex items-center gap-2.5 rounded-2xl bg-card/60 border pl-1 pr-3 py-1 ${selecionando ? 'cursor-pointer select-none' : ''} ${marcadas?.has(t.id) ? 'border-primary' : 'border-border/40'}`}>
+                {selecionando ? <BotaoMarcar marcada={marcadas.has(t.id)} titulo={t.titulo} /> : <BotaoConcluir t={t} onConcluir={onConcluir} />}
+                <button onClick={selecionando ? undefined : () => onAbrir(t)} tabIndex={selecionando ? -1 : undefined} className="flex-1 min-w-0 text-left py-1.5">
                   <p className="text-sm font-medium text-foreground truncate">{t.titulo}</p>
                   <p className="text-[11px] flex items-center gap-1.5 mt-0.5" style={{ color: TOM_COR[pz.tom] }}>
                     <CalendarClock size={10} /> {comHora(pz.txt, t.hora)}
@@ -577,7 +675,24 @@ function BotaoConcluir({ t, onConcluir }: any) {
 /* ═══════════════════════════════════════════════════════════════════════
    CARD DE TAREFA
    ═══════════════════════════════════════════════════════════════════════ */
-function CardTarefa({ t, i, modo, colunaAtual, loja, onConcluir, onAbrir, onDeletar, onMover }: any) {
+/** "Selecionar todas" do grupo; com todas marcadas, vira "Desmarcar". */
+function MarcarTodas({ itens, marcadas, onClick, nome }: { itens: any[]; marcadas: ReadonlySet<string> | null; onClick: (itens: any[]) => void; nome: string }) {
+  const todas = itens.every(t => marcadas?.has(t.id));
+  return (
+    <button type="button" onClick={() => onClick(itens)} aria-label={`${todas ? 'Desmarcar' : 'Selecionar'} todas: ${nome}`}
+            className="ml-auto min-h-11 -my-3 px-2 rounded-lg text-xs font-bold text-primary hover:underline">
+      {todas ? 'Desmarcar' : 'Selecionar todas'}
+    </button>
+  );
+}
+
+function CardTarefa({ t, i, modo, colunaAtual, loja, onConcluir, onAbrir, onDeletar, onMover, marcadas, onMarcar }: any) {
+  // Na seleção o cartão INTEIRO alterna, e só ele tem onClick: os de dentro
+  // (caixinha, título) sobem até aqui. O resto fica `inert`, sem mudar de
+  // tamanho, pra lista não pular embaixo do dedo. Concluída não se seleciona.
+  const selecionando = !!marcadas;
+  const podeMarcar = selecionando && !t.concluida;
+  const marcada = podeMarcar && marcadas.has(t.id);
   const pri = priDe(t.prioridade);
   const cat = catDe(t.categoria);
   const pz = t.data_vencimento ? rotuloPrazo(t.data_vencimento) : null;
@@ -587,13 +702,15 @@ function CardTarefa({ t, i, modo, colunaAtual, loja, onConcluir, onAbrir, onDele
 
   return (
     <div
-      className="group relative overflow-hidden rounded-2xl border backdrop-blur-xl transition-all
-                 hover:border-primary/40 animate-[slide-up_400ms_ease-out_both]"
+      onClick={podeMarcar ? () => onMarcar(t) : undefined}
+      inert={selecionando && !podeMarcar}
+      className={`group relative overflow-hidden rounded-2xl border backdrop-blur-xl transition-all
+                 hover:border-primary/40 animate-[slide-up_400ms_ease-out_both] ${podeMarcar ? 'cursor-pointer select-none' : ''}`}
       style={{
         background: 'hsl(var(--bg-card) / 0.5)',
         // A prioridade vira o clima do card, não só um pontinho. Atrasada
         // rouba o clima pra vermelho — é a informação mais urgente ali.
-        borderColor: atrasada ? 'color-mix(in srgb, #ef4444 45%, transparent)' : 'hsl(var(--border) / 0.5)',
+        borderColor: marcada ? BRAND : atrasada ? 'color-mix(in srgb, #ef4444 45%, transparent)' : 'hsl(var(--border) / 0.5)',
         animationDelay: `${Math.min(i * 35, 280)}ms`,
       }}
     >
@@ -602,10 +719,11 @@ function CardTarefa({ t, i, modo, colunaAtual, loja, onConcluir, onAbrir, onDele
       {/* Faixa de prioridade na lateral: legível de longe sem depender de ler. */}
       <span aria-hidden className="absolute left-0 top-0 bottom-0 w-1" style={{ background: pri.cor }} />
 
-      <div className="relative flex items-start gap-1 pl-1 pr-2 py-1">
-        <BotaoConcluir t={t} onConcluir={onConcluir} />
+      {/* O apagado vai aqui dentro: a animação de entrada prende a opacidade do cartão. */}
+      <div className={`relative flex items-start gap-1 pl-1 pr-2 py-1 ${selecionando && !podeMarcar ? 'opacity-50' : ''}`}>
+        {podeMarcar ? <BotaoMarcar marcada={marcada} titulo={t.titulo} /> : <BotaoConcluir t={t} onConcluir={onConcluir} />}
 
-        <button onClick={() => onAbrir(t)} className="flex-1 min-w-0 text-left py-2 pr-1">
+        <button onClick={selecionando ? undefined : () => onAbrir(t)} tabIndex={selecionando ? -1 : undefined} className="flex-1 min-w-0 text-left py-2 pr-1">
           <p className={`text-sm font-medium leading-snug ${t.concluida ? 'line-through text-muted-foreground' : 'text-foreground'}`}>
             {t.titulo}
           </p>
@@ -660,13 +778,14 @@ function CardTarefa({ t, i, modo, colunaAtual, loja, onConcluir, onAbrir, onDele
             o botão ficaria invisível pra sempre. */}
         <button onClick={(e) => { e.stopPropagation(); onDeletar(t); }}
                 aria-label={`Excluir ${t.titulo}`}
-                className="w-11 h-11 flex items-center justify-center flex-shrink-0 rounded-xl
+                className={`w-11 h-11 flex items-center justify-center flex-shrink-0 rounded-xl
                            lg:opacity-0 lg:group-hover:opacity-100 transition-opacity
-                           hover:bg-red-500/10 active:scale-90">
+                           hover:bg-red-500/10 active:scale-90 ${selecionando ? 'invisible' : ''}`}>
           <Trash2 size={13} className="text-red-500" />
         </button>
       </div>
 
+      <div inert={selecionando} className={selecionando ? 'opacity-50' : ''}>
       <SubtarefasDoCard t={t} loja={loja} onAbrir={onAbrir} />
 
       {/* Mover entre colunas — só no quadro, onde a coluna é o assunto. Na
@@ -683,6 +802,7 @@ function CardTarefa({ t, i, modo, colunaAtual, loja, onConcluir, onAbrir, onDele
           ))}
         </div>
       )}
+      </div>
     </div>
   );
 }
