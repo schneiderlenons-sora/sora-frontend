@@ -1,4 +1,6 @@
 import type { AnexoAgenda } from '@/components/agenda/AnexosCompromisso';
+import type { Bloco, Pagina, PaginaItem } from '@/lib/paginas';
+import type { DonoSub, Rascunho, Subtarefa } from '@/lib/subtarefas';
 import type { EstadoPressao } from '@/lib/pressao';
 import type { EstadoCiclo, ConfigCiclo, DiaCiclo, Sintoma, Cuidado } from '@/lib/saude-diario';
 import type { BemEstar } from '@/lib/bem-estar';
@@ -1044,6 +1046,17 @@ export const api = {
         req<import('@/lib/notas').Nota>(`/api/dados/notas/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
       deletar: (id: string) => req<{ ok: boolean }>(`/api/dados/notas/${id}`, { method: 'DELETE' }),
     },
+    // Páginas do Drive (migration 222). Conflito de versão = erro 409 com `body.atual`.
+    paginas: {
+      listar:  (phone: string) => req<{ liberado: boolean; itens: PaginaItem[] }>(`/api/dados/paginas/${phone}`),
+      buscar:  (q: string) => req<string[]>(`/api/dados/paginas-busca?q=${encodeURIComponent(q)}`),
+      abrir:   (id: string) => req<Pagina>(`/api/dados/pagina/${id}`),
+      criar:   (body: { titulo?: string; icone?: string | null; pai_id?: string | null; blocos?: Bloco[] }) =>
+        req<Pagina>('/api/dados/paginas', { method: 'POST', body: JSON.stringify(body) }),
+      editar:  (id: string, body: { titulo?: string; icone?: string | null; blocos?: Bloco[]; versao?: number; fixada?: boolean; pai_id?: string | null }) =>
+        req<Pagina>(`/api/dados/paginas/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+      deletar: (id: string) => req<{ ok: boolean }>(`/api/dados/paginas/${id}`, { method: 'DELETE' }),
+    },
   },
 
   // ── GROW (segundo painel: hábitos, tarefas, humor, casa) ─────
@@ -1246,6 +1259,20 @@ export const api = {
       criar:   (body: Record<string, unknown>) => req<import('@/lib/aniversarios').Aniversario>('/api/grow/aniversarios', { method: 'POST', body: JSON.stringify(body) }),
       editar:  (id: string, body: Record<string, unknown>) => req<import('@/lib/aniversarios').Aniversario>(`/api/grow/aniversarios/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
       deletar: (id: string) => req<{ ok: boolean }>(`/api/grow/aniversarios/${id}`, { method: 'DELETE' }),
+    },
+    // Subtarefas de tarefa e compromisso, e os arquivos da tarefa (migration 223).
+    subtarefas: {
+      listar:  (phone: string) => req<{ liberado: boolean; itens: Subtarefa[]; anexos_tarefas: Record<string, number> }>(`/api/grow/subtarefas/${phone}`),
+      criar:   (dono: DonoSub, itens: Rascunho[]) => req<Subtarefa[]>('/api/grow/subtarefas', { method: 'POST', body: JSON.stringify({ ...dono, itens }) }),
+      editar:  (id: string, body: Partial<Rascunho>) => req<Subtarefa>(`/api/grow/subtarefas/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+      deletar: (id: string) => req<{ ok: boolean }>(`/api/grow/subtarefas/${id}`, { method: 'DELETE' }),
+    },
+    anexosTarefa: {
+      listar:    (dono: 'tarefa' | 'subtarefa', id: string) => req<AnexoAgenda[]>(`/api/grow/anexos-de/${dono}/${id}`),
+      preparar:  (dono: 'tarefa' | 'subtarefa', id: string, body: { filename: string; tamanho: number }) => req<{ id: string; path: string; token: string }>(`/api/grow/anexos-de/${dono}/${id}`, { method: 'POST', body: JSON.stringify(body) }),
+      confirmar: (id: string) => req<AnexoAgenda[]>(`/api/grow/anexo-tarefa/${id}/confirmar`, { method: 'POST' }),
+      guardar:   (id: string) => req<AnexoAgenda[]>(`/api/grow/anexo-tarefa/${id}/drive`, { method: 'POST' }),
+      remover:   (id: string) => req<AnexoAgenda[]>(`/api/grow/anexo-tarefa/${id}`, { method: 'DELETE' }),
     },
     anexos: {
       listar:    (compId: string) => req<AnexoAgenda[]>(`/api/grow/compromissos/${compId}/anexos`),

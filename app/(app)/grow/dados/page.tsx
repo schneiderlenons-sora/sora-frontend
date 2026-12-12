@@ -8,10 +8,11 @@ import { useApi } from '@/lib/useApi';
 import { useSWRConfig } from 'swr';
 import GrowHero from '@/components/grow/GrowHero';
 import NotasDrive from '@/components/dados/NotasDrive';
+import PaginasDrive from '@/components/dados/PaginasDrive';
 import {
   Lock, ShieldCheck, ShieldOff, Loader2, Plus, ChevronLeft, ChevronRight, X,
   Pencil, Trash2, Copy, Check, Eye, EyeOff, KeyRound, FileText, Paperclip, Download,
-  FolderLock, Search, Clock, Folder, NotebookPen, HardDrive,
+  FolderLock, Search, Clock, Folder, NotebookPen, HardDrive, Files,
 } from 'lucide-react';
 
 const BRAND = 'hsl(var(--primary))';
@@ -199,21 +200,23 @@ function EsqueciPin({ phone, email, onPronto, onVoltar }: { phone: string; email
 function Vault({ phone, temPin, onPinChange }: { phone: string; temPin: boolean; onPinChange: (definido: boolean) => void }) {
   const [secao, setSecao] = useState<any | null>(null);
   const [modalPin, setModalPin] = useState(false);
-  // Aba do Drive. `?aba=notas` abre direto nas notas. O cofre só monta no
+  // Aba do Drive. `?aba=notas` e `?aba=paginas` abrem direto nelas. O cofre só monta no
   // navegador (depois do PIN), então ler a URL aqui não descasa do servidor.
-  const [aba, setAba] = useState<'arquivos' | 'notas'>(() => {
-    try { return new URLSearchParams(window.location.search).get('aba') === 'notas' ? 'notas' : 'arquivos'; }
+  const [aba, setAba] = useState<'arquivos' | 'notas' | 'paginas'>(() => {
+    try { const a = new URLSearchParams(window.location.search).get('aba'); return a === 'notas' || a === 'paginas' ? a : 'arquivos'; }
     catch { return 'arquivos'; }
   });
   const emNotas = aba === 'notas' && !secao;
+  const emPaginas = aba === 'paginas' && !secao;
 
   return (
     <div className="max-w-7xl mx-auto pb-20 space-y-6">
       <GrowHero
         badge="Drive" badgeIcon={FolderLock}
-        titulo={secao ? secao.nome : emNotas ? 'Minhas notas' : 'Meu Drive'}
+        titulo={secao ? secao.nome : emNotas ? 'Minhas notas' : emPaginas ? 'Minhas páginas' : 'Meu Drive'}
         subtitulo={secao ? 'Arquivos e informações desta pasta'
           : emNotas ? 'Escreva à vontade: salva sozinho enquanto você digita. O que você anotar pelo WhatsApp também aparece aqui.'
+          : emPaginas ? 'Um lugar para organizar projetos, viagens e rotinas, com títulos, checklists e uma página dentro da outra.'
           : 'Seus arquivos e informações, guardados e à mão — mande pela Sora no WhatsApp e ela organiza.'}
       >
         <button onClick={() => setModalPin(true)}
@@ -231,33 +234,35 @@ function Vault({ phone, temPin, onPinChange }: { phone: string; temPin: boolean;
         </button>
       )}
 
-      {/* Arquivos | Notas — só na raiz do Drive (dentro de uma pasta, o
+      {/* Arquivos | Notas | Páginas — só na raiz do Drive (dentro de uma pasta, o
           caminho de volta é o "Voltar" da própria pasta). */}
       {!secao && (
         <div role="tablist" aria-label="Seções do Drive"
-             className="inline-flex p-1 rounded-2xl border border-border/60" style={{ background: 'hsl(var(--bg-card) / 0.5)' }}>
+             className="flex w-full sm:inline-flex sm:w-auto p-1 rounded-2xl border border-border/60" style={{ background: 'hsl(var(--bg-card) / 0.5)' }}>
           {([
-            { v: 'arquivos', l: 'Arquivos e pastas', Icon: Folder },
+            { v: 'arquivos', l: <>Arquivos<span className="hidden sm:inline"> e pastas</span></>, Icon: Folder },
             { v: 'notas', l: 'Notas', Icon: NotebookPen },
+            { v: 'paginas', l: 'Páginas', Icon: Files },
           ] as const).map(({ v, l, Icon }) => {
             const ativa = aba === v;
             return (
               <button key={v} role="tab" aria-selected={ativa} onClick={() => setAba(v)}
-                      className={`h-11 px-4 rounded-xl text-sm font-semibold inline-flex items-center gap-2 transition-colors ${
+                      className={`flex-1 sm:flex-none justify-center h-11 px-2 sm:px-4 rounded-xl text-sm font-semibold inline-flex items-center gap-1.5 sm:gap-2 transition-colors ${
                         ativa ? 'bg-primary text-white shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}>
-                <Icon size={15} aria-hidden /> {l}
+                <Icon size={15} aria-hidden /> <span>{l}</span>
               </button>
             );
           })}
         </div>
       )}
 
-      {!emNotas && <EspacoDrive phone={phone} />}
+      {!emNotas && !emPaginas && <EspacoDrive phone={phone} />}
 
       {secao
         ? <NivelItens phone={phone} secao={secao} onVoltar={() => setSecao(null)} />
         : emNotas
           ? <NotasDrive phone={phone} />
+          : emPaginas ? <PaginasDrive phone={phone} />
           : <Board phone={phone} onAbrirSecao={setSecao} />}
 
       {modalPin && <ModalPin phone={phone} temPin={temPin} onFechar={() => setModalPin(false)} onMudou={onPinChange} />}

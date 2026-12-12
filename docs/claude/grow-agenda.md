@@ -615,3 +615,28 @@ Grow → **Metas de vida** (`app/(app)/grow/metas`): metas que não são de dinh
 - ⚠️ **Peso é Saúde:** criar meta de peso exige Premium/Platinum (`temGrowPremium`); no app Android o tipo e os cards de peso somem (`semAndroid` da Saúde); a aba está em `ROTAS_SEM_PIXEL`. O ritmo do peso só descreve, nunca opina (sem conselho de saúde).
 - "Resetar conta" com o Grow apaga as metas (`routes/users.js`); excluir a conta apaga por cascata.
 - Ideias que ficaram de fora: meta ligada a Leituras/Estudos, aviso no WhatsApp ao marcar o hábito ("124 de 300").
+
+## Páginas no Drive (12/12/2026, sugestão do Heraldo)
+
+Terceira aba do Drive (`/grow/dados?aba=paginas`): "algo tipo o Notion, porém simples". A **Nota** é texto corrido; a **Página** é feita de linhas com tipo (texto, título, subtítulo, checklist, lista, numerada, destaque, divisória) e pode ter **páginas dentro** (6 níveis).
+
+- **Migration 222** (`paginas`). Sem ela a lista volta `liberado: false` e a aba diz "ainda estão sendo liberadas".
+- Backend: `services/paginasDrive.js` (limites no topo), rotas em `routes/dados.js`. Frontend: `lib/paginas.ts` (regras puras), `components/dados/{PaginasDrive,EditorPagina,LinhaPagina}.tsx`. Evals: `eval:paginas` nos dois repositórios.
+- ⚠️ **Cada linha é um `<textarea>`, não `contentEditable`:** teclado de Android não dispara `keydown` confiável, por isso Enter/atalhos são tratados no texto que chega (`onChange`).
+- ⚠️ **`versao` protege de dois aparelhos:** salvar com versão velha responde 409 com `atual`, e a pessoa escolhe qual fica. Nunca regravar por cima calado.
+- ⚠️ O editor é `z-[70]`: acima do menu (60) e **abaixo** da confirmação (80). Subir esconde o "Apagar esta página?".
+- Página em branco fechada sem nada escrito é apagada sozinha. Apagar a mãe apaga as de dentro (a confirmação diz quantas).
+- Fora de propósito: foto/arquivo na página, tabela, negrito, WhatsApp.
+
+## Subtarefas e arquivos na tarefa (12/12/2026, sugestão do Heraldo)
+
+Tarefa **e** compromisso têm subtarefas, cada uma com data, hora, observação e arquivos. A tarefa também ganhou arquivos próprios.
+
+- **Migration 223** (`subtarefas` + `tarefa_anexos`). Sem ela `liberado: false` e as telas escondem a seção.
+- Backend: `services/subtarefas.js`, `services/anexosTarefa.js`, rotas em `routes/grow.js`. Frontend: `components/grow/Subtarefas.tsx` (a mesma nas duas telas), `lib/useSubtarefas.ts`, `AnexosCompromisso` com a prop `dono`. Evals: `eval:subtarefas` nos dois.
+- Subtarefa com data entra na **Agenda e no briefing** (`agendaFeed.js`, fonte 6b) como "Subtarefa: X (Tarefa)"; feita, ou com a tarefa concluída, some.
+- ⚠️ Em tarefa já salva cada mudança **grava sozinha** (o "Cancelar" não desfaz, e o texto da tela diz). Em tarefa nova fica em rascunho e sobe com o "Criar", inclusive o nome digitado sem Enter.
+- ⚠️ Se uma gravação falha, os campos voltam a contar como "não salvos" (`gravar` em `EditarSub`), senão a próxima mandaria só o outro campo e a mudança se perderia.
+- ⚠️ O feed vai só até 6 meses: subtarefa cujo compromisso está mais longe busca o compromisso na lista ao tocar (`abrirEvento`).
+- **Arquivos:** ficam enquanto a tarefa está aberta e saem 90 dias depois de concluída (JOB 2A); os de subtarefa de compromisso, 90 dias após a última data dele; os guardados no Drive ficam. Contam na cota do Drive (caminho `tarefa-…`).
+- Regras simples de propósito: concluir a tarefa **não** marca as subtarefas, nem o contrário; compromisso que se repete tem **uma lista só** para todas as datas; não vai para o Google Agenda, nem para o aviso diário de tarefas, nem para o WhatsApp.

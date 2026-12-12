@@ -18,6 +18,11 @@ import { useDinheiro, useSimboloMoeda } from '@/lib/moeda-base';
 import { useSWRConfig } from 'swr';
 import { ViewAniversarios, ModalAniversario, chaveAniversarios } from '@/components/agenda/Aniversarios';
 import type { Aniversario } from '@/lib/aniversarios';
+import Subtarefas from '@/components/grow/Subtarefas';
+import { progressoDe, subtarefasDe } from '@/lib/subtarefas';
+import { useRascunhosSub, useSubtarefas } from '@/lib/useSubtarefas';
+import { useHoje } from '@/lib/useHoje';
+import { useConfirmar } from '@/contexts/ConfirmContext';
 import AnexosCompromisso, { chaveAnexos, enviarAnexo } from '@/components/agenda/AnexosCompromisso';
 import { parseNumeroDigitado } from '@/lib/formato-br';
 import GoogleAgendaCard from '@/components/agenda/GoogleAgendaCard';
@@ -183,7 +188,15 @@ export default function AgendaPage() {
   // ── Feed via SWR: mesma key do dashboard (GrowResumo) → cache compartilhado,
   // navegação instantânea entre o painel e a agenda.
   const { data: feedData, mutate: mFeed } = useApi(phone ? `grow:feed:${phone}` : null, () => api.grow.compromissos.feed(phone));
-  const eventos: any[] = feedData?.eventos ?? [];
+  const subs = useSubtarefas(phone);
+  const hojeSub = useHoje();
+  const confirmar = useConfirmar();
+  // Cada compromisso leva o andamento das subtarefas dele ("2 de 5").
+  const eventos: any[] = useMemo(() => (feedData?.eventos ?? []).map((e: any) => {
+    if (e.source !== 'compromisso' || !e.raw?.id) return e;
+    const l = subtarefasDe(subs.itens, { compromisso_id: e.raw.id });
+    return l.length ? { ...e, subtarefas: progressoDe(l, hojeSub) } : e;
+  }), [feedData, subs.itens, hojeSub]);
   const loading = feedData === undefined;
   const carregar = useCallback((_silent = false) => mFeed(), [mFeed]);
 
@@ -223,15 +236,30 @@ export default function AgendaPage() {
       : new Set((Object.keys(FAMILIAS) as FamKey[]).filter(f => !PESSOAIS.includes(f))));
   }
   function abrirNovo(data?: string) { setEditando(null); setDataPrefill(data || null); setModalOpen(true); }
-  function abrirEvento(e: any) {
+  async function abrirEvento(e: any) {
     if (e.source === 'aniversario' && e.raw) { setAniv({ item: e.raw }); return; }
+    // Subtarefa de compromisso: abre o compromisso dela.
+    if (e.raw?.subtarefa && e.raw.compromisso_id) {
+      const id = e.raw.compromisso_id;
+      let pai = eventos.find(x => x.source === 'compromisso' && x.raw?.id === id)?.raw;
+      // O feed só vai até 6 meses: o passo pode cair antes do compromisso (a
+      // prova do terno em março, o casamento em novembro). Aí busca na lista.
+      if (!pai) pai = (await api.grow.compromissos.listar(phone!).catch(() => null))?.itens.find(c => c.id === id);
+      if (!pai) { alert('Não consegui abrir o compromisso desta subtarefa. Atualize a página e tente de novo.'); return; }
+      setEditando(pai); setDataPrefill(null); setModalOpen(true); return;
+    }
     if (e.editavel) { setEditando(e.raw); setDataPrefill(null); setModalOpen(true); }
     else router.push(e.deeplink); // read-only → vai pra área de origem
   }
   async function deletar(e: any) {
     if (!e.editavel) return;
     // Vários dias: excluir apaga o evento inteiro — e a pergunta diz isso.
-    if (!confirm(`Excluir "${e.titulo}"${e.periodo?.intervalo ? ` (as ${e.periodo.total} datas)` : e.periodo ? ` (os ${e.periodo.total} dias)` : ''}?${e.anexos ? ' Os arquivos que não estão no Drive também serão excluídos.' : ''}`)) return;
+    const temArquivo = e.anexos || subtarefasDe(subs.itens, { compromisso_id: e.raw.id }).some(s => s.anexos);
+    const sim = await confirmar({
+      titulo: 'Excluir este compromisso?', confirmar: 'Excluir', perigo: true,
+      mensagem: `“${e.titulo}”${e.periodo?.intervalo ? ` (as ${e.periodo.total} datas)` : e.periodo ? ` (os ${e.periodo.total} dias)` : ''} será excluído${e.subtarefas ? ', com as subtarefas dele' : ''}.${temArquivo ? ' Os arquivos que não estão no Drive também serão excluídos.' : ''}`,
+    });
+    if (!sim) return;
     const alvo = chaveDoEvento(e);
     // Remoção otimista via SWR (todos os dias do mesmo compromisso).
     try {
@@ -334,7 +362,7 @@ export default function AgendaPage() {
       )}
 
       {modalOpen && (
-        <ModalCompromisso phone={phone!} item={editando} dataPrefill={dataPrefill}
+        <ModalCompromisso phone={phone!} loja={subs} item={editando} dataPrefill={dataPrefill}
           onClose={() => { setModalOpen(false); setEditando(null); setDataPrefill(null); }}
           onSaved={() => { carregar(true); setModalOpen(false); setEditando(null); setDataPrefill(null); }} />
       )}
@@ -451,6 +479,11 @@ function EventoCard({ e, onAbrir, onDelete }: any) {
           {e.local && (
             <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground min-w-0">
               <MapPin size={10} className="flex-shrink-0" /> <span className="truncate">{e.local}</span>
+            </span>
+          )}
+          {e.subtarefas && (
+            <span className={`inline-flex items-center gap-1 text-[11px] ${e.subtarefas.tudo ? 'text-emerald-700 dark:text-emerald-400' : 'text-muted-foreground'}`} title="Subtarefas">
+              <ListChecks size={11} aria-hidden /> <span className="tabular">{e.subtarefas.feitas} de {e.subtarefas.total}</span><span className="sr-only"> subtarefas feitas</span>
             </span>
           )}
           {e.anexos > 0 && (
@@ -712,7 +745,7 @@ function MovimentacoesDoDia({ tx, onAbrir }: any) {
 // ═══════════════════════════════════════════════════════════════════
 // MODAL — criar / editar compromisso
 // ═══════════════════════════════════════════════════════════════════
-function ModalCompromisso({ phone, item, dataPrefill, onClose: fechar, onSaved }: any) {
+function ModalCompromisso({ phone, loja, item, dataPrefill, onClose: fechar, onSaved }: any) {
   // Salvou mas um arquivo falhou: fechar também atualiza a lista. Durante o envio, não fecha.
   const onClose = () => { if (salvando) return; if (salvo !== (item || null)) onSaved(); else fechar(); };
   const [titulo, setTitulo]   = useState(item?.titulo || '');
@@ -732,6 +765,7 @@ function ModalCompromisso({ phone, item, dataPrefill, onClose: fechar, onSaved }
   // Arquivos novos sobem depois de salvar; `salvo` evita criar em dobro se um deles falhar.
   const [novos, setNovos]     = useState<File[]>([]);
   const [salvo, setSalvo]     = useState<any>(item || null);
+  const rascunhos = useRascunhosSub(loja);
   const { mutate: mutarCache } = useSWRConfig();
   // Mais de um dia (migration 204): `data` é o início, `fim` o último dia.
   const [variosDias, setVariosDias] = useState<boolean>(!!item?.data_fim && !item?.intervalo_dias);
@@ -784,6 +818,8 @@ function ModalCompromisso({ phone, item, dataPrefill, onClose: fechar, onSaved }
     try {
       const c = salvo ? await api.grow.compromissos.atualizar(salvo.id, body) : await api.grow.compromissos.adicionar(body);
       setSalvo(c);
+      try { await rascunhos.gravar({ compromisso_id: c.id }); }
+      catch (e: any) { setErro(`O compromisso foi salvo, mas não consegui salvar as subtarefas. ${e.message || ''}`.trim()); setSalvando(false); return; }
       let falta = novos;
       for (const arq of novos) {
         try {
@@ -909,6 +945,9 @@ function ModalCompromisso({ phone, item, dataPrefill, onClose: fechar, onSaved }
                       placeholder="Ex.: Saída às 17h30. Encontro na casa paroquial." className="input resize-y" />
             {lembrete && descricao.trim().length > 200 && <p className="mt-1 text-xs text-muted-foreground">No WhatsApp vai só o começo do texto.</p>}
           </div>
+
+          <Subtarefas loja={loja} dono={salvo ? { compromisso_id: salvo.id } : null} rascunhos={rascunhos} nomeDono="compromisso" ocupado={salvando}
+            dica={repete ? 'A lista vale pra todas as datas.' : undefined} />
 
           <AnexosCompromisso compromissoId={salvo?.id} fim={conferido?.ok && conferido.dataFim ? conferido.dataFim : data} novos={novos} onNovos={setNovos} ocupado={salvando} />
 

@@ -67,6 +67,8 @@
     "eval:marca-transferencia": "npx tsx lib/marca-transferencia.eval.mjs",
     "eval:ainda-vem-mes-back": "npx tsx lib/ainda-vem-mes-back.eval.mjs",
     "eval:notas": "npx tsx lib/notas.eval.mjs",
+    "eval:paginas": "npx tsx lib/paginas.eval.mjs",
+    "eval:subtarefas": "npx tsx lib/subtarefas.eval.mjs",
     "eval:selo-cartao": "npx tsx lib/selo-cartao.eval.mjs",
     "eval:habito-intervalo": "npx tsx lib/habito-intervalo.eval.mjs",
     "eval:hoje": "npx tsx lib/hoje.eval.mjs",

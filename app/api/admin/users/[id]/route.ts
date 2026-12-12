@@ -244,6 +244,7 @@ export async function DELETE(_req: NextRequest, ctx: { params: Promise<{ id: str
     return NextResponse.json({ erro: `Não consegui apagar os arquivos do cliente (${e instanceof Error ? e.message : 'erro'}). Bancos e assinaturas já foram desligados; a conta NÃO foi apagada. Tente de novo.` }, { status: 502 });
   }
   try { await supabaseAdmin.from('compromisso_anexos').delete().eq('user_id', id); } catch { /* noop */ }
+  try { await supabaseAdmin.from('tarefa_anexos').delete().eq('user_id', id); } catch { /* noop */ }
 
   for (const t of TABELAS_GROW) {
     try { await supabaseAdmin.from(t).delete().eq('user_id', id); } catch { /* tabela pode não ter user_id */ }

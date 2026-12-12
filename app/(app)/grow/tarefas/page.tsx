@@ -29,9 +29,16 @@ import {
   CalendarClock, Repeat, LayoutGrid, List as ListIcon, Flame,
   Plane, ShoppingCart, Briefcase, HeartPulse, GraduationCap,
   Home as HomeIcon, Phone, Wallet, CircleDashed, ArrowRight, Circle, Search, Clock,
+  ListChecks, ChevronDown, Paperclip,
 } from 'lucide-react';
 import GrowHero from '@/components/grow/GrowHero';
 import { casaBusca, compararHora, comHora } from '@/lib/tarefas';
+import AnexosCompromisso, { enviarAnexo } from '@/components/agenda/AnexosCompromisso';
+import Subtarefas, { DetalhesSub, MarcarSub } from '@/components/grow/Subtarefas';
+import { useConfirmar } from '@/contexts/ConfirmContext';
+import { progressoDe, resumoDe, subtarefasDe, type Subtarefa } from '@/lib/subtarefas';
+import { useHoje } from '@/lib/useHoje';
+import { useRascunhosSub, useSubtarefas, type LojaSubtarefas } from '@/lib/useSubtarefas';
 
 const BRAND = 'hsl(var(--primary))';
 const VISAO_KEY = 'sora-grow-tarefas-visao';
@@ -134,14 +141,17 @@ export default function TarefasPage() {
   const tarefas: any[]  = (tData as any) ?? [];
   const projetos: any[] = (pData as any) ?? [];
   const loading = tData === undefined;
+  const subs = useSubtarefas(phone);
+  const confirmar = useConfirmar();
 
   const carregar = useCallback(() => Promise.all([mT(), mP()]), [mT, mP]);
 
   const tarefasFiltradas = useMemo(() => tarefas.filter(t =>
     (!filtroProjeto || t.projeto_id === filtroProjeto) &&
     (!filtroCat || t.categoria === filtroCat) &&
-    casaBusca(t, busca),
-  ), [tarefas, filtroProjeto, filtroCat, busca]);
+    // A busca também acha pelo nome de uma subtarefa.
+    casaBusca(busca ? { ...t, tags: [...(t.tags || []), ...subtarefasDe(subs.itens, { tarefa_id: t.id }).map(s => s.titulo)] } : t, busca),
+  ), [tarefas, filtroProjeto, filtroCat, busca, subs.itens]);
 
   // ── Faixa "Hoje": atrasadas + vencendo hoje, nunca concluídas ─────────
   // Ordena por atraso (mais velha primeiro) e depois por prioridade: o que
@@ -243,7 +253,9 @@ export default function TarefasPage() {
 
   async function deletarTarefa(t: any) {
     if (!phone) return;
-    if (!confirm(`Excluir "${t.titulo}"?`)) return;
+    const n = subtarefasDe(subs.itens, { tarefa_id: t.id }).length;
+    const leva = [n ? (n === 1 ? 'a subtarefa dela' : `as ${n} subtarefas dela`) : '', subs.anexosTarefas[t.id] || subtarefasDe(subs.itens, { tarefa_id: t.id }).some(s => s.anexos) ? 'os arquivos que não estão no Drive' : ''].filter(Boolean).join(' e ');
+    if (!(await confirmar({ titulo: 'Excluir esta tarefa?', mensagem: `“${t.titulo}” será excluída${leva ? `, com ${leva}` : ''}.`, confirmar: 'Excluir', perigo: true }))) return;
     try {
       await mT(async () => { await api.grow.tarefas.deletar(t.id, phone); return undefined; },
         { optimisticData: (cur: any) => (cur || []).filter((x: any) => x.id !== t.id),
@@ -267,6 +279,15 @@ export default function TarefasPage() {
   }
 
   const abrirEdicao = (t: any) => { setEditando(t); setNovaOpen(true); };
+  // `?abrir=<id>`: a subtarefa na Agenda leva direto à tarefa dela.
+  useEffect(() => {
+    if (tData === undefined) return;
+    const id = new URLSearchParams(window.location.search).get('abrir');
+    if (!id) return;
+    window.history.replaceState(null, '', window.location.pathname);
+    const t = (tData as any[]).find((x) => x.id === id);
+    if (t) queueMicrotask(() => { setEditando(t); setNovaOpen(true); });
+  }, [tData]);
   const temFiltro = !!filtroProjeto || !!filtroCat || buscando;
   const limparTudo = () => { setFiltroProjeto(null); setFiltroCat(null); setBusca(''); };
 
@@ -414,7 +435,7 @@ export default function TarefasPage() {
               </div>
               <div className="space-y-2">
                 {g.itens.map((t, i) => (
-                  <CardTarefa key={t.id} t={t} i={i} modo="lista"
+                  <CardTarefa key={t.id} t={t} i={i} modo="lista" loja={subs}
                               onConcluir={alternarConcluida} onAbrir={abrirEdicao}
                               onDeletar={deletarTarefa} onMover={moverTarefa} />
                 ))}
@@ -447,7 +468,7 @@ export default function TarefasPage() {
                 {porColuna[col.v]?.length === 0 ? (
                   <p className="text-center py-8 text-xs text-muted-foreground">Nada aqui.</p>
                 ) : porColuna[col.v].map((t: any, i: number) => (
-                  <CardTarefa key={t.id} t={t} i={i} modo="quadro" colunaAtual={col.v}
+                  <CardTarefa key={t.id} t={t} i={i} modo="quadro" colunaAtual={col.v} loja={subs}
                               onConcluir={alternarConcluida} onAbrir={abrirEdicao}
                               onDeletar={deletarTarefa} onMover={moverTarefa} />
                 ))}
@@ -459,7 +480,7 @@ export default function TarefasPage() {
 
       {novaOpen && phone && (
         <ModalTarefa
-          phone={phone} tarefa={editando} projetos={projetos}
+          phone={phone} tarefa={editando} projetos={projetos} loja={subs}
           onClose={() => { setNovaOpen(false); setEditando(null); }}
           onSuccess={() => { carregar(); setNovaOpen(false); setEditando(null); }}
         />
@@ -556,12 +577,13 @@ function BotaoConcluir({ t, onConcluir }: any) {
 /* ═══════════════════════════════════════════════════════════════════════
    CARD DE TAREFA
    ═══════════════════════════════════════════════════════════════════════ */
-function CardTarefa({ t, i, modo, colunaAtual, onConcluir, onAbrir, onDeletar, onMover }: any) {
+function CardTarefa({ t, i, modo, colunaAtual, loja, onConcluir, onAbrir, onDeletar, onMover }: any) {
   const pri = priDe(t.prioridade);
   const cat = catDe(t.categoria);
   const pz = t.data_vencimento ? rotuloPrazo(t.data_vencimento) : null;
   const atrasada = !t.concluida && pz?.tom === 'atraso';
   const IconeCat = cat?.icon;
+  const arquivos = (loja as LojaSubtarefas).anexosTarefas[t.id] || 0;
 
   return (
     <div
@@ -595,7 +617,7 @@ function CardTarefa({ t, i, modo, colunaAtual, onConcluir, onAbrir, onDeletar, o
               React IMPRIME como texto. Era o "0" solto que aparecia embaixo do
               título das tarefas sem nenhum chip (as com tag não mostravam,
               porque aí o length era 1 e virava true). */}
-          {!!(pz || cat || t.projetos || t.recorrente || t.tags?.length) && (
+          {!!(pz || cat || t.projetos || t.recorrente || t.tags?.length || arquivos) && (
             <div className="flex items-center gap-1.5 gap-y-1 mt-1.5 flex-wrap">
               {pz && !t.concluida && (
                 <span className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded-md"
@@ -620,6 +642,11 @@ function CardTarefa({ t, i, modo, colunaAtual, onConcluir, onAbrir, onDeletar, o
                   <span aria-hidden>{t.projetos.icone}</span> {t.projetos.nome}
                 </span>
               )}
+              {arquivos > 0 && (
+                <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-muted-foreground">
+                  <Paperclip size={9} /> {arquivos} {arquivos === 1 ? 'arquivo' : 'arquivos'}
+                </span>
+              )}
               {t.tags?.map((tag: string, k: number) => (
                 <span key={k} className="text-[10px] text-muted-foreground inline-flex items-center gap-0.5">
                   <Tag size={8} /> {tag}
@@ -640,6 +667,8 @@ function CardTarefa({ t, i, modo, colunaAtual, onConcluir, onAbrir, onDeletar, o
         </button>
       </div>
 
+      <SubtarefasDoCard t={t} loja={loja} onAbrir={onAbrir} />
+
       {/* Mover entre colunas — só no quadro, onde a coluna é o assunto. Na
           lista o agrupamento é por PRAZO, e um botão "> A fazer" ali seria
           uma ação sem contexto visível. */}
@@ -654,6 +683,42 @@ function CardTarefa({ t, i, modo, colunaAtual, onConcluir, onAbrir, onDeletar, o
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+/** "2 de 5 subtarefas": abre a lista no próprio card, pra marcar sem entrar. */
+function SubtarefasDoCard({ t, loja, onAbrir }: { t: any; loja: LojaSubtarefas; onAbrir: (t: any) => void }) {
+  const [aberto, setAberto] = useState(false);
+  const [erro, setErro] = useState('');
+  const hoje = useHoje();
+  const lista = subtarefasDe(loja.itens, { tarefa_id: t.id });
+  if (!lista.length) return null;
+  const p = progressoDe(lista, hoje);
+  const marcar = (s: Subtarefa) => loja.editar(s, { concluida: !s.concluida }).then(() => setErro(''), (e) => setErro(e?.message || 'Não consegui marcar agora.'));
+  return (
+    <div className="relative pl-12 pr-2 pb-1.5 -mt-1">
+      <button type="button" onClick={() => setAberto(v => !v)} aria-expanded={aberto}
+              className="min-h-11 max-w-full inline-flex items-center gap-2 pr-2 rounded-lg text-xs font-semibold text-muted-foreground hover:text-foreground">
+        <ListChecks size={14} aria-hidden className={p.tudo ? 'text-emerald-600 dark:text-emerald-400' : ''} />
+        <span className="tabular">{resumoDe(p)}</span>
+        {p.atrasadas > 0 && !t.concluida && <span className="text-red-600 dark:text-red-400">{p.atrasadas === 1 ? '1 atrasada' : `${p.atrasadas} atrasadas`}</span>}
+        <ChevronDown size={14} aria-hidden className={`transition-transform motion-reduce:transition-none ${aberto ? 'rotate-180' : ''}`} />
+      </button>
+      {aberto && (
+        <ul className="-ml-3 animate-fade-in">
+          {lista.map(s => (
+            <li key={s.id} className="flex items-start">
+              <MarcarSub feita={s.concluida} nome={`${s.concluida ? 'Reabrir' : 'Concluir'} ${s.titulo}`} onClick={() => void marcar(s)} />
+              <button type="button" onClick={() => onAbrir(t)} className="flex-1 min-w-0 min-h-11 py-2 text-left">
+                <span className={`block text-sm leading-snug break-words ${s.concluida ? 'line-through text-muted-foreground' : 'text-foreground'}`}>{s.titulo}</span>
+                <DetalhesSub s={s} hoje={hoje} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {erro && <p role="alert" className="pb-2 text-xs text-red-600 dark:text-red-400">{erro}</p>}
     </div>
   );
 }
@@ -753,8 +818,14 @@ function Vazio({ temFiltro, busca, onLimpar, onCriar, projeto, onExcluirProjeto 
 /* ═══════════════════════════════════════════════════════════════════════
    MODAL DE TAREFA
    ═══════════════════════════════════════════════════════════════════════ */
-function ModalTarefa({ phone, tarefa, projetos, onClose, onSuccess }: any) {
+function ModalTarefa({ phone, tarefa, projetos, loja, onClose: fechar, onSuccess }: any) {
   const ed = !!tarefa;
+  // Criou, mas uma subtarefa ou um arquivo falhou: tentar de novo não pode criar
+  // a tarefa em dobro, e fechar tem de atualizar a lista.
+  const [salva, setSalva] = useState<any>(tarefa || null);
+  const rascunhos = useRascunhosSub(loja);
+  const [novos, setNovos] = useState<File[]>([]);
+  const onClose = () => { if (loading) return; if (salva !== (tarefa || null)) onSuccess(); else fechar(); };
   const [titulo, setTitulo] = useState(tarefa?.titulo || '');
   const [descricao, setDescricao] = useState(tarefa?.descricao || '');
   const [prioridade, setPrioridade] = useState(tarefa?.prioridade || 'media');
@@ -784,8 +855,16 @@ function ModalTarefa({ phone, tarefa, projetos, onClose, onSuccess }: any) {
       tags,
     };
     try {
-      if (ed) await api.grow.tarefas.editar(tarefa.id, corpo);
-      else    await api.grow.tarefas.criar({ phone, ...corpo });
+      const t: any = salva ? await api.grow.tarefas.editar(salva.id, corpo) : await api.grow.tarefas.criar({ phone, ...corpo });
+      if (!salva) setSalva(t);
+      const jaSalvou = salva ? '' : 'A tarefa foi criada, mas ';
+      try { await rascunhos.gravar({ tarefa_id: t.id }); }
+      catch (e: any) { setErro(`${jaSalvou}${jaSalvou ? 'não' : 'Não'} consegui salvar as subtarefas. ${e.message || ''}`.trim()); return; }
+      let falta = novos;
+      for (const arq of novos) {
+        try { const l = await enviarAnexo(t.id, arq, 'tarefa'); loja.contarAnexos('tarefa', t.id, l.length); falta = falta.filter(f => f !== arq); setNovos(falta); }
+        catch (e: any) { setErro(`A tarefa foi criada, mas não consegui anexar ${arq.name}. ${e.message || ''}`.trim()); return; }
+      }
       onSuccess();
     } catch (e: any) { setErro(e.message); } finally { setLoading(false); }
   }
@@ -814,6 +893,8 @@ function ModalTarefa({ phone, tarefa, projetos, onClose, onSuccess }: any) {
           <Campo label="Descrição" opcional>
             <textarea value={descricao} onChange={e => setDescricao(e.target.value)} rows={2} placeholder="Detalhes…" className="input" />
           </Campo>
+
+          <Subtarefas loja={loja} dono={salva ? { tarefa_id: salva.id } : null} rascunhos={rascunhos} nomeDono="tarefa" ocupado={loading} />
 
           {/* ── PRAZO — o campo que faltava e por isso ninguém usava ──── */}
           <Campo label="Prazo" opcional>
@@ -948,6 +1029,11 @@ function ModalTarefa({ phone, tarefa, projetos, onClose, onSuccess }: any) {
             <input value={tagsStr} onChange={e => setTagsStr(e.target.value)} placeholder="trabalho, urgente" className="input" />
           </Campo>
 
+          {loja.liberado && (
+            <AnexosCompromisso compromissoId={salva?.id} dono="tarefa" ocupado={loading} novos={novos}
+              onNovos={salva ? undefined : setNovos} onMudou={(n: number) => loja.contarAnexos('tarefa', salva.id, n)} />
+          )}
+
           {erro && (
             <div role="alert" className="rounded-xl p-2.5 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/60 flex items-start gap-2">
               <AlertCircle size={14} className="text-red-600 dark:text-red-400 mt-0.5 flex-shrink-0" />
@@ -961,7 +1047,7 @@ function ModalTarefa({ phone, tarefa, projetos, onClose, onSuccess }: any) {
           <button onClick={salvar} disabled={loading || !titulo.trim()}
                   className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-white text-sm font-bold hover:opacity-90 disabled:opacity-50">
             {loading ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
-            {ed ? 'Salvar' : 'Criar tarefa'}
+            {salva ? 'Salvar' : 'Criar tarefa'}
           </button>
         </div>
       </div>
