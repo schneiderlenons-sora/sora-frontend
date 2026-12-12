@@ -196,4 +196,10 @@ export const CHANGELOG: NovidadeEntry[] = [
     titulo: 'Metas de vida, além do dinheiro',
     descricao: 'Em Grow, Metas de vida: "300 dias de treino" conta sozinha pelo seu hábito, "emagrecer 10 kg" anda a cada pesagem e "ler 24 livros" você soma com um toque. Com prazo, a Sora mostra se você está no ritmo pra chegar lá.',
   },
+  {
+    versao: '1.31',
+    data: '2026-12-12',
+    titulo: 'Páginas no Drive e subtarefas',
+    descricao: 'No Drive, a aba Páginas junta títulos, checklists, listas e textos sobre um assunto, como uma viagem ou uma reforma, e cabe uma página dentro da outra. Em Tarefas e na Agenda, divida em subtarefas, cada uma com data, horário, observação e arquivos. As que têm data aparecem na Agenda.',
+  },
 ];
