@@ -59,6 +59,9 @@ export const chave = {
   /** `api.wallets.faturas(phone, offset)` — offset navega FATURAS, não meses. */
   faturas: (p: string, offset = 0) => `d:faturas:${p}:${offset}`,
 
+  /** `api.divisoes.lista()` — Transações → Divididos (todas as pessoas). */
+  divididos: (p: string) => `d:divididos:${p}`,
+
   /** `api.limites.listar(phone, mes)` */
   limites: (p: string, mes: string) => `d:limites:${p}:${mes}`,
 

@@ -18,7 +18,7 @@ import { X, Loader2, Check, Users, MessageCircle, HandCoins } from 'lucide-react
 import { api } from '@/lib/api';
 import { useDinheiro, useMoedaBase } from '@/lib/moeda-base';
 import { unidadesDoValor } from '@/lib/moeda';
-import { divisaoDaLinha, parteDoOutro, pedidoDoFormulario, faltaDoGasto, mensagemCobrancaGasto, linkWhatsApp, type AcertoDivisao } from '@/lib/divisao';
+import { divisaoDaLinha, parteDoOutro, pedidoDoFormulario, faltaDoGasto, mensagemCobrancaGasto, linkWhatsApp, textoDesfazer, type AcertoDivisao } from '@/lib/divisao';
 import { useConfirmar, useAvisar } from '@/contexts/ConfirmContext';
 import CamposDivisao, { valorDoEstado, type EstadoDivisao } from './CamposDivisao';
 import { RegistrarAcerto, abrirWhatsApp, FORMA } from './DivisoesDaFatura';
@@ -72,11 +72,7 @@ export default function DividirCompraModal({ tx, ehCartao = true, contas = [], o
     const quem = atual?.com || a.pessoa;
     const ok = await confirmar({
       titulo: `Desfazer o pagamento de ${quem}?`,
-      mensagem: a.forma === 'conta'
-        ? `A entrada de ${fmt(a.valor)} que a Sora lançou na sua conta sai, e o saldo volta.`
-        : a.forma === 'vincular'
-          ? 'O Pix volta a contar como receita, e a parte volta a constar como a receber.'
-          : `A parte de ${quem} volta a constar como a receber.`,
+      mensagem: textoDesfazer({ forma: a.forma, valor: a.junto?.total ?? a.valor, itens: a.junto?.itens, nome: quem, fmt }),
       confirmar: 'Desfazer', perigo: true,
     });
     if (!ok) return;
@@ -213,6 +209,7 @@ export default function DividirCompraModal({ tx, ehCartao = true, contas = [], o
             {ehCartao
               ? 'A compra continua inteira na fatura. A parte da outra pessoa aparece no detalhe da fatura, com o botão de cobrar pelo WhatsApp.'
               : 'O gasto continua inteiro. A parte da outra pessoa fica a receber aqui; quando ela pagar, toque em "Já pagou" e o dinheiro entra na sua conta sem contar como receita.'}
+            {' '}Tudo o que você divide fica junto em Transações, na opção Divididos.
           </p>
           {erro && <p className="text-xs text-red-600" role="alert">{erro}</p>}
         </div>

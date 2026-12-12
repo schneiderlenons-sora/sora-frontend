@@ -11,6 +11,7 @@ import EditarLoteModal, { type PatchLote } from '@/components/transacoes/EditarL
 import RatearModal from '@/components/transacoes/RatearModal';
 import JuntarRateioModal from '@/components/transacoes/JuntarRateioModal';
 import DividirCompraModal from '@/components/divisao/DividirCompraModal';
+import type { ItemDividido, PessoaDividida } from '@/lib/divisao';
 import { motivoNaoDivide, chavePessoa } from '@/lib/divisao';
 import {
   ConciliarSugestoes, ConciliarSheet, ConciliarLoteSheet, SeloConciliar,
@@ -38,7 +39,7 @@ import { temMarcaConhecida } from '@/components/ui/IconeMarca';
 // payload antigo no cache do SWR, onde `saldo` ja e BRL.
 import { saldoNaBase, cartaoForaDaBase } from '@/lib/moeda';
 import { fmtDataBR } from '@/lib/data-br';
-import useSWR from 'swr';
+import useSWR, { useSWRConfig } from 'swr';
 import { contaDebitoDoFiltro, saldoInicialDaConta, saldoPrevistoDaConta } from '@/lib/saldo-conta';
 import { ymHojeSP, somarMeses } from '@/lib/previstos';
 import { hojeSP, competenciaAtual, competenciaVizinha, cicloPorCompetencia, labelCompetencia } from '@/lib/ciclo-fatura';
@@ -67,6 +68,7 @@ import { useTemMarca } from '@/contexts/MarcasCustomContext';
 const BRAND = 'hsl(var(--primary))';
 
 // Detalhe da fatura (o mesmo da tela de cartões). Só carrega quando abre.
+const LancamentosDivididos = dynamic(() => import('@/components/divisao/LancamentosDivididos'), { ssr: false });
 const DetalhesCartaoModal = dynamic(() => import('@/components/cartoes/DetalhesCartaoModal'), { ssr: false });
 
 // 'YYYY-MM-DD' → 'DD/MM'
@@ -203,7 +205,7 @@ export default function TransacoesClient({ phoneInicial, initialData }: { phoneI
   //
   // ⚠️ QUAIS LANÇAMENTOS sai de `lib/fatura-lista.ts`, a MESMA regra do detalhe
   // do cartão. As duas telas têm de mostrar a mesma lista pra mesma fatura.
-  const [visao, setVisao] = useState<'mes' | 'fatura'>('mes');
+  const [visao, setVisao] = useState<'mes' | 'fatura' | 'divididos'>('mes');
   const cartoesCredito = useMemo(() => wallets.filter((w) => w.tipo === 'Crédito'), [wallets]);
   const [cartaoFaturaId, setCartaoFaturaId] = useState<string | null>(null);
   const cartaoFatura: any = cartoesCredito.find((c) => c.id === cartaoFaturaId) ?? cartoesCredito[0] ?? null;
@@ -292,7 +294,28 @@ export default function TransacoesClient({ phoneInicial, initialData }: { phoneI
   }, [porFatura, mTx, mFat]);
   const mLista = mListaFn as unknown as typeof mTx;
 
-  function entrarNaVisao(v: 'mes' | 'fatura') {
+  // ── Visão "Divididos" (sugestão do Arisson, dez/2026) ─────────────────────
+  // Só aparece pra quem já dividiu algo com alguém: quem não usa não ganha
+  // mais um botão na tela. A lista é de components/divisao/LancamentosDivididos.
+  const { mutate: mutarCache } = useSWRConfig();
+  const { data: pessoasDivididas, mutate: mPessoas } = useSWR(phone ? 'd:divisoes-pessoas' : null, () => api.divisoes.pessoas(), { revalidateOnFocus: false });
+  const divididos = visao === 'divididos';
+  const mostraDivididos = divididos || (!!pessoasDivididas?.liberado && pessoasDivididas.pessoas.length > 0);
+  const mDivididos = useCallback(() => { void mPessoas(); void mutarCache(chave.divididos(phone)); }, [mPessoas, mutarCache, phone]);
+  // Tocar num item abre o que já existe: o detalhe da fatura ou a divisão do gasto.
+  function abrirDividido(i: ItemDividido, p: PessoaDividida) {
+    if (i.tipo === 'gasto') {
+      setDividirTx({ id: i.gasto_id, descricao: i.descricao, observacao: i.descricao, data: i.data, valor: i.valor, dividida_com: p.nome, parte_outro: i.parte, categoria: i.categoria, carteira_nome: i.conta });
+      return;
+    }
+    const cartao = cartoesCredito.find((c) => c.id === i.cartao_id);
+    if (!cartao || !i.competencia) return;
+    const [ya, ma] = competenciaAtual(cartao).split('-').map(Number);
+    const [yb, mb] = i.competencia.split('-').map(Number);
+    setFaturaAberta({ cartao, offset: (yb * 12 + mb) - (ya * 12 + ma) });
+  }
+
+  function entrarNaVisao(v: 'mes' | 'fatura' | 'divididos') {
     if (v === visao) return;
     setSelecionados(new Set());
     setRowMenuOpen(null);
@@ -413,7 +436,7 @@ export default function TransacoesClient({ phoneInicial, initialData }: { phoneI
   }
 
   // Revalida tudo (usado após criar/importar transação).
-  const carregar = useCallback(() => { mLista(); mW(); mR(); }, [mLista, mW, mR]);
+  const carregar = useCallback(() => { mLista(); mW(); mR(); mDivididos(); }, [mLista, mW, mR, mDivididos]);
 
   // ── Filtros aplicados ──────────────────────────────────────
   // Nomes dos cartões, pro filtro "só contas" × "só cartões" (pedido do Robert:
@@ -869,10 +892,12 @@ export default function TransacoesClient({ phoneInicial, initialData }: { phoneI
                   a vencer / fixos provisionados (e poder excluí-los). */}
               {/* Por mês × Por fatura. Só aparece com cartão de crédito
                   cadastrado — sem cartão não existe fatura pra olhar. */}
-              {cartoesCredito.length > 0 && (
+              {(cartoesCredito.length > 0 || mostraDivididos) && (
                 <div role="radiogroup" aria-label="Como ver as transações"
-                     className="inline-flex items-center p-1 mb-3 rounded-full bg-muted/60 border border-border/60">
-                  {([['mes', 'Por mês'], ['fatura', 'Por fatura']] as const).map(([v, rotulo]) => (
+                     className="inline-flex items-center p-1 mb-3 sm:mr-3 rounded-full bg-muted/60 border border-border/60">
+                  {([
+                    ['mes', 'Por mês', true], ['fatura', 'Por fatura', cartoesCredito.length > 0], ['divididos', 'Divididos', mostraDivididos],
+                  ] as const).filter(([, , aparece]) => aparece).map(([v, rotulo]) => (
                     <button key={v} type="button" role="radio" aria-checked={visao === v}
                       onClick={() => entrarNaVisao(v)}
                       className={`h-9 sm:h-8 px-4 rounded-full text-xs font-semibold transition-colors ${
@@ -884,7 +909,7 @@ export default function TransacoesClient({ phoneInicial, initialData }: { phoneI
                 </div>
               )}
 
-              {porFatura ? (
+              {divididos ? null : porFatura ? (
                 <div className="mb-3 space-y-2">
                   {/* Qual cartão — só quando há mais de um. */}
                   {cartoesCredito.length > 1 && (
@@ -965,7 +990,9 @@ export default function TransacoesClient({ phoneInicial, initialData }: { phoneI
                 Transações
               </h1>
               <p className="text-muted-foreground text-sm mt-2 max-w-md">
-                Gerencie todas as suas movimentações financeiras em um só lugar
+                {divididos
+                  ? 'O que você dividiu com outras pessoas e quanto falta receber'
+                  : 'Gerencie todas as suas movimentações financeiras em um só lugar'}
               </p>
             </div>
 
@@ -1047,7 +1074,8 @@ export default function TransacoesClient({ phoneInicial, initialData }: { phoneI
                 )}
               </div>
 
-              <button
+              {/* Em "Divididos" não há mês na tela: exportar sairia de um mês oculto. */}
+              {!divididos && <button
                 onClick={() => podeExportar ? exportarCSV() : void avisar({ titulo: 'Exportação é do plano Premium', mensagem: 'Exportação de dados está disponível no plano Premium.' })}
                 className="btn-outline p-2.5 sm:px-3 sm:py-2 text-sm gap-2"
                 title={podeExportar ? 'Exportar CSV' : 'Disponível no plano Premium'}
@@ -1055,7 +1083,7 @@ export default function TransacoesClient({ phoneInicial, initialData }: { phoneI
               >
                 <Download size={14} />
                 <span className="hidden sm:inline">Exportar</span>
-              </button>
+              </button>}
               </div> {/* fecha row secundário */}
             </div> {/* fecha container de ações */}
           </div>
@@ -1122,6 +1150,17 @@ export default function TransacoesClient({ phoneInicial, initialData }: { phoneI
           );
         })()}
 
+        {divididos && (
+          <LancamentosDivididos
+            phone={phone}
+            contas={wallets.filter((w) => w.tipo !== 'Crédito')}
+            onMudou={() => { mLista(); mW(); mR(); }}
+            onAbrir={abrirDividido}
+          />
+        )}
+
+        {/* Daqui até o fim da lista: só em "Por mês" e "Por fatura". */}
+        {!divididos && (<>
         {/* ═══════════════════════════════════════════════════════
             STAT CARDS (4)
         ═══════════════════════════════════════════════════════ */}
@@ -1687,6 +1726,7 @@ export default function TransacoesClient({ phoneInicial, initialData }: { phoneI
             </>
           )}
         </div>
+        </>)}
       </div>
 
       {/* O detalhe da fatura é o MESMO da tela de cartões: valor do servidor,
@@ -1707,8 +1747,8 @@ export default function TransacoesClient({ phoneInicial, initialData }: { phoneI
           ehCartao={carteiraDaLinha(dividirTx.carteira_nome || dividirTx.wallet_nome)?.tipo === 'Crédito'}
           contas={wallets.filter((w) => w.tipo !== 'Crédito')}
           onClose={() => setDividirTx(null)}
-          onSalvo={(msg) => { mLista(); setImportToast(msg); setTimeout(() => setImportToast(''), 4000); }}
-          onMudou={() => { mLista(); mW(); mR(); }}
+          onSalvo={(msg) => { mLista(); mDivididos(); setImportToast(msg); setTimeout(() => setImportToast(''), 4000); }}
+          onMudou={() => { mLista(); mW(); mR(); mDivididos(); }}
         />
       )}
 
@@ -1720,7 +1760,7 @@ export default function TransacoesClient({ phoneInicial, initialData }: { phoneI
           cartao={faturaAberta.cartao}
           offsetInicial={faturaAberta.offset}
           onClose={() => setFaturaAberta(null)}
-          onRefresh={() => { mFatA(); mFatB(); mTx(); mW(); mR(); }}
+          onRefresh={() => { mFatA(); mFatB(); mTx(); mW(); mR(); mDivididos(); }}
         />
       )}
 

@@ -20,7 +20,7 @@ import { Users, MessageCircle, Check, X, Loader2, ChevronDown, Landmark, Wallet 
 import { api } from '@/lib/api';
 import { useDinheiro, useMoedaBase } from '@/lib/moeda-base';
 import { textoDasUnidades, unidadesDoValor, valorDasUnidades } from '@/lib/moeda';
-import { pessoasDaFatura, mensagemCobranca, linkWhatsApp, type PessoaDaFatura, type AcertoDivisao } from '@/lib/divisao';
+import { pessoasDaFatura, mensagemCobranca, linkWhatsApp, textoDesfazer, type PessoaDaFatura, type AcertoDivisao } from '@/lib/divisao';
 import { useConfirmar, useAvisar } from '@/contexts/ConfirmContext';
 import PagarFaturaModal from '@/components/cartoes/PagarFaturaModal';
 
@@ -69,11 +69,7 @@ export default function DivisoesDaFatura({
   async function desfazer(p: PessoaDaFatura, a: AcertoDivisao) {
     const ok = await confirmar({
       titulo: `Desfazer o pagamento de ${p.nome}?`,
-      mensagem: a.forma === 'conta'
-        ? `A entrada de ${fmt(a.valor)} que a Sora lançou na sua conta sai, e o saldo volta.`
-        : a.forma === 'vincular'
-          ? 'O Pix volta a contar como receita, e a parte volta a constar como a receber.'
-          : `A parte de ${p.nome} volta a constar como a receber.`,
+      mensagem: textoDesfazer({ forma: a.forma, valor: a.junto?.total ?? a.valor, itens: a.junto?.itens, nome: p.nome, fmt }),
       confirmar: 'Desfazer', perigo: true,
     });
     if (!ok) return;
@@ -201,15 +197,21 @@ export default function DivisoesDaFatura({
 // ── "Fulano já pagou" ────────────────────────────────────────────────────────
 // Serve à FATURA (cartão) e ao GASTO de conta dividido (migration 211, aberto
 // pelo DividirCompraModal). "Direto na fatura" só existe na fatura.
-export function RegistrarAcerto({ pessoa, alvo, contas, onClose, onPagarNaFatura, onFeito }: {
+// Serve também à aba Divididos: `alvo.itens` são as chaves do que está sendo
+// quitado de uma vez, e o servidor reparte o valor do mais antigo pro mais novo.
+export function RegistrarAcerto({ pessoa, alvo, contas, onClose, onPagarNaFatura, onFeito, onDesatualizado }: {
   pessoa: { nome: string; aReceber: number };
-  alvo: { cartao_id: string; competencia: string } | { gasto_id: string };
+  alvo: { cartao_id: string; competencia: string } | { gasto_id: string } | { itens: string[] };
+  /** Os itens mudaram desde que a lista foi aberta (outro membro registrou). */
+  onDesatualizado?: (mensagem: string) => void;
   contas: { id: string; nome: string; tipo?: string; of_conta_id?: string | null }[];
   onClose: () => void;
   onPagarNaFatura?: () => void;
   onFeito: () => void;
 }) {
-  const doGasto = 'gasto_id' in alvo;
+  const varios = 'itens' in alvo ? alvo.itens.length : 0;
+  const legenda = 'itens' in alvo ? (varios === 1 ? 'Falta receber' : `Falta receber nos ${varios} selecionados`)
+    : 'gasto_id' in alvo ? 'Falta receber neste gasto' : 'A parte nesta fatura é';
   const fmt = useDinheiro();
   const moeda = useMoedaBase();
   const [mounted, setMounted] = useState(false);
@@ -234,9 +236,11 @@ export function RegistrarAcerto({ pessoa, alvo, contas, onClose, onPagarNaFatura
     if (!(valor > 0)) { setErro('Informe quanto a pessoa pagou.'); return; }
     setSalvando(true);
     try {
-      await api.divisoes.registrarAcerto({ ...alvo, pessoa: pessoa.nome, valor, ...body });
+      if ('itens' in alvo) await api.divisoes.registrarPagamento({ itens: alvo.itens, esperado: pessoa.aReceber, pessoa: pessoa.nome, valor, ...body });
+      else await api.divisoes.registrarAcerto({ ...alvo, pessoa: pessoa.nome, valor, ...body });
       onFeito();
     } catch (e: any) {
+      if (e?.body?.codigo === 'mudou' && onDesatualizado) { onDesatualizado(e.message); return; }
       setErro(e?.message || 'Não consegui registrar agora. Tente de novo.');
     } finally {
       setSalvando(false);
@@ -260,7 +264,10 @@ export function RegistrarAcerto({ pessoa, alvo, contas, onClose, onPagarNaFatura
             <input value={textoDasUnidades(valorRaw ? parseInt(valorRaw, 10) : 0, moeda)}
                    onChange={(e) => setValorRaw(e.target.value.replace(/\D/g, ''))}
                    inputMode="numeric" className="input tabular-nums" />
-            <span className="block text-[11px] text-muted-foreground mt-1">{doGasto ? 'Falta receber neste gasto' : 'A parte nesta fatura é'} {fmt(pessoa.aReceber)}.</span>
+            <span className="block text-[11px] text-muted-foreground mt-1">
+              {legenda} {fmt(pessoa.aReceber)}.
+              {varios > 1 && valor > 0 && valor < pessoa.aReceber - 0.004 && ' Vou abater do mais antigo para o mais novo.'}
+            </span>
           </label>
 
           {passo === 'como' ? (

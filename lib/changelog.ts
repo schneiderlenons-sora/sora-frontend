@@ -202,4 +202,10 @@ export const CHANGELOG: NovidadeEntry[] = [
     titulo: 'Páginas no Drive e subtarefas',
     descricao: 'No Drive, a aba Páginas junta títulos, checklists, listas e textos sobre um assunto, como uma viagem ou uma reforma, e cabe uma página dentro da outra. Em Tarefas e na Agenda, divida em subtarefas, cada uma com data, horário, observação e arquivos. As que têm data aparecem na Agenda.',
   },
+  {
+    versao: '1.32',
+    data: '2026-12-12',
+    titulo: 'Tudo o que você dividiu, num lugar só',
+    descricao: 'Em Transações, a opção "Divididos" junta os gastos e as compras do cartão que você dividiu com outras pessoas, e mostra quanto cada uma te deve. Dá pra marcar vários, cobrar todos numa mensagem só no WhatsApp e registrar um pagamento que quita todos de uma vez. A opção aparece depois que você divide o primeiro gasto.',
+  },
 ];

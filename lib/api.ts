@@ -17,7 +17,7 @@ import type { RegistroPeso } from '@/lib/peso';
 import type { MetaVida, OpcoesMetaVida, TipoMetaVida } from '@/lib/metas-vida';
 import type { Funcionario } from '@/lib/funcionarios';
 import type { Frequencia } from '@/lib/frequencia-recorrencia';
-import type { DivisaoPedido, AcertoDivisao } from '@/lib/divisao';
+import type { DivisaoPedido, AcertoDivisao, PessoaDividida } from '@/lib/divisao';
 
 const BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
 
@@ -954,8 +954,16 @@ export const api = {
       pessoa: string; valor: number;
       forma: 'conta' | 'vincular' | 'registro'; wallet_id?: string; transacao_id?: string;
     }) => req<{ ok: true; acerto: AcertoDivisao; transacao_id?: string }>('/api/divisoes/acertos', { method: 'POST', body: JSON.stringify(body) }),
-    desfazerAcerto: (id: string) =>
-      req<{ ok: true; aviso?: string }>(`/api/divisoes/acertos/${id}`, { method: 'DELETE' }),
+    /** `lote`: desfaz também os registros feitos junto com ele (aba Divididos). */
+    desfazerAcerto: (id: string, lote = false) =>
+      req<{ ok: true; aviso?: string }>(`/api/divisoes/acertos/${id}${lote ? '?lote=1' : ''}`, { method: 'DELETE' }),
+    /** Tudo o que o grupo dividiu, por pessoa (aba Divididos). */
+    lista: () => req<{ liberado: boolean; pessoas: PessoaDividida[] }>('/api/divisoes/lista'),
+    /** UM pagamento que quita vários itens da lista. `esperado` = o que a tela mostrou que faltava. */
+    registrarPagamento: (body: {
+      pessoa: string; itens: string[]; esperado: number; valor: number;
+      forma: 'conta' | 'vincular' | 'registro'; wallet_id?: string; transacao_id?: string;
+    }) => req<{ ok: true; acertos: number; transacao_id?: string }>('/api/divisoes/pagamento', { method: 'POST', body: JSON.stringify(body) }),
     /** A divisão de cada conta fixa do grupo (migration 212). */
     recorrencias: () =>
       req<{ recorrencias: { id: string; dividida_com: string; divisao_modo: 'metade' | 'valor'; divisao_valor: number | null; divisao_desde: string }[]; liberado: boolean }>(

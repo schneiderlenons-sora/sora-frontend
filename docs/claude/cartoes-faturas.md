@@ -660,3 +660,31 @@ A conta fixa guarda a divisão (`recorrencias.dividida_com`, `divisao_modo`,
 - ⚠️ Editar o VALOR de um lançamento já dividido não recalcula a parte (vale
   para qualquer divisão, inclusive a do cartão). Conta de valor variável nasce
   pendente e só é dividida depois de confirmada, já com o valor real.
+
+## Transações → "Divididos": quem te deve, tudo junto (12/12/2026) — sem migration
+
+Sugestão do Arisson: ver e cobrar de uma vez tudo o que dividiu com a mesma
+pessoa. Terceira opção ao lado de "Por mês | Por fatura"; só aparece pra quem já
+dividiu algo (`GET /api/divisoes/pessoas`). Nenhum total do app muda.
+
+- **Servidor:** `services/divisoesLista.js` (leitura: `GET /api/divisoes/lista`) e
+  `services/divisaoPagamento.js` (a gravação, usada também por `POST /acertos`).
+  Gasto de conta = 1 item (`g:<id>`); compras do cartão = 1 item **por fatura**
+  (`f:<cartao>:<competência>`), porque o acerto é da fatura. Parcela de fatura
+  futura fica separada, desmarcada e fora do "te deve".
+- **Um pagamento pra vários** (`POST /pagamento`): abate do mais antigo pro mais
+  novo e grava N acertos com o MESMO `transacao_id` (uma entrada só no saldo).
+  A tela manda o total que viu (`esperado`); se mudou, **409 `codigo:'mudou'`**.
+- ⚠️ **Desfazer um desfaz todos:** por `transacao_id` nas formas conta/vincular, e
+  por `created_at` + pessoa no "só registro" (`?lote=1`, só esta tela manda).
+  O detalhe da fatura e o do gasto avisam pelo campo `junto`.
+- ⚠️ **A fatura de cada compra** usa a régua do detalhe do cartão, comparada em
+  `eval:divisao` (50 mil casos). Única diferença, de propósito: com a fatura de
+  hoje agrupada pelo vínculo do banco, o detalhe pode mostrar a mesma compra em
+  duas faturas ou em nenhuma; na lista cada compra cai em UMA só.
+- ⚠️ **Risco que já existia:** se o agregador reprocessar o Pix vinculado (id
+  novo), os acertos dele somem junto (`ON DELETE CASCADE`) e a dívida volta.
+- **Tela:** `components/divisao/LancamentosDivididos.tsx`. Evals:
+  `eval:divisoes-lista` (backend) e `eval:divisao` (painel).
+- **Testado em produção** com a conta de testes em 12/12 (API 30/30 + navegador
+  nas três formas de pagar e desfazer), saldos conferidos antes e depois.

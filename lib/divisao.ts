@@ -16,6 +16,31 @@ export type FormaAcerto = 'conta' | 'vincular' | 'fatura' | 'registro';
 export type AcertoDivisao = {
   id: string; pessoa: string; pessoa_chave?: string; valor: number; forma: FormaAcerto;
   wallet_id?: string | null; transacao_id?: string | null; created_at?: string;
+  /** O mesmo dinheiro quitou mais de um item (só vem quando são 2 ou mais). */
+  junto?: { itens: number; total: number };
+};
+
+/** Um item de "Divididos": um gasto de conta, ou as compras de UMA fatura. */
+export type ItemDividido = {
+  chave: string; tipo: 'gasto' | 'fatura'; descricao: string; conta: string | null;
+  /** Dia do gasto, ou o vencimento da fatura. */
+  data: string;
+  valor: number; parte: number; recebido: number; falta: number;
+  /** Fatura que ainda recebe compras. */
+  aberta: boolean;
+  /** Fatura depois da atual (parcelas que ainda vão chegar). */
+  futura: boolean;
+  gasto_id?: string; categoria?: string | null;
+  cartao_id?: string; competencia?: string; compras?: CompraDividida[];
+};
+export type PagamentoDividido = {
+  id: string; forma: FormaAcerto; data: string | null; valor: number;
+  itens: { descricao: string; competencia: string | null; valor: number }[];
+};
+/** Uma pessoa em "Divididos" (GET /api/divisoes/lista). */
+export type PessoaDividida = {
+  chave: string; nome: string; falta: number; falta_futura: number;
+  itens: ItemDividido[]; pagamentos: PagamentoDividido[];
 };
 
 const cent = (v: unknown) => Math.round((Number(v) || 0) * 100) / 100;
@@ -143,6 +168,50 @@ export function mensagemCobrancaGasto(p: {
   const partes = [`Oi, ${p.nome}! Sua parte em "${p.descricao}" deu ${p.fmt(p.parte)}.`];
   if (p.recebido > 0.009) partes.push('', `Já descontei os ${p.fmt(p.recebido)} que você pagou. Falta ${p.fmt(p.aReceber)}.`);
   return partes.join('\n');
+}
+
+const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+/** "dezembro"; com o ano quando não é o de hoje. */
+export function mesDaFatura(competencia: string | null | undefined, anoDeHoje: number): string {
+  const [a, m] = String(competencia || '').split('-').map(Number);
+  if (!a || !m) return '';
+  return a === anoDeHoje ? MESES[m - 1] : `${MESES[m - 1]} de ${a}`;
+}
+
+/** Nome de um item de "Divididos": "Água" ou "Fatura Nubank de dezembro". */
+export function nomeDoItem(i: Pick<ItemDividido, 'tipo' | 'descricao' | 'competencia'>, anoDeHoje: number): string {
+  return i.tipo === 'fatura' ? `${i.descricao} de ${mesDaFatura(i.competencia, anoDeHoje)}` : i.descricao;
+}
+
+/** Cobrança de VÁRIOS itens numa mensagem só (aba Divididos). */
+export function mensagemCobrancaVarios(p: {
+  nome: string; itens: ItemDividido[]; anoDeHoje: number; fmt: (v: number) => string;
+}): string {
+  const MAX = 20;
+  const total = cent(p.itens.reduce((s, i) => s + i.falta, 0));
+  const linhas = p.itens.slice(0, MAX).map((i) => {
+    const n = i.compras?.length ?? 0;
+    const detalhe = i.tipo === 'fatura' ? `${n} ${n === 1 ? 'compra' : 'compras'}` : `${i.data.slice(8, 10)}/${i.data.slice(5, 7)}`;
+    return `• ${nomeDoItem(i, p.anoDeHoje)} (${detalhe}): ${p.fmt(i.falta)}`;
+  });
+  if (p.itens.length > MAX) {
+    const resto = p.itens.slice(MAX);
+    linhas.push(`• e mais ${resto.length} ${resto.length === 1 ? 'item' : 'itens'}: ${p.fmt(cent(resto.reduce((s, i) => s + i.falta, 0)))}`);
+  }
+  const partes = [`Oi, ${p.nome}! Sua parte no que dividimos deu ${p.fmt(total)}.`, '', ...linhas];
+  if (p.itens.some((i) => i.recebido > 0.009)) partes.push('', 'Já descontei o que você pagou.');
+  return partes.join('\n');
+}
+
+/** O que acontece ao desfazer um pagamento (as três telas que desfazem). */
+export function textoDesfazer(p: { forma: FormaAcerto; valor: number; nome: string; itens?: number; fmt: (v: number) => string }): string {
+  const varios = (p.itens ?? 1) > 1;
+  const volta = varios
+    ? `Ele quitou ${p.itens} lançamentos, e todos voltam a constar como a receber.`
+    : `A parte de ${p.nome} volta a constar como a receber.`;
+  if (p.forma === 'conta') return `A entrada de ${p.fmt(p.valor)} que a Sora lançou na sua conta sai, e o saldo volta.${varios ? ` ${volta}` : ''}`;
+  if (p.forma === 'vincular') return `O Pix volta a contar como receita. ${volta}`;
+  return volta;
 }
 
 /** Quanto falta a pessoa pagar de um gasto, descontados os acertos dele. */
