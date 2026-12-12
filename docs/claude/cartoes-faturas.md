@@ -686,5 +686,5 @@ dividiu algo (`GET /api/divisoes/pessoas`). Nenhum total do app muda.
   novo), os acertos dele somem junto (`ON DELETE CASCADE`) e a dívida volta.
 - **Tela:** `components/divisao/LancamentosDivididos.tsx`. Evals:
   `eval:divisoes-lista` (backend) e `eval:divisao` (painel).
-- **Testado em produção** com a conta de testes em 12/12 (API 30/30 + navegador
-  nas três formas de pagar e desfazer), saldos conferidos antes e depois.
+- **Testado em produção** com a conta de testes em 12/12 (API 30/30, com as três formas de pagar e desfazer;
+  navegador com "na conta" e "só registro"), saldos conferidos antes e depois.
