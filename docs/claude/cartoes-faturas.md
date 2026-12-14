@@ -688,3 +688,22 @@ dividiu algo (`GET /api/divisoes/pessoas`). Nenhum total do app muda.
   `eval:divisoes-lista` (backend) e `eval:divisao` (painel).
 - **Testado em produção** com a conta de testes em 12/12 (API 30/30, com as três formas de pagar e desfazer;
   navegador com "na conta" e "só registro"), saldos conferidos antes e depois.
+
+## Cartão de conexão encerrada: "Usar este cartão manualmente" (14/12/2026)
+
+Dúvida do Breno (cancelar o Open Finance e seguir importando). A conta já tinha
+essa saída; o cartão ficava congelado pra sempre: **66 cartões em 31 grupos**.
+
+- Mesma rota da conta: `POST /api/wallets/:id/soltar`, regra em
+  `services/soltarCarteira.js` (`eval:soltar-carteira` §8). No cartão zera também
+  `of_limite_usado` e grava `of_solto_em` (migration 229).
+- ⚠️ **`of_solto_em` é a linha de corte das faturas** (`venceuComOBanco`): a que
+  venceu antes dela nunca vira atraso, aviso do JOB 1L nem rolagem. Sem o corte,
+  medido: 33 dos 66 cartões ganhariam 51 atrasos falsos.
+- ⚠️ **Fatura que o banco FECHOU segue com o valor do banco** depois de solto
+  (`valorExibido` lê `of_faturas` quando `of_solto_em` não é null). Conta de cartão
+  manual que precise respeitar isso usa `faturaVista.statusDoManual`, não
+  `statusFatura` direto.
+- Parcelas previstas do sync não entram mais no cartão solto (a fatura importada
+  traz a mesma parcela como lançamento).
+- Reconectar o banco depois cria OUTRO cartão (igual à conta); a confirmação avisa.

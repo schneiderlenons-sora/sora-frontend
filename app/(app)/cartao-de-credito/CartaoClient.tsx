@@ -750,6 +750,23 @@ function CardCartao({ cartao, fatura, comprometido, comprometidoComPagamento, oc
   // card vem do banco; se a última sincronização falhou, o valor é de antes
   // dela e a tela precisa dizer isso.
   const estadoConexao = conexoes.estado(cartao as never);
+  // Cartão de conexão encerrada volta a ser manual (o servidor confere de novo
+  // que não há conexão viva; regra em sora-backend/src/services/soltarCarteira.js).
+  const [soltando, setSoltando] = useState(false);
+  const [erroSoltar, setErroSoltar] = useState('');
+  async function usarManualmente(e: React.MouseEvent) {
+    e.stopPropagation();
+    if (soltando) return;
+    if (!window.confirm(
+      `Usar "${cartao.nome}" manualmente?\n\n` +
+      'As faturas e os lançamentos que já vieram do banco continuam aqui. A partir de agora, a fatura passa a somar o que você importar ou lançar, e o pagamento é registrado por você.\n\n' +
+      'Se você reconectar este banco depois, ele vai criar um cartão novo e este seguirá manual.'
+    )) return;
+    setSoltando(true); setErroSoltar('');
+    try { await api.wallets.soltar(cartao.id); onRefresh?.(); }
+    catch (err) { setErroSoltar((err as Error)?.message || 'Não consegui mudar o cartão agora. Tente de novo.'); }
+    finally { setSoltando(false); }
+  }
   // ⚠️ Tudo neste card está NA MOEDA DO CARTÃO (migration 168): fatura, limite,
   // pago e rollover — é o número que o app do banco mostra. Num grupo em real
   // (todo cartão hoje) é a mesma moeda do grupo e nada muda.
@@ -1009,17 +1026,24 @@ function CardCartao({ cartao, fatura, comprometido, comprometidoComPagamento, oc
           <div className="mt-2 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/30 px-3 py-2">
             <p className="text-[11px] font-semibold text-amber-800 dark:text-amber-300">Este cartão parou de atualizar</p>
             <p className="text-[11px] text-amber-800/90 dark:text-amber-300/90 leading-relaxed">
-              Ele ficou preso numa conexão antiga, então o valor abaixo é o último que o banco
-              enviou.{' '}
+              A fatura mostrada é a última que o banco enviou. Para voltar a atualizar sozinho,{' '}
               <a href="/open-finance" onClick={(e) => e.stopPropagation()} className="font-semibold underline">
-                Reconecte o banco
+                reconecte o banco
               </a>{' '}
-              autorizando o cartão de crédito junto. Se você já reconectou e ele continua assim,
-              o banco não está liberando este cartão —{' '}
+              autorizando o cartão de crédito junto. Se já reconectou e ele continua assim,{' '}
               <a href="/ajuda?aba=suporte" onClick={(e) => e.stopPropagation()} className="font-semibold underline">
                 fale com a gente
               </a>.
             </p>
+            {/* A outra saída: quem encerrou a conexão de propósito e vai
+                importar a fatura ou lançar à mão. Sem ela o cartão ficava
+                congelado pra sempre (66 cartões assim em dez/2026). */}
+            <button type="button" onClick={usarManualmente} onKeyDown={(e) => e.stopPropagation()} disabled={soltando}
+              className="mt-1 -mb-1 min-h-11 inline-flex items-center gap-1.5 text-xs font-bold text-amber-900 dark:text-amber-200 underline underline-offset-2 disabled:opacity-60">
+              {soltando && <Loader2 size={13} className="animate-spin" aria-hidden="true" />}
+              Usar este cartão manualmente
+            </button>
+            {erroSoltar && <p role="alert" className="text-xs text-red-700 dark:text-red-400 leading-relaxed">{erroSoltar}</p>}
           </div>
         )}
 

@@ -244,4 +244,10 @@ export const CHANGELOG: NovidadeEntry[] = [
     titulo: 'Contas em ordem de saldo',
     descricao: 'A aba Contas agora mostra primeiro o banco com mais dinheiro. Se preferir, troque para menor saldo ou ordem alfabética no seletor acima da lista: a escolha fica salva.',
   },
+  {
+    versao: '1.39',
+    data: '2026-12-14',
+    titulo: 'Cartão desconectado pode ser usado manualmente',
+    descricao: 'Desconectou o banco e quer continuar com o cartão na Sora? Em Cartão de crédito, toque em "Usar este cartão manualmente". O histórico continua, e a fatura passa a somar o que você importar ou lançar.',
+  },
 ];
