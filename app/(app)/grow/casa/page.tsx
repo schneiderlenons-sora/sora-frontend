@@ -9,12 +9,14 @@ import { useApi } from '@/lib/useApi';
 import SectionSkeleton from '@/components/ui/SectionSkeleton';
 import AvatarMembro from '@/components/ui/AvatarMembro';
 import {
-  ShoppingCart, Sparkles, Loader2, Plus, Check, Trash2, X,
-  Package, PackageCheck, PackageX, AlertTriangle, Boxes, ArrowRight, Send,
+  ShoppingCart, Loader2, Plus, Check, Trash2, X,
+  Package, AlertTriangle, ArrowRight, Send,
   Wrench, Bell, Clock, CheckCircle2, Calendar, Pencil, RotateCcw,
   ChefHat, Flame, Users, ChevronDown, UtensilsCrossed, Lock,
 } from 'lucide-react';
 import GrowHero from '@/components/grow/GrowHero';
+import Despensa from '@/components/grow/Despensa';
+import { qtdDaLista } from '@/lib/despensa';
 
 const BRAND = 'hsl(var(--primary))';
 const LARANJA = '#f97316';   // accent das receitas (cozinha)
@@ -85,21 +87,19 @@ const CATEGORIAS = [
   '🍫 Doces', '🧴 Higiene', '🧼 Limpeza', '🐾 Pet', '📦 Outros',
 ];
 
-// Estados da despensa — cor + ícone + rótulo (nunca cor sozinha)
-type StatusKey = 'tem' | 'acabando' | 'acabou';
-const STATUS: Record<StatusKey, { label: string; cor: string; icon: typeof Package }> = {
-  tem:      { label: 'Tem',      cor: '#10b981', icon: PackageCheck },
-  acabando: { label: 'Acabando', cor: '#f59e0b', icon: AlertTriangle },
-  acabou:   { label: 'Acabou',   cor: '#ef4444', icon: PackageX },
-};
-
 const STORAGE_KEY = 'sora-grow-casa-tab';
 
 export default function CasaPage() {
   const { phone, podeUsar } = useAuth();
   const router = useRouter();
   const temCasaPlus = podeUsar('grow_despensa'); // Despensa/Receitas/Manutenções = Premium+
-  const [tab, setTab] = useState('compras');
+  const [tab, setTabState] = useState('compras');
+  // ⚠️ Grava só no TOQUE. Gravando a cada render, o "compras" inicial apagava a
+  // aba guardada antes de o plano carregar, e a Despensa nunca reabria.
+  const setTab = useCallback((v: string) => {
+    setTabState(v);
+    try { localStorage.setItem(STORAGE_KEY, v); } catch {}
+  }, []);
   const [itens, setItens]       = useState<any[]>([]);   // lista de compras
   const [despensa, setDespensa] = useState<any[]>([]);   // itens da despensa
   const [manutencoes, setManut] = useState<any[]>([]);   // manutenções
@@ -109,10 +109,9 @@ export default function CasaPage() {
     try {
       const s = localStorage.getItem(STORAGE_KEY);
       const pro = TABS.find(t => t.v === s)?.pro;
-      if (s && !(pro && !temCasaPlus)) setTab(s); // não restaura aba Premium no Básico
+      if (s && !(pro && !temCasaPlus)) setTabState(s); // não restaura aba Premium no Básico
     } catch {}
   }, [temCasaPlus]);
-  useEffect(() => { try { localStorage.setItem(STORAGE_KEY, tab); } catch {} }, [tab]);
 
   // ── SWR pra cachear (revisita instantânea). Mantém state local pra não mexer
   // no otimismo das sub-abas (usam setItens/setDespensa/... pra updates). ──
@@ -131,6 +130,8 @@ export default function CasaPage() {
 
   // onReload das abas → revalida o SWR (as useEffects acima re-semeiam o local).
   const carregar = useCallback((_silent = false) => Promise.all([mC(), mD(), mM(), mRe()]), [mC, mD, mM, mRe]);
+
+  const recarregarDespensa = useCallback(() => { mC(); mD(); }, [mC, mD]);
 
   // ── stats do hero por aba ──
   const pendentesCompra = itens.filter(i => !i.comprado).length;
@@ -196,7 +197,7 @@ export default function CasaPage() {
       ) : (
         <div className="animate-fade-in">
           {tab === 'compras'    && <TabCompras phone={phone!} itens={itens} setItens={setItens} onReload={carregar} />}
-          {tab === 'despensa'   && <TabDespensa phone={phone!} despensa={despensa} setDespensa={setDespensa} onReload={carregar} onVerCompras={() => setTab('compras')} />}
+          {tab === 'despensa'   && <Despensa phone={phone!} itens={despensa} atualizar={setDespensa} compras={itens} contagem={!!(despensaData as any)?.contagem} categorias={CATEGORIAS} aoMudar={recarregarDespensa} onVerCompras={() => setTab('compras')} />}
           {tab === 'receitas'   && <TabReceitas phone={phone!} receitas={receitas} setReceitas={setReceitas} despensa={despensa} onReload={carregar} onVerCompras={() => setTab('compras')} />}
           {tab === 'manutencao' && <TabManutencoes phone={phone!} manutencoes={manutencoes} setManut={setManut} onReload={carregar} />}
         </div>
@@ -241,7 +242,7 @@ function TabCompras({ phone, itens, setItens, onReload }: any) {
     setItens((prev: any[]) => prev.map(i => i.id === item.id ? { ...i, comprado: !i.comprado } : i));
     try {
       await api.grow.compras.atualizar(item.id, { phone, comprado: !item.comprado });
-      if (item.despensa_item_id && !item.comprado) onReload(true); // repôs na despensa
+      if (item.despensa_item_id) onReload(true); // repôs na despensa (ou desfez)
     } catch (e: any) { alert(e.message); onReload(); }
   }
 
@@ -428,23 +429,26 @@ function TabCompras({ phone, itens, setItens, onReload }: any) {
               <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-2 px-1">{cat}</p>
               <div className="space-y-1">
                 {lista.map((item: any) => (
-                  <div key={item.id} className="group flex items-center gap-3 p-2 rounded-xl hover:bg-muted/40 transition-colors">
-                    <button onClick={() => toggleItem(item)} aria-label={item.comprado ? 'Desmarcar' : 'Marcar comprado'}
-                      className={`w-7 h-7 rounded-full flex items-center justify-center transition-all flex-shrink-0 ${
+                  <div key={item.id} className="group flex items-center gap-3 px-2 py-0.5 rounded-xl hover:bg-muted/40 transition-colors">
+                    {/* A linha inteira marca: com a mão ocupada no mercado, a bolinha era pequena. */}
+                    <button type="button" role="checkbox" aria-checked={!!item.comprado} aria-label={`${item.nome} comprado`} onClick={() => toggleItem(item)}
+                      className="flex-1 min-w-0 min-h-11 flex items-center gap-3 text-left rounded-lg">
+                    <span aria-hidden className={`w-7 h-7 rounded-full flex items-center justify-center transition-all flex-shrink-0 ${
                         item.comprado ? 'bg-primary scale-110' : 'bg-card border-2 border-muted-foreground/30 hover:border-primary'
                       }`}>
                       {item.comprado && <Check size={14} className="text-white" strokeWidth={3} />}
-                    </button>
-                    <div className="flex-1 min-w-0">
+                    </span>
+                    <span className="flex-1 min-w-0">
                       <span className={`text-sm font-medium ${item.comprado ? 'line-through text-muted-foreground' : 'text-foreground'}`}>{item.nome}</span>
                       {item.despensa_item_id && (
                         <span className="ml-2 inline-flex items-center gap-0.5 text-[9px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400 align-middle">
                           <Package size={9} /> despensa
                         </span>
                       )}
-                    </div>
-                    {item.quantidade && item.quantidade !== '1' && (
-                      <span className="text-xs text-muted-foreground tabular">{item.quantidade}</span>
+                    </span>
+                    </button>
+                    {qtdDaLista(item) && (
+                      <span className="text-xs text-muted-foreground tabular flex-shrink-0">{qtdDaLista(item)}</span>
                     )}
                     <button onClick={() => deletar(item)} aria-label="Remover"
                             className="lg:opacity-0 lg:group-hover:opacity-100 transition-opacity p-1.5 rounded hover:bg-red-50 dark:hover:bg-red-950/40">
@@ -457,176 +461,6 @@ function TabCompras({ phone, itens, setItens, onReload }: any) {
           ))}
         </div>
       )}
-    </div>
-  );
-}
-
-// ═══════════════════════════════════════════════════════════════════
-// TAB 2 — DESPENSA (loop com a lista)
-// ═══════════════════════════════════════════════════════════════════
-function TabDespensa({ phone, despensa, setDespensa, onReload, onVerCompras }: any) {
-  const [novoNome, setNovoNome] = useState('');
-  const [novaCat,  setNovaCat]  = useState<string>('📦 Outros');
-
-  const contagem = useMemo(() => ({
-    total: despensa.length,
-    acabando: despensa.filter((d: any) => d.status === 'acabando').length,
-    acabou: despensa.filter((d: any) => d.status === 'acabou').length,
-  }), [despensa]);
-
-  const porCategoria = useMemo(() => {
-    const m: Record<string, any[]> = {};
-    // ordena: acabou → acabando → tem
-    const ordem: Record<string, number> = { acabou: 0, acabando: 1, tem: 2 };
-    [...despensa].sort((a, b) => (ordem[a.status] ?? 3) - (ordem[b.status] ?? 3)).forEach((i: any) => {
-      const c = i.categoria || '📦 Outros';
-      (m[c] = m[c] || []).push(i);
-    });
-    return m;
-  }, [despensa]);
-
-  async function adicionar() {
-    if (!phone || !novoNome.trim()) return;
-    try {
-      const novo = await api.grow.despensa.adicionar({ phone, nome: novoNome.trim(), categoria: novaCat });
-      setDespensa((prev: any[]) => [novo, ...prev]);
-      setNovoNome('');
-    } catch (e: any) { alert(e.message); }
-  }
-
-  async function mudarStatus(item: any, status: StatusKey) {
-    if (item.status === status) return;
-    setDespensa((prev: any[]) => prev.map(d => d.id === item.id ? { ...d, status } : d));
-    try {
-      await api.grow.despensa.atualizar(item.id, { phone, status });
-      onReload(true); // o loop mexe na lista de compras — revalida em silêncio
-    } catch (e: any) { alert(e.message); onReload(); }
-  }
-
-  async function deletar(item: any) {
-    setDespensa((prev: any[]) => prev.filter(d => d.id !== item.id));
-    try { await api.grow.despensa.deletar(item.id, phone); onReload(true); }
-    catch (e: any) { alert(e.message); onReload(); }
-  }
-
-  return (
-    <div className="space-y-4">
-      {/* Stats */}
-      {despensa.length > 0 && (
-        <div className="grid grid-cols-3 gap-3">
-          <StatBox icon={Boxes}          label="Itens"    value={contagem.total}    cor='hsl(var(--primary))' />
-          <StatBox icon={AlertTriangle}  label="Acabando" value={contagem.acabando} cor="#f59e0b" />
-          <StatBox icon={PackageX}       label="Acabou"   value={contagem.acabou}   cor="#ef4444" />
-        </div>
-      )}
-
-      {/* Banner do loop quando há itens a repor */}
-      {(contagem.acabando + contagem.acabou) > 0 && (
-        <button onClick={onVerCompras}
-          className="w-full flex items-center gap-3 rounded-2xl border border-amber-300/50 dark:border-amber-800/50 bg-amber-50/60 dark:bg-amber-950/20 p-4 text-left transition-all hover:scale-[1.005] active:scale-[0.99]">
-          <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 bg-amber-500/20">
-            <ShoppingCart size={16} className="text-amber-600 dark:text-amber-400" />
-          </div>
-          <div className="flex-1 min-w-0">
-            <p className="text-sm font-bold text-foreground">{contagem.acabando + contagem.acabou} item(ns) na lista de compras</p>
-            <p className="text-[11px] text-muted-foreground">Já adicionei o que tá acabando. Toque pra ver a lista.</p>
-          </div>
-          <ArrowRight size={16} className="text-amber-600 dark:text-amber-400 flex-shrink-0" />
-        </button>
-      )}
-
-      {/* Adicionar item à despensa */}
-      <div className="rounded-2xl border border-border/40 backdrop-blur-xl p-4" style={{ background: 'hsl(var(--bg-card) / 0.5)' }}>
-        <div className="flex gap-2">
-          <input value={novoNome} onChange={e => setNovoNome(e.target.value)} onKeyDown={e => e.key === 'Enter' && adicionar()}
-                 placeholder="O que você sempre tem em casa..." className="input flex-1" />
-          <button onClick={adicionar} disabled={!novoNome.trim()}
-                  className="inline-flex items-center gap-1.5 px-4 rounded-xl bg-primary text-white text-sm font-bold hover:opacity-90 disabled:opacity-50">
-            <Plus size={14} />
-          </button>
-        </div>
-        <div className="flex gap-1.5 mt-3 flex-wrap">
-          {CATEGORIAS.map(c => (
-            <button key={c} onClick={() => setNovaCat(c)}
-              className={`px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all ${
-                novaCat === c ? 'bg-primary text-white' : 'bg-muted/50 text-muted-foreground hover:bg-muted'
-              }`}>{c}</button>
-          ))}
-        </div>
-      </div>
-
-      {/* Itens */}
-      {despensa.length === 0 ? (
-        <EmptyCard icon={Package} titulo="Despensa vazia"
-          desc='Cadastre o que você sempre tem em casa (arroz, café, sabão...). Quando acabar, marque "Acabou" e a Sora joga direto na lista de compras.' />
-      ) : (
-        <div className="space-y-3">
-          {Object.entries(porCategoria).map(([cat, lista]) => (
-            <div key={cat}>
-              <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-2 px-1">{cat}</p>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                {lista.map((item: any, i: number) => (
-                  <DespensaCard key={item.id} item={item} index={i}
-                    onStatus={(s: StatusKey) => mudarStatus(item, s)} onDelete={() => deletar(item)} />
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-// ─── Card de item da despensa ───────────────────────────────────────
-function DespensaCard({ item, index, onStatus, onDelete }: any) {
-  const st = STATUS[item.status as StatusKey] || STATUS.tem;
-  const naLista = item.status !== 'tem';
-  return (
-    <div className="group relative overflow-hidden rounded-2xl border backdrop-blur-xl p-3.5 transition-all animate-[slide-up_500ms_ease-out_both]"
-         style={{
-           animationDelay: `${index * 40}ms`,
-           background: 'hsl(var(--bg-card) / 0.5)',
-           borderColor: naLista ? `color-mix(in srgb, ${st.cor} 33%, transparent)` : 'hsl(var(--border) / 0.4)',
-         }}>
-      {/* halo de status */}
-      {naLista && (
-        <div className="absolute inset-0 pointer-events-none opacity-40"
-             style={{ background: `radial-gradient(circle at top right, color-mix(in srgb, ${st.cor} 13%, transparent) 0%, transparent 70%)` }} />
-      )}
-      <div className="relative">
-        <div className="flex items-center gap-2 mb-2.5">
-          <p className="flex-1 text-sm font-bold text-foreground truncate">{item.nome}</p>
-          {naLista && (
-            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider"
-                  style={{ background: `color-mix(in srgb, ${st.cor} 10%, transparent)`, color: st.cor }}>
-              <ShoppingCart size={9} /> na lista
-            </span>
-          )}
-          <button onClick={onDelete} aria-label="Remover item"
-                  className="lg:opacity-0 lg:group-hover:opacity-100 transition-opacity p-1 rounded hover:bg-red-50 dark:hover:bg-red-950/40 flex-shrink-0">
-            <X size={13} className="text-red-500" />
-          </button>
-        </div>
-
-        {/* Controle de status 3-estados (ícone + rótulo) */}
-        <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-muted/40">
-          {(['tem', 'acabando', 'acabou'] as StatusKey[]).map(s => {
-            const conf = STATUS[s];
-            const Icon = conf.icon;
-            const ativo = item.status === s;
-            return (
-              <button key={s} onClick={() => onStatus(s)} aria-pressed={ativo}
-                className={`flex items-center justify-center gap-1.5 py-2.5 rounded-lg text-[11px] font-bold transition-all active:scale-95 ${
-                  ativo ? 'text-white shadow-sm' : 'text-muted-foreground hover:bg-muted'
-                }`}
-                style={ativo ? { background: conf.cor } : undefined}>
-                <Icon size={13} /> {conf.label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
     </div>
   );
 }

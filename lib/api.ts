@@ -1245,11 +1245,14 @@ export const api = {
     },
     despensa: {
       listar: (phone: string) =>
-        req<{ itens: any[] }>(`/api/grow/despensa/${phone}`),
-      adicionar: (body: { phone: string; nome: string; categoria?: string; status?: 'tem'|'acabando'|'acabou'; quantidade_ideal?: string; unidade?: string }) =>
+        req<{ itens: any[]; contagem?: boolean }>(`/api/grow/despensa/${phone}`),
+      adicionar: (body: { phone: string; nome: string; categoria?: string; status?: 'tem'|'acabando'|'acabou'; quantidade?: number; minimo?: number; ideal?: number | null; unidade?: string }) =>
         req<any>('/api/grow/despensa', { method: 'POST', body: JSON.stringify(body) }),
-      atualizar: (id: string, body: { phone: string; nome?: string; categoria?: string; status?: 'tem'|'acabando'|'acabou'; quantidade_ideal?: string; unidade?: string }) =>
+      atualizar: (id: string, body: { phone: string; status?: 'tem'|'acabando'|'acabou'; [campo: string]: string | number | null | undefined }) =>
         req<any>(`/api/grow/despensa/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+      /** − e +: manda a DIFERENÇA, nunca o total (duas pessoas ao mesmo tempo). */
+      ajustar: (id: string, body: { phone: string; delta: number }) =>
+        req<any>(`/api/grow/despensa/${id}/ajustar`, { method: 'POST', body: JSON.stringify(body), keepalive: true }),
       deletar: (id: string, phone: string) =>
         req(`/api/grow/despensa/${id}`, { method: 'DELETE', body: JSON.stringify({ phone }) }),
     },

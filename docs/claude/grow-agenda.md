@@ -13,7 +13,7 @@ Todas as abas do Grow seguem o **estilo da aba Hábitos** (`app/grow/habitos/pag
 
 ### Aba Casa (`app/grow/casa/page.tsx`) — 4 sub-abas internas
 1. **Compras** — lista de compras + botão "Enviar lista pro WhatsApp" (a Sora manda agrupada por categoria).
-2. **Despensa** — itens que você sempre tem (status tem/acabando/acabou). Marcar "acabou" → entra na lista de compras (loop via `despensa_item_id`); comprar → volta pra "tem". Migration 032.
+2. **Despensa** — itens que você sempre tem (status tem/acabando/acabou). Com a 227, cada item pode ter quantidade: ver "Despensa com quantidade". Marcar "acabou" → entra na lista de compras (loop via `despensa_item_id`); comprar → volta pra "tem". Migration 032.
 3. **Receitas** — receitas + ingredientes. Botão "Cozinhar" cruza ingredientes com a despensa e manda o que falta pra lista de compras. Migration 034.
 4. **Manutenções** — upkeep recorrente (próxima = última + frequência), barra de ciclo, "Fiz hoje", lembrete opt-in. Migration 033.
 
@@ -672,3 +672,15 @@ Botão **"Selecionar"** (Lista e Quadro), "Selecionar todas" por grupo/coluna, b
 - ⚠️ Na seleção só o cartão tem `onClick`; caixinha e título sobem até ele. Outro `onClick` ali dentro marcaria duas vezes.
 - ⚠️ Caixinha é `rounded-sm`: com `rounded-md` (10px no tema) saía redonda, igual ao "concluir".
 - `body[data-rodape-aberto]` esconde o "+" do celular enquanto a barra ou o aviso está na tela.
+
+## Despensa com quantidade (14/12/2026, sugestão do Heraldo)
+
+Item com quantos tem em casa, − e +, "avisar quando sobrar" e "quero ter em casa". Migration 227.
+
+- **Regra:** `sora-backend/src/services/despensa.js`, portada em `lib/despensa.ts` (`eval:despensa` compara as duas). Item contado tem a situação DERIVADA da quantidade (0 = acabou; ≤ mínimo = acabando). `quantidade` null = item sem contagem, com os 3 botões de sempre.
+- **Lista de compras:** acabando/acabou cria UMA linha pendente (`despensa_item_id`) pedindo o que falta pro ideal; repor tira a linha. Marcar comprado soma na despensa e grava `reposto`; desmarcar tira exatamente isso.
+- ⚠️ **Baixa é DIFERENÇA, nunca total** (`POST /grow/despensa/:id/ajustar {delta}`, com compare-and-swap): duas pessoas da casa ao mesmo tempo contam as duas. A tela junta os toques de meio segundo num pedido só (`useAjustes`) e manda o pendente ao trocar de aba ou minimizar.
+- ⚠️ **Sem a 227**, `GET /grow/despensa` responde `contagem: false` e a tela mostra o modo antigo. O "sim" fica guardado no servidor; o "não" é conferido de novo.
+- **Tela:** `components/grow/Despensa.tsx` + `DespensaEditor.tsx`. O filtro guarda quem estava no estado na hora do toque, pra o cartão não sumir debaixo do dedo. No celular o cadastro fica recolhido até digitar.
+- **WhatsApp:** `services/despensaComando.js` (leitura) + `handlers/despensa.js`, sem IA, ANTES do `interpretarRapido`. ⚠️ Frase sem a palavra "despensa" ("usei 2 pastas de dente") só vale se o item existe na despensa, e frase com cara de dinheiro nunca entra.
+- Bug antigo corrigido junto: a página da Casa sempre abria em Compras (o efeito regravava a aba antes de ler a guardada).

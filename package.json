@@ -37,6 +37,7 @@
     "eval:baixa-previsto": "npx tsx lib/baixa-previsto.eval.mjs",
     "eval:status-conexao": "npx tsx lib/status-conexao-of.eval.mjs",
     "eval:emoji": "npx tsx lib/emoji-valido.eval.mjs",
+    "eval:despensa": "npx tsx lib/despensa.eval.mjs",
     "eval:of-docs": "npx tsx lib/open-finance-docs.eval.mjs",
     "eval:previstos-atrasados": "npx tsx lib/previstos-atrasados.eval.mjs",
     "eval:previstos-mes": "npx tsx lib/previstos-mes.eval.mjs",
