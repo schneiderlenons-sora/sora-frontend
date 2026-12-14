@@ -57,7 +57,10 @@ const WhatsappInput = forwardRef<HTMLInputElement, Props>(function WhatsappInput
       type="tel"
       inputMode="numeric"
       autoComplete="tel-national"
-      maxLength={16} // "(DD) 9XXXX-XXXX" = 15-16 chars; o filtro de dígitos é o limite real
+      // Folga de propósito: com 16, colar "+55 41 99999-9999" cortava o
+      // fim do número e dava "número inválido". Quem limita
+      // a 11 dígitos é o `soDigitosLocaisBR`.
+      maxLength={24}
       placeholder={placeholder}
       value={formatWhatsappBR(value)}
       onChange={(e) => onChange(soDigitosLocaisBR(e.target.value))}

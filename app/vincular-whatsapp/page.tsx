@@ -47,7 +47,10 @@ export default function VincularWhatsapp() {
       // Se ainda não fez onboarding → redirect pra lá. Caso contrário → dashboard.
       router.push(perfil?.onboarding_completed ? '/dashboard' : '/onboarding');
     } catch (err: any) {
-      setErro(err.message || 'Erro ao salvar. Tente novamente.');
+      // 23505 = o número já é de outra conta (o banco só aceita cada número uma vez).
+      setErro(err?.code === '23505'
+        ? 'Esse número já está em outra conta da Sora. Entre naquela conta ou fale com a gente em Ajuda, na aba "Relatar um problema", que resolvemos.'
+        : 'Não consegui salvar o número agora. Tente de novo em instantes.');
     } finally {
       setLoading(false);
     }
@@ -83,7 +86,7 @@ export default function VincularWhatsapp() {
                 <Check size={12} strokeWidth={3} /> Número válido
               </p>
             ) : (
-              <p className="text-xs text-muted-foreground">Com DDD — ex.: (11) 99999-9999</p>
+              <p className="text-xs text-muted-foreground">Só o DDD e o número, sem o 55. Ex.: (11) 99999-9999</p>
             )}
           </div>
 
