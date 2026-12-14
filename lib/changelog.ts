@@ -220,4 +220,10 @@ export const CHANGELOG: NovidadeEntry[] = [
     titulo: 'Importe as parcelas do seu financiamento',
     descricao: 'Em Dívidas, importe o arquivo do banco com a lista de parcelas (PDF, Excel ou CSV). A cada pagamento registrado, o valor da próxima parcela e o saldo devedor seguem a lista. Ideal para financiamento com parcela que muda todo mês.',
   },
+  {
+    versao: '1.35',
+    data: '2026-12-13',
+    titulo: 'Vários arquivos de uma vez no Drive',
+    descricao: 'Abra uma pasta do Drive, toque em "Adicionar" e marque quantos arquivos quiser, ou arraste todos para a janela. Cada arquivo agora pode ter até 50 MB.',
+  },
 ];

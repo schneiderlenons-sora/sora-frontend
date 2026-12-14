@@ -109,7 +109,11 @@ export async function POST(req: NextRequest) {
             cancel_at_period_end: false,
           });
         } catch (e) {
-          const tipo = (e as { type?: string })?.type, http = (e as { statusCode?: number })?.statusCode;
+          const { type: tipo, statusCode: http, message: msg = '' } = e as { type?: string; statusCode?: number; message?: string };
+          // Sem cartão nenhum (a pessoa tirou no portal) o Stripe responde 400, não 402.
+          if (/no attached payment source|default payment method/i.test(msg)) {
+            return NextResponse.json({ erro: 'Não há cartão cadastrado para esta cobrança, e seu pacote continua como estava. Toque em "Cobrança e cartão" para incluir um e tente de novo.' }, { status: 402 });
+          }
           if (tipo === 'StripeCardError' || http === 402) {
             return NextResponse.json({ erro: 'O cartão não aprovou a cobrança, e seu pacote continua como estava. Toque em "Cobrança e cartão" para trocar o cartão e tente de novo.' }, { status: 402 });
           }
