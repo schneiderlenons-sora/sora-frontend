@@ -1084,6 +1084,8 @@ a autorização). Outras conexões do BB da mesma semana funcionavam.
   recusado. Agora conectar de novo cria um pedido com o que foi digitado AGORA,
   troca o `external_id` na MESMA linha (sem gastar vaga) e cancela o antigo. O
   `/recreate` ficou só no botão "Autorizar" (mesmo CPF, por definição).
+- A tela travava "Conectar banco" no limite mesmo quando a única conexão era a
+  recusada; `noLimiteDeConexoes` (lib/status-conexao-of.ts) espelha o backend.
 - O CPF é conferido pelos dígitos antes de enviar (`cpfValido`). CPF válido de
   outra pessoa continua passando: só o banco sabe quem é o titular.
 - A Polp **não devolve** o documento do pedido: não dá pra saber qual CPF saiu.

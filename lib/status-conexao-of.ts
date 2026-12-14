@@ -79,3 +79,30 @@ export function estadoConexao(opts: {
 export function podeAnunciarFrescor(estado: EstadoConexao): boolean {
   return estado === 'ok';
 }
+
+type LinhaConexao = {
+  status?: string | null; ultima_sync?: string | null;
+  instituicao?: string | null; provider?: string | null;
+};
+
+/**
+ * Existe uma tentativa que o banco nunca autorizou e que "Conectar banco" vai
+ * SUBSTITUIR (sem gastar vaga)? Espelho de `escolherTentativaMorta` do backend:
+ * só o trilho Celcoin, nunca sincronizou, e nenhuma conexão boa no mesmo banco.
+ *
+ * ⚠️ Sem isto a tela dizia "Conecte de novo" e travava o próprio botão: quem tem
+ * 1 vaga ficava só com o "Autorizar", que repete o CPF antigo (14/12/2026).
+ */
+export function temTentativaParaRefazer(conexoes: LinhaConexao[] | null | undefined): boolean {
+  const lista = conexoes || [];
+  const boa = (c: LinhaConexao) =>
+    !!c.ultima_sync || STATUS_VIVO.includes(String(c.status || '').toLowerCase());
+  return lista.some((c) => c.provider === 'polp-celcoin' && !boa(c)
+    && !lista.some((o) => o.instituicao === c.instituicao && boa(o)));
+}
+
+/** A tela deve barrar uma conexão nova? A tentativa a refazer devolve a vaga dela. */
+export function noLimiteDeConexoes(conexoes: LinhaConexao[] | null | undefined, limite: number): boolean {
+  const usadas = (conexoes || []).length - (temTentativaParaRefazer(conexoes) ? 1 : 0);
+  return usadas >= limite;
+}

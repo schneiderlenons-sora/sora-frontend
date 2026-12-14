@@ -22,6 +22,7 @@ import ImportarDesdeModal, { dataBR } from '@/components/open-finance/ImportarDe
 import { useMoedaBase } from '@/lib/moeda-base';
 import { useEhAppIos } from '@/lib/useOrigem';
 import { MOEDAS } from '@/lib/moeda';
+import { noLimiteDeConexoes } from '@/lib/status-conexao-of';
 import {
   docsDaInstituicao, conexaoEmpresarial, documentosDoConsentimento, textoDoQueFalta,
 } from '@/lib/open-finance-docs';
@@ -322,7 +323,8 @@ export default function OpenFinancePage() {
 
   // Já no limite do plano? Avisa aqui em vez de deixar o usuário escolher o
   // banco, digitar CPF e só então tomar 403 do backend.
-  const noLimite = conexoes.length >= limiteConexoes;
+  // Tentativa que o banco recusou não conta: conectar de novo a substitui.
+  const noLimite = noLimiteDeConexoes(conexoes, limiteConexoes);
 
   function abrirPicker() {
     if (noLimite) {
