@@ -11,7 +11,7 @@ export default async function InvestimentosPage() {
   const [invs, aportes, patrimonio, reserva, caixinhas] = await Promise.all([
     backendGet<any>(ctx, `/api/investimentos/${ctx.phone}`),
     backendGet<any>(ctx, `/api/investimentos/${ctx.phone}/aportes`),
-    backendGet<any>(ctx, `/api/investimentos/${ctx.phone}/patrimonio`),
+    backendGet<any>(ctx, `/api/investimentos/${ctx.phone}/patrimonio-total`),
     backendGet<any>(ctx, `/api/investimentos/reserva/${ctx.phone}`),
     backendGet<any>(ctx, `/api/investimentos/caixinhas/${ctx.phone}`),
   ]);

@@ -148,7 +148,7 @@ const PREFETCHERS: Record<string, (p: string, c: CacheSWR) => void> = {
   },
   '/investimentos': (p, c) => {
     aquecer(c, `inv:lista:${p}`, () => api.investimentos.listar(p));
-    aquecer(c, `inv:patrimonio:${p}`, () => api.investimentos.patrimonio(p));
+    aquecer(c, `inv:patrimonio-total:${p}`, () => api.investimentos.patrimonioTotal(p));
   },
 };
 

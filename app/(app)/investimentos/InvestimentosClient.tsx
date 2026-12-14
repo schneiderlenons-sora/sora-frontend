@@ -10,19 +10,20 @@ import { useTheme } from 'next-themes';
 import NovoInvestimentoModal from '@/components/investimentos/NovoInvestimentoModal';
 import AtualizarValorModal from '@/components/investimentos/AtualizarValorModal';
 import MovimentoModal from '@/components/investimentos/MovimentoModal';
+import PatrimonioTotal from '@/components/investimentos/PatrimonioTotal';
+import { baixarInvestimentos } from '@/lib/baixar-arquivo';
 import { fmtDataBR } from '@/lib/data-br';
 import {
   Plus, RefreshCw, BarChart3, Briefcase, Shield, Calculator, Coins,
   Trash2, Pencil, ArrowUpRight, ArrowDownRight, Search, Loader2, Crown, TrendingUp,
   PiggyBank, Landmark, ChevronRight, ChevronDown, CalendarClock, Percent,
-  Archive, Layers, CloudOff, Building2,
+  Archive, Layers, CloudOff, Building2, Download,
 } from 'lucide-react';
 import { useDinheiro, useSimboloMoeda } from '@/lib/moeda-base';
 import { useEhAppIos } from '@/lib/useOrigem';
-// recharts sob demanda: os 3 gráficos vivem em ./Graficos e saem do bundle
+// recharts sob demanda: os gráficos vivem em ./Graficos e components/investimentos e saem do bundle
 // inicial. Skeleton com a mesma altura do container (evita CLS).
 const skel = () => <div className="w-full h-full rounded-xl bg-muted/40 animate-pulse" role="status" aria-label="Carregando gráfico" />;
-const GraficoPatrimonio   = dynamic(() => import('./Graficos').then(m => m.GraficoPatrimonio),   { ssr: false, loading: skel });
 // O MESMO donut da aba Categorias — fatia que destaca ao toque, leitura no
 // centro, `prefers-reduced-motion` respeitado. Um conserto lá vale aqui.
 const DonutClasses        = dynamic(() => import('@/components/relatorios/CategoryDonut'),        { ssr: false, loading: skel });
@@ -155,7 +156,7 @@ export default function InvestimentosClient({ phoneInicial, initialData }: { pho
   // Movimentações que o BANCO reporta (migration 139): aportes, resgates,
   // dividendos, JCP, come-cotas. Convivem com os aportes lançados à mão.
   const { data: movData } = useApi(ativo ? `inv:movimentos:${phone}` : null, () => api.investimentos.movimentos(phone));
-  const { data: patData,     mutate: mPat }  = useApi(ativo ? `inv:patrimonio:${phone}` : null, () => api.investimentos.patrimonio(phone), { fallbackData: initialData?.patrimonio });
+  const { data: patData,     mutate: mPat, error: erroPat, isValidating: recarregandoPat } = useApi(ativo ? `inv:patrimonio-total:${phone}` : null, () => api.investimentos.patrimonioTotal(phone), { portao: false, fallbackData: initialData?.patrimonio });
   const { data: resData,     mutate: mRes }  = useApi(ativo ? `inv:reserva:${phone}` : null,    () => api.investimentos.reserva(phone), { fallbackData: initialData?.reserva });
   const { data: caixData,    mutate: mCaix } = useApi(ativo ? `inv:caixinhas:${phone}` : null,  () => api.investimentos.caixinhas(phone), { fallbackData: initialData?.caixinhas });
 
@@ -187,7 +188,6 @@ export default function InvestimentosClient({ phoneInicial, initialData }: { pho
   // Proventos recebidos (dividendos, JCP, aluguéis, juros) — o card
   // "Dividendos" mostrava R$ 0,00 porque essa fonte nunca era lida.
   const totalProventos = (movData as any)?.totais?.provento || 0;
-  const patrimonio: any[] = (patData as any) ?? [];
   const reserva: any      = (resData as any) ?? { valorAtual: 0, gastoMedioMensal: 0, mesesObjetivo: 6, valorObjetivo: 0, percentual: 0, mesesCobertos: 0 };
   // Caixinhas do Open Finance. Esse dinheiro NÃO está no saldo da conta (a
   // Celcoin exclui reservas do `available_amount`), então ele vive num total
@@ -221,6 +221,26 @@ export default function InvestimentosClient({ phoneInicial, initialData }: { pho
       setFeedback(`Erro: ${e.message}`);
     } finally {
       setAtualizando(false);
+    }
+  }
+
+  const [exportando, setExportando] = useState(false);
+  const [falhaExportar, setFalhaExportar] = useState(false);
+  async function handleExportar() {
+    if (!phone || exportando) return;
+    setExportando(true);
+    setFalhaExportar(false);
+    setFeedback('');
+    try {
+      const r = await baixarInvestimentos(phone);
+      if (!r.cancelado) {
+        setFeedback(r.itens ? `✓ Planilha pronta, com ${r.itens} ${r.itens === 1 ? 'investimento' : 'investimentos'}.` : 'Ainda não há investimentos para exportar.');
+        setTimeout(() => setFeedback(''), 5000);
+      }
+    } catch {
+      setFalhaExportar(true);
+    } finally {
+      setExportando(false);
     }
   }
 
@@ -300,12 +320,22 @@ export default function InvestimentosClient({ phoneInicial, initialData }: { pho
                 {atualizando ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}
                 Atualizar cotações
               </button>
+              <button onClick={handleExportar} disabled={exportando} className="btn-outline px-3 py-2 text-sm gap-2">
+                {exportando ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
+                Exportar
+              </button>
               <button onClick={() => setNovoOpen(true)} className="btn btn-primary px-4 py-2.5 text-sm gap-2 shadow-glow-sm">
                 <Plus size={16} /> Novo investimento
               </button>
             </>
           }
         />
+
+        {falhaExportar && (
+          <div role="alert" className="rounded-xl p-3 bg-red-500/10 border border-red-500/25 text-sm text-foreground animate-fade-in">
+            Não consegui gerar a planilha agora. Tente de novo.
+          </div>
+        )}
 
         {feedback && (
           <div className="rounded-xl p-3 bg-primary/10 border border-primary/20 text-sm text-foreground animate-fade-in">
@@ -352,8 +382,9 @@ export default function InvestimentosClient({ phoneInicial, initialData }: { pho
 
         {/* TAB: RESUMO */}
         {!falhouInvs && tab === 'resumo' && (
-          <TabResumo totais={totais} distribuicao={distribuicao} patrimonio={patrimonio}
-                     totalCaixinhas={totalCaixinhas} qtdCaixinhas={caixinhas.length} proventos={totalProventos}
+          <TabResumo totais={totais} distribuicao={distribuicao}
+                     patrimonio={<PatrimonioTotal dados={patData} falhou={!!erroPat} tentando={recarregandoPat} onTentar={() => mPat()} onAbrir={setTab} />}
+                     proventos={totalProventos}
                      totalEmpresa={totalEmpresaVisivel}
                      onVerCaixinhas={() => setTab('caixinhas')} />
         )}
@@ -544,14 +575,13 @@ function PaywallPremium() {
 // ─────────────────────────────────────────────────────────────
 // TAB RESUMO
 // ─────────────────────────────────────────────────────────────
-function TabResumo({ totais, distribuicao, patrimonio, totalCaixinhas = 0, qtdCaixinhas = 0, proventos = 0, totalEmpresa = 0, onVerCaixinhas }: any) {
+function TabResumo({ totais, distribuicao, patrimonio, proventos = 0, totalEmpresa = 0, onVerCaixinhas }: any) {
   const fmt = useDinheiro({ entrada: 'ouZero' });
   // Aportado > 0 e lucro exatamente zero = todas as posições entraram com
   // aportado igual ao valor atual, ou seja, a Sora não conhece nenhum custo de
   // compra. Não é "rendeu zero", é "não dá pra calcular".
   const semRetornoTotal = totais.aportado > 0 && Math.abs(totais.lucro) < 0.005;
 
-  const [periodo, setPeriodo] = useState<'7' | '30' | '90' | '365' | 'all'>('30');
   // Tema escuro = 'black' (classe .dark). No claro o hero fica branco como os
   // demais cards; no escuro mantém o visual atual.
   const { resolvedTheme } = useTheme();
@@ -560,29 +590,14 @@ function TabResumo({ totais, distribuicao, patrimonio, totalCaixinhas = 0, qtdCa
     ? 'linear-gradient(135deg, #0a0a0a 0%, #18181b 50%, #0a0a0a 100%)'
     : 'linear-gradient(135deg, hsl(var(--bg-card)) 0%, hsl(var(--bg-subtle)) 100%)';
 
-  const patFiltrado = useMemo(() => {
-    if (!patrimonio?.length) return [];
-    // ⚠️ DESENHA `investido`, NÃO `patrimonio_total` (migration 140). O gráfico
-    // fica logo abaixo do card "Patrimônio total", que soma SÓ investimentos —
-    // plotar aqui a soma com o saldo das contas faria o número grande dizer uma
-    // coisa e a linha embaixo dele, outra.
-    // Ponto sem `investido` (as ~90 linhas gravadas antes da 140) é DESCARTADO,
-    // não zerado: um zero ali leria como "a carteira zerou naquele dia".
-    const base = patrimonio
-      .filter((p: any) => p.investido != null)
-      .map((p: any) => ({ ...p, valor: Number(p.investido) }));
-    if (periodo === 'all') return base;
-    const dias = parseInt(periodo, 10);
-    const corte = Date.now() - dias * 24 * 60 * 60 * 1000;
-    return base.filter((p: any) => new Date(p.data).getTime() >= corte);
-  }, [patrimonio, periodo]);
-
   return (
     <div className="space-y-5 animate-fade-in" style={{ animationDelay: '120ms' }}>
-      {/* Caixinhas do banco — atalho pra aba. Fica ACIMA do hero de propósito:
-          é dinheiro que o painel nunca mostrou (o banco o tira do saldo da
-          conta), então precisa ser encontrado. Só aparece quando existe. */}
-      {(qtdCaixinhas > 0 || totalEmpresa > 0) && (
+      {patrimonio}
+
+      {/* Reservas da EMPRESA que a pessoa pediu pra ver aqui: nunca entram no
+          patrimônio dela, então aparecem à parte. As pessoais já estão na linha
+          "Caixinhas" do cartão acima. */}
+      {totalEmpresa > 0 && (
         <button type="button" onClick={onVerCaixinhas}
                 className="w-full card rounded-2xl p-4 flex items-center gap-4 text-left transition-all hover:border-primary/40 active:scale-[0.995]"
                 style={{ minHeight: 44 }}>
@@ -591,17 +606,11 @@ function TabResumo({ totais, distribuicao, patrimonio, totalCaixinhas = 0, qtdCa
             <PiggyBank size={19} style={{ color: CAIXA_COR }} />
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">Guardado em caixinhas</p>
-            <p className="text-xl font-bold text-foreground tabular leading-tight">{fmt(totalCaixinhas)}</p>
+            <p className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">Reservas da empresa</p>
+            <p className="text-xl font-bold text-foreground tabular leading-tight">{fmt(totalEmpresa)}</p>
             <p className="text-xs text-muted-foreground mt-0.5">
-              {qtdCaixinhas === 1 ? '1 reserva no banco' : `${qtdCaixinhas} reservas no banco`} · fora do saldo da conta
+              Guardadas no banco. Não entram no seu patrimônio.
             </p>
-            {/* Reserva da empresa À VISTA: à parte, nunca somada ao número de cima. */}
-            {totalEmpresa > 0 && (
-              <p className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1">
-                <Building2 size={11} aria-hidden="true" /> + {fmt(totalEmpresa)} da empresa
-              </p>
-            )}
           </div>
           <ChevronRight size={18} className="text-muted-foreground shrink-0" />
         </button>
@@ -614,7 +623,7 @@ function TabResumo({ totais, distribuicao, patrimonio, totalCaixinhas = 0, qtdCa
              style={{ background: `radial-gradient(circle, ${BRAND} 0%, transparent 60%)` }} />
         <div className="relative grid lg:grid-cols-5 gap-6 items-center">
           <div className="lg:col-span-3">
-            <p className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground mb-1">Patrimônio total</p>
+            <p className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground mb-1">Total em investimentos</p>
             <p className="text-5xl sm:text-6xl font-bold text-foreground tabular tracking-tight leading-none">
               {fmt(totais.atual)}
             </p>
@@ -703,47 +712,6 @@ function TabResumo({ totais, distribuicao, patrimonio, totalCaixinhas = 0, qtdCa
               sub={proventos > 0 ? "dividendos, JCP e juros do banco" : undefined} subColor="#22c55e" />
       </div>
 
-      {/* Evolução */}
-      <div className="card rounded-3xl p-5 sm:p-6">
-        <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
-          <div>
-            <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-0.5">Evolução</p>
-            <p className="text-base font-bold text-foreground">Patrimônio</p>
-          </div>
-          <div className="inline-flex bg-muted/40 rounded-xl p-1 gap-0.5">
-            {([
-              { v: '7',   l: '7d'  }, { v: '30',  l: '30d' }, { v: '90',  l: '90d' },
-              { v: '365', l: '1a' }, { v: 'all', l: 'Tudo' },
-            ] as const).map(({ v, l }) => (
-              <button key={v} onClick={() => setPeriodo(v)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                  periodo === v ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
-                }`}>{l}</button>
-            ))}
-          </div>
-        </div>
-        <div className="h-64">
-          {patFiltrado.length > 1 ? (
-            <GraficoPatrimonio data={patFiltrado} />
-          ) : (
-            /* ⚠️ O TEXTO ANTIGO ERA FALSO: dizia "histórico será gerado
-               conforme você adicionar investimentos", como se dependesse de
-               cadastrar mais coisa. Não depende — o histórico é uma FOTO por
-               dia. Quem já tem a carteira cheia continuava lendo que precisava
-               adicionar algo, e nada acontecia. */
-            <div className="h-full flex flex-col items-center justify-center text-center px-6 gap-1.5">
-              <TrendingUp size={22} className="text-muted-foreground/50" />
-              <p className="text-sm font-semibold text-foreground">
-                {patFiltrado.length === 1 ? 'Primeiro ponto registrado' : 'Acompanhando a partir de agora'}
-              </p>
-              <p className="text-xs text-muted-foreground max-w-xs leading-relaxed">
-                A Sora fotografa sua carteira uma vez por dia. Em alguns dias esta linha mostra a
-                evolução — não precisa fazer nada.
-              </p>
-            </div>
-          )}
-        </div>
-      </div>
     </div>
   );
 }

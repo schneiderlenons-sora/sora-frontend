@@ -1346,6 +1346,22 @@ function SecaoDados() {
     setTimeout(() => setMensagem(null), 4500);
   }
 
+  const [exportandoInv, setExportandoInv] = useState(false);
+  async function exportarInvestimentos() {
+    if (!podeExportar) { flash('erro', 'Exportação de dados está disponível no plano Premium.'); return; }
+    if (!phone) { flash('erro', 'Vincule o WhatsApp primeiro.'); return; }
+    setExportandoInv(true);
+    try {
+      const { baixarInvestimentos } = await import('@/lib/baixar-arquivo');
+      const r = await baixarInvestimentos(phone);
+      if (!r.cancelado) flash(r.itens ? 'ok' : 'erro', r.itens ? 'Planilha de investimentos pronta.' : 'Você ainda não tem investimentos.');
+    } catch {
+      flash('erro', 'Não consegui gerar a planilha agora. Tente de novo.');
+    } finally {
+      setExportandoInv(false);
+    }
+  }
+
   async function exportar() {
     if (!podeExportar) { flash('erro', 'Exportação de dados está disponível no plano Premium.'); return; }
     if (!phone) { flash('erro', 'Vincule o WhatsApp primeiro.'); return; }
@@ -1365,13 +1381,8 @@ function SecaoDados() {
       const txs = Array.from(porId.values());
       if (txs.length === 0) { flash('erro', 'Você ainda não tem transações.'); return; }
 
-      const blob = new Blob([csvTransacoes(txs)], { type: 'text/csv;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `sora-transacoes-${new Date().toISOString().slice(0, 10)}.csv`;
-      a.click();
-      URL.revokeObjectURL(url);
+      const { baixarArquivo } = await import('@/lib/baixar-arquivo');
+      if (await baixarArquivo(csvTransacoes(txs), `sora-transacoes-${new Date().toISOString().slice(0, 10)}.csv`, 'text/csv;charset=utf-8') === 'cancelado') return;
       flash('ok', `${txs.length} transações exportadas.`);
     } catch (e: any) {
       flash('erro', e.message || 'Erro ao exportar.');
@@ -1382,7 +1393,7 @@ function SecaoDados() {
 
   return (
     <div className="space-y-4">
-      <Card titulo="Exportar meus dados" subtitulo="Baixe todas as suas transações em CSV">
+      <Card titulo="Exportar meus dados" subtitulo="Baixe suas transações e seus investimentos">
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div className="flex items-start gap-3">
             <div className="w-11 h-11 rounded-xl bg-blue-100 dark:bg-blue-950/40 flex items-center justify-center flex-shrink-0">
@@ -1390,7 +1401,7 @@ function SecaoDados() {
             </div>
             <div className="max-w-md">
               <p className="text-sm font-semibold text-foreground flex items-center gap-2">
-                Histórico completo em CSV
+                Transações (CSV)
                 {!podeExportar && (
                   <span className="text-[9px] uppercase tracking-wider font-bold bg-primary/15 text-primary px-1.5 py-0.5 rounded-full">Premium</span>
                 )}
@@ -1407,6 +1418,26 @@ function SecaoDados() {
                   className="btn btn-primary px-4 py-2 text-sm gap-2 shadow-glow-sm disabled:opacity-50 disabled:cursor-not-allowed">
             {exportando ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
             Baixar CSV
+          </button>
+        </div>
+
+        <div className="flex items-center justify-between gap-3 flex-wrap sm:flex-nowrap mt-4 pt-4" style={{ borderTop: '1px solid hsl(var(--border) / 0.6)' }}>
+          <div className="flex items-start gap-3">
+            <div className="w-11 h-11 rounded-xl bg-violet-100 dark:bg-violet-950/40 flex items-center justify-center flex-shrink-0">
+              <Download size={18} className="text-violet-600 dark:text-violet-400" />
+            </div>
+            <div className="max-w-md">
+              <p className="text-sm font-semibold text-foreground">Investimentos (Excel)</p>
+              <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
+                Carteira, aportes, resgates, rendimentos e a evolução do patrimônio, uma aba para cada. Abre no Excel e no Google Planilhas.
+              </p>
+            </div>
+          </div>
+          <button onClick={exportarInvestimentos} disabled={exportandoInv || !podeExportar}
+                  title={podeExportar ? '' : 'Disponível no plano Premium'}
+                  className="btn btn-primary flex-shrink-0 px-4 py-2 text-sm gap-2 shadow-glow-sm disabled:opacity-50 disabled:cursor-not-allowed">
+            {exportandoInv ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
+            Baixar planilha
           </button>
         </div>
       </Card>

@@ -116,6 +116,7 @@ sql/221_metas_vida.sql — metas de vida do Grow (hábito, peso, contagem). RODA
 sql/222_paginas.sql — Páginas no Drive. RODADA e testada em produção (12/12/2026). Sem ela a aba diz "ainda estão sendo liberadas".
 sql/223_subtarefas.sql — subtarefas de tarefa/compromisso e arquivos na tarefa. RODADA e testada em produção (12/12/2026). Sem ela a seção fica escondida.
 sql/227_despensa_quantidade.sql — despensa com quantidade (Heraldo). RODADA e testada em produção (14/12/2026). Sem ela a despensa fica como antes (Tem/Acabando/Acabou), sem erro.
+sql/228_patrimonio_partes.sql — partes do patrimônio por dia (em conta, caixinhas, reserva). **A RODAR** (14/12/2026). Sem ela o total de hoje aparece e o gráfico "Investimentos" funciona; o gráfico do total fica sem passado. Idempotente.
 sql/226_users_colunas_protegidas.sql — ⚠️ SEGURANÇA: o navegador só grava em `users` os 10 campos que as telas editam. Antes, uma pessoa logada trocava o próprio `plano`/`vitalicio` pela API do banco (medido em 13/12/2026 na conta de testes). RODADA e testada em produção (13/12/2026).
 sql/225_drive_espaco_extra.sql — espaço extra do Drive (colunas `drive_*` em users) e arquivo de até 50 MB no bucket. RODADA e testada em produção (13/12/2026). Sem ela, o Drive segue em 500 MB / 10 MB por arquivo e não oferece pacote.
 sql/224_divida_parcelas.sql — planilha de parcelas do banco na dívida (Breno, 13/12/2026). RODADA e testada em produção (13/12/2026). Sem ela, salvar a planilha responde 503 com aviso e o resto das dívidas segue igual.

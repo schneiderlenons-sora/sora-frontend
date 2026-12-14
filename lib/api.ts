@@ -868,6 +868,12 @@ export const api = {
       req<any>(`/api/investimentos/${phone}/distribuicao`),
     patrimonio: (phone: string) =>
       req<any[]>(`/api/investimentos/${phone}/patrimonio`),
+    /** Contas + caixinhas + investimentos de agora e um ponto por dia. */
+    patrimonioTotal: (phone: string) =>
+      req<import('./patrimonio').Patrimonio>(`/api/investimentos/${phone}/patrimonio-total`),
+    /** Tudo o que vai na planilha de investimentos (lib/exportar-investimentos.ts). */
+    exportar: (phone: string) =>
+      req<import('./exportar-investimentos').DadosExportacao>(`/api/investimentos/${phone}/exportar`),
     criar: (body: any) =>
       req('/api/investimentos', { method: 'POST', body: JSON.stringify(body) }),
     editar: (id: string, body: any) =>

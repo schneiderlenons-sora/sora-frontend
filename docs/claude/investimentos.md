@@ -296,3 +296,29 @@ que o sintoma que ele descreveu.
 - **Sem migration.** A quantidade informada vai na descrição do extrato
   ("Aporte: 1 cota de RADL3.SA"); o que precisa ser estruturado é a posição, e
   ela já tem coluna.
+
+## Patrimônio total e planilha de investimentos (14/12/2026)
+
+Pedido de quem avaliava o Premium. Cartão no topo de Investimentos > Resumo e
+botão "Exportar" (também em Configurações > Privacidade e Dados).
+
+- **Conta:** patrimônio = dinheiro em conta (mesma regra do dashboard: sem
+  cartão, sem conta "só da empresa", na moeda base) + caixinhas do banco +
+  investimentos. A reserva de emergência é uma FATIA dos investimentos, nunca
+  soma por cima. Faturas e dívidas não são descontadas (a tela diz).
+- **Fonte única:** `sora-backend/src/services/patrimonio.js` (tela, JOB 4 e sync
+  do OF usam a mesma soma). ⚠️ Antes o job da noite somava saldo de CARTÃO e o
+  sync não: 1.190 dias tinham dois pontos diferentes.
+- ⚠️ **Dia sem registro é `null`, nunca zero.** Sem a 228 o passado do total é
+  desconhecido; a 228 só preenche `em_conta` onde o valor é certo (cerca de 2/3
+  dos grupos). O resto começa hoje e a tela abre no gráfico "Investimentos".
+- Rotas: `GET /api/investimentos/:phone/patrimonio-total` e `/exportar`
+  (páginas de 1.000). Painel: `lib/patrimonio.ts`,
+  `components/investimentos/PatrimonioTotal.tsx`.
+- **Planilha:** `lib/exportar-investimentos.ts` (3 abas) sobre
+  `lib/xlsx-escrever.ts` (xlsx à mão, sem biblioteca). ⚠️ Texto entra como texto,
+  nunca como fórmula; investimento resgatado fica com resultado em branco (não é
+  prejuízo de 100%).
+- ⚠️ No app de iPhone o download de blob não funciona: `lib/baixar-arquivo.ts`
+  abre a folha de compartilhar (ainda não testado num aparelho).
+- Evals: `eval:patrimonio` nos dois repositórios.

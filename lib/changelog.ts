@@ -232,4 +232,10 @@ export const CHANGELOG: NovidadeEntry[] = [
     titulo: 'Despensa com quantidade',
     descricao: 'Em Casa, na aba Despensa, diga quantos você tem de cada item e dê baixa no "−" quando usar. Quando sobrar pouco, o item vai sozinho para a lista de compras, já com a quantidade que falta. Ao marcar como comprado, ela volta para a despensa. Pelo WhatsApp também: "usei 2 pastas de dente".',
   },
+  {
+    versao: '1.37',
+    data: '2026-12-14',
+    titulo: 'Patrimônio total e planilha de investimentos',
+    descricao: 'A aba Investimentos agora abre com o seu patrimônio total: dinheiro em conta, caixinhas, reserva de emergência e investimentos somados, com um gráfico de como ele evoluiu. E o botão "Exportar" baixa uma planilha de Excel com a carteira, os aportes, resgates e rendimentos e a evolução do patrimônio.',
+  },
 ];
