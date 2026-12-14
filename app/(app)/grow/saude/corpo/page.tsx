@@ -9,7 +9,7 @@ import SaudeNav from '../SaudeNav';
 import ModalMedida from '@/components/saude/ModalMedida';
 import HistoricoPeso from '@/components/saude/HistoricoPeso';
 import {
-  Ruler, Sparkles, Plus, Image as ImageIcon, TrendingDown, TrendingUp, Minus,
+  Ruler, Sparkles, Plus, TrendingDown, TrendingUp, Minus,
 } from 'lucide-react';
 import dynamic from 'next/dynamic';
 
@@ -228,26 +228,6 @@ export default function CorpoPage() {
           </div>
         </>
       )}
-
-      {/* FOTOS DE PROGRESSO (placeholder) */}
-      <div className="rounded-3xl border border-dashed border-border/60 p-6 sm:p-8 animate-fade-in bg-muted/10"
-           style={{ animationDelay: '300ms' }}>
-        <div className="flex items-center gap-2 mb-3">
-          <div className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
-          <p className="text-[10px] font-bold uppercase tracking-widest text-amber-600 dark:text-amber-400">Em construção</p>
-        </div>
-        <div className="flex flex-col sm:flex-row items-start gap-4">
-          <div className="w-12 h-12 rounded-2xl flex items-center justify-center flex-shrink-0 bg-primary/10 dark:bg-primary/15">
-            <ImageIcon size={22} className="text-primary dark:text-primary" />
-          </div>
-          <div>
-            <h3 className="text-base font-bold text-foreground">Fotos de progresso</h3>
-            <p className="text-sm text-muted-foreground mt-1 leading-relaxed max-w-lg">
-              Em breve: upload mensal de fotos (frente / lado / costas), galeria com swipe antes/depois e linha do tempo cinematográfica. Privacidade total — visíveis só por você.
-            </p>
-          </div>
-        </div>
-      </div>
 
       {modalOpen && phone && (
         <ModalMedida phone={phone} inicial={ultima} onClose={() => setModalOpen(false)} onSuccess={() => { carregar(); setModalOpen(false); }} />

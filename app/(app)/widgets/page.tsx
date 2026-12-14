@@ -36,7 +36,14 @@ const WIDGETS = [
   { icone: CalendarClock, nome: 'Próximas contas', texto: 'O que vence nos próximos 7 dias, com as atrasadas primeiro.' },
   { icone: CreditCard, nome: 'Cartão', texto: 'A fatura atual, quando fecha e quando vence.' },
   { icone: Zap, nome: 'Lançar rápido', texto: 'Gasto, receita, áudio ou foto direto no WhatsApp da Sora.' },
-  // Fases 3 e 4 (dez/2026): no Android desde os pacotes 16 e 17; no iPhone com a 1.3.0.
+];
+
+// Fases 3 e 4 (dez/2026): no Android desde os pacotes 16 e 17.
+// ⚠️ NO IPHONE SÓ DEPOIS DE O BUILD COM ELES ESTAR APROVADO. Esta tela já anunciou,
+// dentro do app em revisão, widgets que o build não tinha e que "chegariam na
+// próxima atualização" (10–13/12/2026, 3ª recusa pela 5.6). O app só pode falar
+// do que o build instalado tem.
+const WIDGETS_SO_ANDROID = [
   { icone: Sun, nome: 'Hoje', texto: 'Compromissos, tarefas e contas de hoje, como no resumo da manhã.' },
   { icone: ListChecks, nome: 'Hábitos', texto: 'Os hábitos de hoje. Toque para marcar como feito.' },
   { icone: Scale, nome: 'Mês em resumo', texto: 'Quanto entrou, quanto saiu e o saldo do mês.' },
@@ -216,7 +223,7 @@ export default function WidgetsPage() {
       <section className={cartao} style={fundo} aria-labelledby="quais">
         <h2 id="quais" className="text-sm font-semibold text-foreground">Os widgets</h2>
         <ul className="mt-3 grid gap-3 sm:grid-cols-2">
-          {WIDGETS.map(({ icone: Icone, nome, texto }) => (
+          {(ehIos ? WIDGETS : [...WIDGETS, ...WIDGETS_SO_ANDROID]).map(({ icone: Icone, nome, texto }) => (
             <li key={nome} className="flex gap-3">
               <span className="w-9 h-9 rounded-xl grid place-items-center flex-shrink-0" style={{ background: `${BRAND}24` }}>
                 <Icone size={18} style={{ color: '#1F7A45' }} aria-hidden="true" />
@@ -232,10 +239,11 @@ export default function WidgetsPage() {
           <EyeOff size={14} className="mt-0.5 flex-shrink-0" />
           Em cada widget dá pra esconder os valores: toque e segure nele e escolha editar.
         </p>
-        {/* ⚠️ Tirar quando a 1.3.0 do iPhone for aprovada (fases 3 e 4 vão nela). */}
-        <p className="mt-2 text-xs text-muted-foreground leading-relaxed">
-          No iPhone, Hoje, Hábitos, Mês em resumo e Meta chegam na próxima atualização do app.
-        </p>
+        {!ehIos && (
+          <p className="mt-2 text-xs text-muted-foreground leading-relaxed">
+            Hoje, Hábitos, Mês em resumo e Meta estão no app do Android.
+          </p>
+        )}
       </section>
     </div>
   );

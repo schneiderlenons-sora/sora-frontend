@@ -104,13 +104,13 @@ export default function RelatorioPage() {
         <Link href="/grow/saude/sintomas" className="inline-flex items-center gap-2 min-h-11 text-sm font-semibold text-muted-foreground hover:text-foreground"><ArrowLeft size={16} /> Voltar</Link>
         <header>
           <h1 className="text-3xl font-bold tracking-tight text-foreground">Relatório para a consulta</h1>
-          <p className="mt-1.5 text-[15px] text-muted-foreground">Escolha o que mostrar e salve em PDF ou imprima. A Sora não envia nada para ninguém.</p>
+          <p className="mt-1.5 text-[15px] text-muted-foreground">{ehIos ? 'Escolha o que mostrar.' : 'Escolha o que mostrar e salve em PDF ou imprima.'} A Sora não envia nada para ninguém.</p>
         </header>
         <Cartao className="space-y-5">
           <Opcoes rotulo="Período" opcoes={[[3, '3 meses'], [6, '6 meses'], [12, '12 meses']]} valor={[meses]} onChange={(v) => v[0] && setMeses(v[0] as number)} />
           <Opcoes varios rotulo="O que entra" opcoes={opcoes} valor={partes} onChange={setPartes} />
           {/* O app de iPhone não imprime (WebView): lá o botão não faria nada. */}
-          {ehIos ? <p className="text-sm text-muted-foreground">Para salvar em PDF, abra a Sora no navegador.</p>
+          {ehIos ? <p className="text-sm text-muted-foreground">Mostre o relatório abaixo na consulta.</p>
             : <Botao className="w-full sm:w-auto !min-h-12" onClick={() => window.print()}><Printer size={17} /> Salvar em PDF ou imprimir</Botao>}
         </Cartao>
       </div>

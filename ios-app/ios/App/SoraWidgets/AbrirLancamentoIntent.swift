@@ -17,7 +17,7 @@ import UIKit
 @available(iOS 16.0, *)
 struct AbrirLancamentoIntent: AppIntent {
     static var title: LocalizedStringResource = "Lançar na ForSora"
-    static var description = IntentDescription("Abre a conversa com a Sora no WhatsApp.")
+    static var description = IntentDescription("Abre a conversa com a ForSora no WhatsApp.")
     static var openAppWhenRun: Bool = true
     static var isDiscoverable: Bool = false
 

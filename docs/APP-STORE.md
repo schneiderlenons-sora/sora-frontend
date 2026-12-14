@@ -100,6 +100,7 @@ versão nova exige build com o mesmo número: `MARKETING_VERSION` em
 | 07/12/2026 | A API mostra a 1.2.0 (9) **RECUSADA de novo** (`REJECTED`, envio `UNRESOLVED_ISSUES`). O motivo só aparece na Central de Resolução: ler antes de qualquer reenvio. O texto "Novidades" da 1.2.0 foi atualizado pela API (Google Agenda, divisão, agenda, notas), sem reenviar |
 | 09/12/2026 | O motivo da recusa da 1.2.0 (9) é a **5.6 de novo** (recebida 07/12). O StoreKit não era a causa (ou não a única). Achado: a conta da revisão (vitalícia) via o **Open Finance**, anunciado na descrição, **trancado** → liberada na lista (`lib/open-finance-access.ts` + backend, e o limite do site igual ao do backend); **Ciclo e Pressão** deixaram de ser escondidos no app (`semIos` removido — esconder "até aprovar" é o que a 5.6 pune); a **descrição** passou a citar Saúde, Bem-estar, Metas de vida, Negócios, widgets e ChatGPT/Claude (a Saúde inteira não estava em lugar nenhum — regra 2.3.1, "recurso não documentado"); **notas** reescritas listando cada seção do menu e as 6 assinaturas paradas. Falta: o dono declarar dados de saúde na Privacidade do app, colar a resposta na Central de Resolução e reenviar o build 9 (o site muda sozinho, não precisa de build novo). |
 | 09/12/2026 | Saúde e Condicionamento físico já estavam declarados na Privacidade. Resposta colada pelo dono na Central de Resolução. **Build 9 REENVIADO** com as notas novas (`WAITING_FOR_REVIEW`). |
+| 13/12/2026 | **3ª recusa pela 5.6** (envio de 09/12, build 9), com o mesmo texto e sem dizer a função. A Apple não confirmou a causa. Varredura como o revisor (User-Agent do app + conta da revisão): (1) a aba Widgets listava 4 widgets que o build não tem e dizia "chegam na próxima atualização do app" (no ar desde 10/12, DURANTE a revisão); (2) Novidades dizia que Ciclo e Pressão ficam "no site" e que os widgets "chegam com a próxima atualização"; (3) o relatório de saúde mandava "abrir no navegador"; (4) as notas diziam listar tudo e não citavam **Sora Labs**, Wrapped, Novidades, Planos e Aparência; (5) ~25 publicações do site depois do envio. Corrigidos 1 a 3 e o cartão "em breve" de Saúde → Corpo. Estrutura que continua: `server.url` abre o site (função nova entra sem revisão), `SoraApp-iOS` muda telas, e conta grátis vê cadeado. **Não reenviar sem decidir isso com o dono** |
 
 Resposta enviada à Apple em 11/11/2026:
 ```
@@ -114,3 +115,10 @@ Best regards
 
 ⚠️ A recusa veio com aviso de **"Extended Review"**: reenviar sem mudar nada
 alonga as próximas análises e pode levar à remoção da conta de desenvolvedor.
+
+## ⚠️ Enquanto uma versão estiver em revisão
+
+- **Nada de função nova nas telas do app**: o app abre o site, e o revisor vê a mudança no meio da análise.
+- O app só fala do que o build instalado tem. Nunca "no site", "no navegador", "no Android" ou "na próxima atualização".
+- As notas citam **todo** item do menu, incluindo o seletor de painel (Negócios, Labs) e o que está "em breve".
+- Conferir com o User-Agent `SoraApp-iOS` e a conta da revisão antes de enviar.

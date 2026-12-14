@@ -960,7 +960,7 @@ export const COMANDOS: Comando[] = [
     id: 'grow-ciclo',
     titulo: 'Acompanhar o ciclo menstrual',
     exemplo: 'menstruei hoje',
-    descricao: 'Registra o início ou o fim da menstruação e responde quando a próxima deve chegar. Ative antes em **Saúde → Ciclo**, no site. Só você vê.',
+    descricao: 'Registra o início ou o fim da menstruação e responde quando a próxima deve chegar. Ative antes em **Saúde → Ciclo**. Só você vê.',
     variantes: ['minha menstruação acabou', 'quando vem minha menstruação?'],
     categoria: 'grow-saude',
     feature: 'grow_saude',

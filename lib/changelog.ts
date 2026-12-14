@@ -92,7 +92,7 @@ export const CHANGELOG: NovidadeEntry[] = [
     versao: '1.13',
     data: '2026-11-25',
     titulo: 'Widgets no celular',
-    descricao: 'Veja na tela inicial quanto está livre pra gastar, as próximas contas e a fatura do cartão, ou lance um gasto com um toque. Conecte o aparelho em Menu → Widgets. Não faz parte de todos os planos. No iPhone, chega com a próxima atualização do app.',
+    descricao: 'Veja na tela inicial quanto está livre pra gastar, as próximas contas e a fatura do cartão, ou lance um gasto com um toque. Conecte o aparelho em Menu → Widgets. Não faz parte de todos os planos.',
   },
   {
     versao: '1.14',
@@ -164,7 +164,7 @@ export const CHANGELOG: NovidadeEntry[] = [
     versao: '1.25',
     data: '2026-12-07',
     titulo: 'Saúde: sintomas, cuidados e ciclo menstrual',
-    descricao: 'Anote dores e crises e veja com que frequência voltam. Receba lembrete de vermífugo, exame, dentista e vacina. No site, acompanhe o ciclo menstrual com previsão da próxima menstruação. E leve tudo em PDF para a consulta. Nos planos Premium, Platinum e vitalício.',
+    descricao: 'Anote dores e crises e veja com que frequência voltam. Receba lembrete de vermífugo, exame, dentista e vacina. Acompanhe o ciclo menstrual com previsão da próxima menstruação. E leve tudo em PDF para a consulta. Nos planos Premium, Platinum e vitalício.',
   },
   {
     versao: '1.26',
@@ -176,7 +176,7 @@ export const CHANGELOG: NovidadeEntry[] = [
     versao: '1.27',
     data: '2026-12-08',
     titulo: 'Pressão arterial',
-    descricao: 'Em Saúde, no site, a aba Pressão guarda cada medida com hora e batimentos, mostra a média e o gráfico, e entra no PDF para a consulta. No WhatsApp, é só mandar "minha pressão tá 12 por 8". Nos planos Premium, Platinum e vitalício.',
+    descricao: 'Em Saúde, a aba Pressão guarda cada medida com hora e batimentos, mostra a média e o gráfico, e entra no PDF para a consulta. No WhatsApp, é só mandar "minha pressão tá 12 por 8". Nos planos Premium, Platinum e vitalício.',
   },
   {
     versao: '1.28',

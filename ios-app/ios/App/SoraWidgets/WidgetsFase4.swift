@@ -208,7 +208,7 @@ struct ControleLancarGasto: ControlWidget {
             }
         }
         .displayName("Lançar gasto")
-        .description("Abre a conversa com a Sora para lançar um gasto.")
+        .description("Abre a conversa com a ForSora para lançar um gasto.")
     }
 }
 
@@ -216,11 +216,11 @@ struct ControleMandarAudio: ControlWidget {
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: "com.forsora.app.controle.audio") {
             ControlWidgetButton(action: AbrirLancamentoIntent(acao: "audio")) {
-                Label("Áudio pra Sora", systemImage: "mic.fill")
+                Label("Áudio pra ForSora", systemImage: "mic.fill")
             }
         }
-        .displayName("Áudio pra Sora")
-        .description("Abre a conversa com a Sora para mandar um áudio.")
+        .displayName("Áudio pra ForSora")
+        .description("Abre a conversa com a ForSora para mandar um áudio.")
     }
 }
 
