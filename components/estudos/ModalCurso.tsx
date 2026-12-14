@@ -1,8 +1,12 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { api } from '@/lib/api';
-import { X, Loader2, Check, AlertCircle, GraduationCap, Trash2 } from 'lucide-react';
+import { useConfirmar } from '@/contexts/ConfirmContext';
+import { contar, palavras, problemaDe, totalDe, TIPOS_COM_MODULO, type ModuloNovo } from '@/lib/conteudo-curso';
+import MontarConteudo from './MontarConteudo';
+import { X, Loader2, Check, AlertCircle, ChevronDown, GraduationCap, Trash2 } from 'lucide-react';
 
 const TIPOS = [
   { v: 'faculdade', l: 'Faculdade',  icon: '🎓' },
@@ -26,11 +30,18 @@ interface Props {
   curso?:   any;
   tipoInicial?: string;
   onClose:  () => void;
-  onSuccess: () => void;
+  /** Curso novo: devolve o id, e se já nasceu com aulas. */
+  onSuccess: (novo?: { id: string; comAulas: boolean }) => void;
+  onExcluido?: () => void;
 }
 
-export default function ModalCurso({ phone, curso, tipoInicial, onClose, onSuccess }: Props) {
+export default function ModalCurso({ phone, curso, tipoInicial, onClose, onSuccess, onExcluido }: Props) {
   const ed = !!curso;
+  const confirmar = useConfirmar();
+  const [montando, setMontando]       = useState(false);
+  const [novos, setNovos]             = useState<ModuloNovo[]>([]);
+  // Já criado nesta janela: tentar de novo só completa, não cria outro igual.
+  const criado                        = useRef<string | null>(null);
   const [nome, setNome]               = useState(curso?.nome || '');
   const [tipo, setTipo]               = useState(curso?.tipo || tipoInicial || 'online');
   const [instituicao, setInstituicao] = useState(curso?.instituicao || '');
@@ -47,9 +58,15 @@ export default function ModalCurso({ phone, curso, tipoInicial, onClose, onSucce
   const [loading, setLoading]         = useState(false);
   const [erro, setErro]               = useState('');
 
+  const p = palavras(tipo);
+  const conteudo = curso?.conteudo || null;
+  const novo = totalDe(novos), temNovos = montando && novo.modulos + novo.aulas > 0;
+
   async function salvar() {
     setErro('');
     if (!nome.trim()) { setErro('Nome do curso obrigatório.'); return; }
+    const problema = temNovos && problemaDe(novos, tipo);
+    if (problema) { setErro(problema); return; }
     setLoading(true);
     try {
       const body: any = {
@@ -62,22 +79,32 @@ export default function ModalCurso({ phone, curso, tipoInicial, onClose, onSucce
         data_inicio: dataInicio || null,
         data_fim: dataFim || null,
         carga_horaria_h: cargaH ? parseInt(cargaH) : null,
-        progresso_pct: progresso ? parseFloat(progresso) : 0,
+        // Com aulas, o progresso é o delas.
+        ...(conteudo ? {} : { progresso_pct: Math.min(100, progresso ? parseFloat(progresso) : 0) }),
         url: url.trim() || null,
         observacao: observacao.trim() || null,
         status,
       };
-      if (ed) await api.estudos.cursos.editar(curso.id, body);
-      else    await api.estudos.cursos.criar(body);
-      onSuccess();
+      if (ed) { await api.estudos.cursos.editar(curso.id, body); onSuccess(); return; }
+      if (criado.current) await api.estudos.cursos.editar(criado.current, body);
+      else criado.current = (await api.estudos.cursos.criar(body)).id;
+      const id = criado.current!;
+      if (temNovos) {
+        try { await api.estudos.conteudo.criar(id, novos); }
+        catch (e: any) { setErro(`O curso foi criado, mas ${p.aula === 'aula' ? 'as aulas' : 'os tópicos'} ainda não: ${e.message}`); return; }
+      }
+      onSuccess({ id, comAulas: temNovos });
     } catch (e: any) { setErro(e.message); }
     finally { setLoading(false); }
   }
 
   async function deletar() {
-    if (!ed || !confirm(`Excluir "${curso.nome}"? Disciplinas serão desvinculadas mas mantidas.`)) return;
+    if (!ed) return;
+    const aulas = conteudo?.aulas ? `${contar(conteudo.aulas, p.aula, p.aulas)} ${conteudo.aulas === 1 ? 'sai' : 'saem'} junto. ` : '';
+    const fica = TIPOS_COM_MODULO.includes(curso.tipo) ? 'O tempo de estudo já registrado continua no histórico.' : 'As disciplinas e o tempo de estudo continuam.';
+    if (!(await confirmar({ titulo: `Excluir "${curso.nome}"?`, mensagem: aulas + fica, confirmar: 'Excluir', perigo: true }))) return;
     setLoading(true);
-    try { await api.estudos.cursos.deletar(curso.id, phone); onSuccess(); }
+    try { await api.estudos.cursos.deletar(curso.id, phone); (onExcluido || onSuccess)(); }
     catch (e: any) { setErro(e.message); }
     finally { setLoading(false); }
   }
@@ -90,8 +117,11 @@ export default function ModalCurso({ phone, curso, tipoInicial, onClose, onSucce
     outro: 'qualquer outro curso ou formação',
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center p-4" onClick={onClose}>
+  // Criou o curso e as aulas falharam: ele existe, então fechar atualiza a lista.
+  const fechar = () => (criado.current ? onSuccess({ id: criado.current, comAulas: false }) : onClose());
+
+  return createPortal(
+    <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center p-4" onClick={fechar}>
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
       <div className="relative w-full max-w-md bg-card rounded-3xl shadow-2xl overflow-hidden border border-border animate-fade-in max-h-[92vh] flex flex-col"
            onClick={e => e.stopPropagation()}>
@@ -103,7 +133,7 @@ export default function ModalCurso({ phone, curso, tipoInicial, onClose, onSucce
             </div>
             <h2 className="text-base font-bold text-foreground">{ed ? 'Editar curso' : 'Novo curso'}</h2>
           </div>
-          <button onClick={onClose} className="p-2 rounded-xl hover:bg-muted"><X size={18} /></button>
+          <button onClick={fechar} aria-label="Fechar" className="p-2 rounded-xl hover:bg-muted"><X size={18} /></button>
         </div>
 
         <div className="flex-1 min-h-0 overflow-y-auto p-6 space-y-4">
@@ -154,16 +184,35 @@ export default function ModalCurso({ phone, curso, tipoInicial, onClose, onSucce
           <div className="grid grid-cols-3 gap-3">
             <div className="col-span-2">
               <label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-1.5 block">Progresso (%)</label>
-              <input type="text" inputMode="numeric" value={progresso} onChange={e => setProgresso(e.target.value.replace(/[^\d]/g, ''))} placeholder="0" className="input tabular" />
-              <div className="mt-1 h-1.5 rounded-full bg-muted overflow-hidden">
-                <div className="h-full transition-all" style={{ width: `${Math.min(100, parseFloat(progresso) || 0)}%`, background: cor }} />
-              </div>
+              {conteudo || temNovos ? (
+                <p className="text-sm text-foreground leading-snug py-2">{conteudo ? <><strong className="tabular">{conteudo.pct}%</strong>, pel{p.aula === 'aula' ? 'as aulas marcadas' : 'os tópicos marcados'}</> : `Pel${p.aula === 'aula' ? 'as aulas que você marcar' : 'os tópicos que você marcar'}`}</p>
+              ) : (
+                <>
+                  <input type="text" inputMode="numeric" value={progresso} onChange={e => setProgresso(e.target.value.replace(/[^\d]/g, ''))} placeholder="0" className="input tabular" />
+                  <div className="mt-1 h-1.5 rounded-full bg-muted overflow-hidden">
+                    <div className="h-full transition-all" style={{ width: `${Math.min(100, parseFloat(progresso) || 0)}%`, background: cor }} />
+                  </div>
+                </>
+              )}
             </div>
             <div>
               <label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-1.5 block">Carga (h)</label>
               <input type="text" inputMode="numeric" value={cargaH} onChange={e => setCargaH(e.target.value.replace(/[^\d]/g, ''))} placeholder="40" className="input tabular text-center" />
             </div>
           </div>
+
+          {!ed && (
+            <div className="rounded-2xl" style={{ border: '1px solid hsl(var(--border) / 0.7)' }}>
+              <button type="button" aria-expanded={montando} onClick={() => setMontando(!montando)} className="w-full min-h-14 flex items-center gap-3 px-4 py-2.5 text-left">
+                <span className="flex-1 min-w-0">
+                  <span className="block text-sm font-bold text-foreground">{p.modulos.charAt(0).toUpperCase() + p.modulos.slice(1)} e {p.aulas}</span>
+                  <span className="block text-xs text-muted-foreground mt-0.5 leading-snug">Com a duração de cada {p.aula}. Se preferir, adicione depois.</span>
+                </span>
+                <ChevronDown size={18} className={`text-muted-foreground transition-transform ${montando ? 'rotate-180' : ''}`} aria-hidden />
+              </button>
+              {montando && <div className="px-4 pb-4"><MontarConteudo key={tipo === 'concurso' ? 'lista' : 'iguais'} tipo={tipo} onMudar={setNovos} /></div>}
+            </div>
+          )}
 
           <div>
             <label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-1.5 block">Cor</label>
@@ -217,7 +266,7 @@ export default function ModalCurso({ phone, curso, tipoInicial, onClose, onSucce
             </button>
           )}
           <div className="flex gap-2 ml-auto">
-            <button onClick={onClose} className="btn-ghost px-4 py-2 text-sm">Cancelar</button>
+            <button onClick={fechar} className="btn-ghost px-4 py-2 text-sm">Cancelar</button>
             <button onClick={salvar} disabled={loading}
                     className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-violet-600 text-white text-sm font-bold hover:bg-violet-700 disabled:opacity-50">
               {loading ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
@@ -226,6 +275,7 @@ export default function ModalCurso({ phone, curso, tipoInicial, onClose, onSucce
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

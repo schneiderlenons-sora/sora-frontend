@@ -5,6 +5,10 @@ import { useEffect, useState, useCallback, useMemo } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { api } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useConteudoCurso } from '@/lib/useConteudoCurso';
+import { resumir } from '@/lib/conteudo-curso';
 import EstudosNav from '../EstudosNav';
 import ModalCurso from '@/components/estudos/ModalCurso';
 import ModalDisciplina from '@/components/estudos/ModalDisciplina';
@@ -12,7 +16,7 @@ import ModalProva from '@/components/estudos/ModalProva';
 import ModalSessao from '@/components/estudos/ModalSessao';
 import {
   GraduationCap, Sparkles, Plus, Pencil, FileText, Calendar,
-  BookOpen, Clock, ChevronRight, Trophy, Play, Target,
+  BookOpen, Clock, ChevronRight, Trophy, Play, Target, ListChecks,
 } from 'lucide-react';
 
 const BRAND = 'hsl(var(--primary))';
@@ -22,12 +26,13 @@ const fmtData = (iso: string) => new Date(iso + 'T12:00:00').toLocaleDateString(
 
 function diasAte(iso: string) {
   const d = new Date(iso + 'T12:00:00');
-  const hoje = new Date(); hoje.setHours(0,0,0,0);
-  return Math.ceil((d.getTime() - hoje.getTime()) / 86400000);
+  const hoje = new Date(); hoje.setHours(12,0,0,0);
+  return Math.round((d.getTime() - hoje.getTime()) / 86400000);
 }
 
 export default function FaculdadePage() {
   const { phone } = useAuth();
+  const router = useRouter();
   const [cursoSel, setCursoSel]       = useState<string | null>(null);
   const [modalCurso, setModalCurso]   = useState(false);
   const [edCurso, setEdCurso]         = useState<any | null>(null);
@@ -46,7 +51,11 @@ export default function FaculdadePage() {
   const disciplinas: any[] = (dData as any) ?? [];
   const provas: any[]      = (pData as any) ?? [];
   const loading = fData === undefined;
-  const carregar = useCallback(() => Promise.all([mF(), mD(), mP()]), [mF, mD, mP]);
+  // Aulas de cada disciplina do curso aberto (migration 230).
+  const loja = useConteudoCurso(cursoSel, { portao: false });
+  const { recarregar: mA } = loja;
+  const aulas = loja.dados?.liberado ? loja.dados.aulas : [];
+  const carregar = useCallback(() => Promise.all([mF(), mD(), mP(), mA()]), [mF, mD, mP, mA]);
 
   // Seleciona o primeiro curso por padrão quando os dados chegam.
   useEffect(() => {
@@ -217,6 +226,9 @@ export default function FaculdadePage() {
                 <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Disciplinas</p>
                 <p className="text-base font-bold text-foreground">{discsDoCurso.length} cadastrada{discsDoCurso.length === 1 ? '' : 's'}</p>
               </div>
+              {curso && loja.dados?.liberado && discsDoCurso.length > 0 && (
+                <Link href={`/grow/estudos/cursos/${curso.id}`} className="ml-auto mr-1 min-h-11 px-3 inline-flex items-center gap-1.5 rounded-lg text-[13px] font-semibold text-violet-700 dark:text-violet-300 hover:bg-violet-500/10"><ListChecks size={15} aria-hidden /> Aulas</Link>
+              )}
               {curso && (
                 <button onClick={() => { setEdDisc(null); setModalDisc(true); }}
                         className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-primary/10 dark:bg-primary/15 text-primary dark:text-primary text-[11px] font-bold hover:bg-primary/10">
@@ -238,6 +250,7 @@ export default function FaculdadePage() {
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
                 {discsDoCurso.map(d => {
                   const stats = mediaPorDisc[d.id];
+                  const a = resumir(aulas.filter(x => x.disciplina_id === d.id));
                   const corMedia = stats && stats.media >= 7 ? '#22c55e' : stats && stats.media >= 5 ? '#f59e0b' : stats ? '#ef4444' : '#94a3b8';
                   return (
                     <button key={d.id} onClick={() => { setEdDisc(d); setModalDisc(true); }}
@@ -257,6 +270,7 @@ export default function FaculdadePage() {
                           ) : (
                             <p className="text-[10px] text-muted-foreground mt-0.5">sem notas ainda</p>
                           )}
+                          {a.aulas > 0 && <p className="text-[11px] text-muted-foreground mt-0.5 tabular">{a.feitas} de {a.aulas} aulas, {a.pct}%</p>}
                           {d.meta_minutos_semana && (
                             <p className="text-[10px] text-muted-foreground mt-0.5"><Target size={9} className="inline mr-0.5" /> meta {d.meta_minutos_semana}min/sem</p>
                           )}
@@ -305,7 +319,8 @@ export default function FaculdadePage() {
       )}
 
       {modalCurso && phone && (
-        <ModalCurso phone={phone} curso={edCurso} tipoInicial="faculdade" onClose={() => { setModalCurso(false); setEdCurso(null); }} onSuccess={() => { carregar(); setModalCurso(false); setEdCurso(null); }} />
+        <ModalCurso phone={phone} curso={edCurso} tipoInicial="faculdade" onClose={() => { setModalCurso(false); setEdCurso(null); }} onExcluido={() => { setCursoSel(null); mF(); mD(); setModalCurso(false); setEdCurso(null); }}
+                    onSuccess={(novo) => { carregar(); setModalCurso(false); setEdCurso(null); if (novo) setCursoSel(novo.id); if (novo?.comAulas) router.push(`/grow/estudos/cursos/${novo.id}`); }} />
       )}
       {modalDisc && phone && (
         <ModalDisciplina phone={phone} disciplina={edDisc} cursos={faculdades} cursoIdInicial={cursoSel || undefined} onClose={() => { setModalDisc(false); setEdDisc(null); }} onSuccess={() => { carregar(); setModalDisc(false); setEdDisc(null); }} />
@@ -314,7 +329,7 @@ export default function FaculdadePage() {
         <ModalProva phone={phone} prova={edProva} cursos={faculdades} disciplinas={discsDoCurso} cursoIdInicial={cursoSel || undefined} onClose={() => { setModalProva(false); setEdProva(null); }} onSuccess={() => { carregar(); setModalProva(false); setEdProva(null); }} />
       )}
       {modalSessao && phone && (
-        <ModalSessao phone={phone} disciplinas={discsDoCurso} cursos={faculdades} onClose={() => setModalSessao(false)} onSuccess={() => { carregar(); setModalSessao(false); }} />
+        <ModalSessao phone={phone} disciplinas={discsDoCurso} cursos={faculdades} cursoInicial={cursoSel} onClose={() => setModalSessao(false)} onSuccess={() => { carregar(); setModalSessao(false); }} />
       )}
     </div>
   );

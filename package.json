@@ -89,7 +89,8 @@
     "eval:divisao": "npx tsx lib/divisao.eval.mjs",
     "eval:agenda-movimentacoes": "npx tsx lib/agenda-movimentacoes.eval.mjs",
     "eval:planilha-parcelas": "npx tsx lib/planilha-parcelas.eval.mjs",
-    "eval:saldo-divida": "npx tsx lib/saldo-divida.eval.mjs"
+    "eval:saldo-divida": "npx tsx lib/saldo-divida.eval.mjs",
+    "eval:conteudo-curso": "npx tsx lib/conteudo-curso.eval.mjs"
   },
   "dependencies": {
     "@apple/app-store-server-library": "^3.1.0",

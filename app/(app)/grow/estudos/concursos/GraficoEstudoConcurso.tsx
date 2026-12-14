@@ -3,8 +3,8 @@
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
 
 // Isola o recharts do chunk da rota — ver a nota em saude/corpo/GraficoEvolucao.
-export default function GraficoEstudoConcurso({ data, cor, intervaloX }: {
-  data: any[]; cor: string; intervaloX: number;
+export default function GraficoEstudoConcurso({ data, cor }: {
+  data: any[]; cor: string;
 }) {
   return (
     <div className="h-48">
@@ -17,7 +17,7 @@ export default function GraficoEstudoConcurso({ data, cor, intervaloX }: {
             </linearGradient>
           </defs>
           <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
-          <XAxis dataKey="dia" stroke="hsl(var(--muted-foreground))" fontSize={9} tickLine={false} axisLine={false} interval={intervaloX} />
+          <XAxis dataKey="dia" stroke="hsl(var(--muted-foreground))" fontSize={9} tickLine={false} axisLine={false} interval="preserveStartEnd" minTickGap={18} />
           <YAxis stroke="hsl(var(--muted-foreground))" fontSize={10} tickLine={false} axisLine={false} width={36} />
           <Tooltip contentStyle={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 12, fontSize: 12 }}
                    formatter={(v: any) => [`${v} min`, 'Estudo']} />

@@ -685,3 +685,15 @@ Item com quantos tem em casa, − e +, "avisar quando sobrar" e "quero ter em ca
 - **WhatsApp:** `services/despensaComando.js` (leitura) + `handlers/despensa.js`, sem IA, ANTES do `interpretarRapido`. ⚠️ Frase sem a palavra "despensa" ("usei 2 pastas de dente") só vale se o item existe na despensa, e frase com cara de dinheiro nunca entra.
 - ⚠️ **"comprei 5 X pra despensa" soma na despensa**; sem a trava virava despesa de R$ 5,00 (achado no teste com o banco real). "comprei 50 DE arroz pra despensa" continua dinheiro. "o que está acabando" é resolvido por `ehVerDespensa`: antes a IA respondia contas a pagar.
 - Bug antigo corrigido junto: a página da Casa sempre abria em Compras (o efeito regravava a aba antes de ler a guardada).
+
+## Estudos: módulos e aulas (14/12/2026, sugestão do Heraldo)
+
+Pedido: ao registrar um curso ou concurso, cadastrar módulos e aulas com a duração e ver o progresso ao marcar. Migration **230** (`aulas_estudo`, `disciplinas.ordem`, `cursos.aulas_contam_tempo`).
+
+- **O módulo É a `disciplinas`** (o registro de estudo já usava). A tela chama de "módulo" em curso online/idioma/outro e de "disciplina" em concurso/faculdade; a aula vira "tópico" no concurso (`palavras(tipo)`). Aula sem módulo é permitida (`disciplina_id` null, `curso_id` preenchido).
+- Regras: backend `services/conteudoCurso.js` (`eval:conteudo-curso`), tela `lib/conteudo-curso.ts` (mesmo nome de eval, compara `resumir`/`ordenar` com o backend). Progresso pelo TEMPO se todas as aulas têm duração, senão pela quantidade; 100% só com tudo marcado. ⚠️ Curso com aula ignora `progresso_pct` do formulário: a coluna vira cópia do cálculo; sem aula, continua manual.
+- ⚠️ **Marcar UMA aula cria uma `sessoes_estudo`** (tipo aula, hoje, duração dela) e guarda em `sessao_id`; desmarcar apaga só essa. Desligável por curso ("Somar ao tempo de estudo"). **Marcar o módulo inteiro não soma tempo** (pra quem já estava no meio). Sessão registrada pelo modal com a aula escolhida marca com `registrar: false`, senão contaria em dobro.
+- Tela: `/grow/estudos/cursos/[id]` (todos os tipos; `components/estudos/ConteudoCurso.tsx` + `FolhasConteudo.tsx` + `MontarConteudo.tsx`). O cadastro do curso também aceita módulos e aulas. Concursos e Faculdade leem o mesmo `useConteudoCurso` e mostram 1/3 por disciplina.
+- `lerLista` entende lista colada da plataforma ("Seção 1: …", "0 / 3 | 12min", duração na linha de baixo em mm:ss), marcadores, recuo e "Português: crase; pontuação". Mexeu nela, rode o eval.
+- Excluir curso online leva os módulos junto; concurso/faculdade mantém a disciplina e leva os tópicos. O tempo registrado fica sempre.
+- Corrigido junto: PUT/DELETE de `/api/estudos/*` agora filtram por `user_id` (antes bastava o id); "hoje" em São Paulo nos gráficos e na sequência; "Estudar" num curso já vem ligado a ele; "Faltam N dias" contava um a mais; excluir usava `confirm()`, que não aparece no navegador do WhatsApp; módulos de curso online aparecem pelo nome do curso no resumo e em "minhas disciplinas".

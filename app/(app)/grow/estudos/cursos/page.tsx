@@ -2,15 +2,19 @@
 import SectionSkeleton from '@/components/ui/SectionSkeleton';
 
 import { useState, useCallback, useMemo } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { api } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
+import { useConfirmar, useAvisar } from '@/contexts/ConfirmContext';
+import { contar, fmtMin } from '@/lib/conteudo-curso';
 import EstudosNav from '../EstudosNav';
 import ModalCurso from '@/components/estudos/ModalCurso';
 import ModalSessao from '@/components/estudos/ModalSessao';
 import {
   BookOpen, Sparkles, Plus, ExternalLink, Clock, Play,
-  Pencil, Check, Pause,
+  Pencil, Check, Pause, ListChecks,
 } from 'lucide-react';
 
 const BRAND = 'hsl(var(--primary))';
@@ -29,16 +33,13 @@ const FILTROS = [
 
 // Cursos online + idioma + outro (não faculdade/concurso) consolidados.
 async function fetchCursos(phone: string) {
-  const [online, idioma, outro] = await Promise.all([
-    api.estudos.cursos.listar(phone, { tipo: 'online' }),
-    api.estudos.cursos.listar(phone, { tipo: 'idioma' }),
-    api.estudos.cursos.listar(phone, { tipo: 'outro' }),
-  ]);
-  return [...(online || []), ...(idioma || []), ...(outro || [])];
+  return (await api.estudos.cursos.listar(phone, { tipo: 'online,idioma,outro' })) || [];
 }
 
 export default function CursosPage() {
   const { phone } = useAuth();
+  const router = useRouter();
+  const confirmar = useConfirmar(), avisar = useAvisar();
   const [filtro, setFiltro]   = useState('todos');
   const [modalCurso, setModalCurso] = useState(false);
   const [edCurso, setEdCurso] = useState<any | null>(null);
@@ -68,14 +69,16 @@ export default function CursosPage() {
     try {
       await api.estudos.cursos.editar(c.id, { status: novoStatus });
       carregar();
-    } catch (e: any) { alert(e.message); }
+    } catch (e: any) { void avisar({ titulo: 'Não deu certo', mensagem: e.message }); }
   }
 
   async function marcarConcluido(c: any) {
+    const faltam = c.conteudo ? c.conteudo.aulas - c.conteudo.feitas : 0;
+    if (faltam && !(await confirmar({ titulo: `Concluir "${c.nome}"?`, mensagem: `${contar(faltam, 'aula ainda não foi marcada', 'aulas ainda não foram marcadas')}. Elas ficam como estão.`, confirmar: 'Concluir' }))) return;
     try {
       await api.estudos.cursos.editar(c.id, { status: 'concluido', progresso_pct: 100 });
       carregar();
-    } catch (e: any) { alert(e.message); }
+    } catch (e: any) { void avisar({ titulo: 'Não deu certo', mensagem: e.message }); }
   }
 
   if (loading) {
@@ -131,13 +134,13 @@ export default function CursosPage() {
       ) : (
         <>
           {/* FILTRO */}
-          <div className="inline-flex items-center gap-1 bg-muted/40 rounded-2xl p-1.5 animate-fade-in" style={{ animationDelay: '60ms' }}>
+          <div className="flex w-fit max-w-full overflow-x-auto scrollbar-none items-center gap-1 bg-muted/40 rounded-2xl p-1.5 animate-fade-in" style={{ animationDelay: '60ms' }}>
             {FILTROS.map(f => {
               const ativo = filtro === f.v;
               const count = f.v === 'todos' ? cursos.length : cursos.filter(c => c.status === f.v).length;
               return (
                 <button key={f.v} onClick={() => setFiltro(f.v)}
-                  className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-medium transition-all ${
+                  className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap transition-all ${
                     ativo ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
                   }`}>
                   {f.l}
@@ -171,14 +174,14 @@ export default function CursosPage() {
                     <div className="absolute top-0 left-0 right-0 h-1" style={{ background: c.cor || COR_CURSOS, opacity: pausado ? 0.4 : 1 }} />
 
                     <div className="flex items-start gap-3">
-                      <div className="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 text-2xl" style={{ background: `${c.cor || COR_CURSOS}1A` }}>
+                      <Link href={`/grow/estudos/cursos/${c.id}`} aria-hidden tabIndex={-1} className="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 text-2xl" style={{ background: `${c.cor || COR_CURSOS}1A` }}>
                         {c.icone || TIPO_ICONE[c.tipo] || '📚'}
-                      </div>
+                      </Link>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-start justify-between gap-2">
-                          <p className="text-sm font-bold text-foreground truncate flex-1">{c.nome}</p>
-                          <button onClick={() => { setEdCurso(c); setModalCurso(true); }} className="p-1 rounded hover:bg-muted opacity-0 group-hover:opacity-100 transition-opacity">
-                            <Pencil size={11} className="text-muted-foreground" />
+                          <Link href={`/grow/estudos/cursos/${c.id}`} className="text-sm font-bold text-foreground truncate flex-1 hover:underline underline-offset-2">{c.nome}</Link>
+                          <button onClick={() => { setEdCurso(c); setModalCurso(true); }} aria-label={`Editar ${c.nome}`} className="w-11 h-11 -mt-3 -mr-3 grid place-items-center rounded-xl hover:bg-muted flex-shrink-0">
+                            <Pencil size={13} className="text-muted-foreground" />
                           </button>
                         </div>
                         {c.instituicao && <p className="text-[11px] text-muted-foreground truncate">{c.instituicao}</p>}
@@ -189,7 +192,7 @@ export default function CursosPage() {
                     {!concluido && (
                       <div className="mt-3">
                         <div className="flex items-center justify-between mb-1">
-                          <span className="text-[10px] text-muted-foreground">Progresso</span>
+                          <span className="text-[11px] text-muted-foreground tabular">{c.conteudo ? `${c.conteudo.feitas} de ${contar(c.conteudo.aulas, 'aula', 'aulas')}${c.conteudo.min > c.conteudo.min_feitos ? `, faltam ${fmtMin(c.conteudo.min - c.conteudo.min_feitos)}` : ''}` : 'Progresso'}</span>
                           <span className="text-[11px] font-bold tabular" style={{ color: c.cor || COR_CURSOS }}>{Math.round(c.progresso_pct || 0)}%</span>
                         </div>
                         <div className="h-1.5 rounded-full bg-muted overflow-hidden">
@@ -197,6 +200,8 @@ export default function CursosPage() {
                         </div>
                       </div>
                     )}
+
+                    <Link href={`/grow/estudos/cursos/${c.id}`} className="mt-3 min-h-11 -mb-2 flex items-center gap-1.5 text-[13px] font-semibold text-violet-700 dark:text-violet-300 hover:underline underline-offset-2"><ListChecks size={15} aria-hidden /> {c.conteudo ? 'Ver módulos e aulas' : 'Adicionar módulos e aulas'}</Link>
 
                     {(c.carga_horaria_h || c.data_fim) && (
                       <div className="flex items-center gap-3 mt-3 text-[10px] text-muted-foreground tabular flex-wrap">
@@ -241,10 +246,10 @@ export default function CursosPage() {
       )}
 
       {modalCurso && phone && (
-        <ModalCurso phone={phone} curso={edCurso} tipoInicial="online" onClose={() => { setModalCurso(false); setEdCurso(null); }} onSuccess={() => { carregar(); setModalCurso(false); setEdCurso(null); }} />
+        <ModalCurso phone={phone} curso={edCurso} tipoInicial="online" onClose={() => { setModalCurso(false); setEdCurso(null); }} onSuccess={(novo) => { carregar(); setModalCurso(false); setEdCurso(null); if (novo?.comAulas) router.push(`/grow/estudos/cursos/${novo.id}`); }} />
       )}
       {modalSessao && phone && cursoSessao && (
-        <ModalSessao phone={phone} disciplinas={[]} cursos={[cursoSessao]} onClose={() => { setModalSessao(false); setCursoSessao(null); }} onSuccess={() => { carregar(); setModalSessao(false); setCursoSessao(null); }} />
+        <ModalSessao phone={phone} disciplinas={[]} cursos={[cursoSessao]} cursoInicial={cursoSessao.id} onClose={() => { setModalSessao(false); setCursoSessao(null); }} onSuccess={() => { carregar(); setModalSessao(false); setCursoSessao(null); }} />
       )}
     </div>
   );

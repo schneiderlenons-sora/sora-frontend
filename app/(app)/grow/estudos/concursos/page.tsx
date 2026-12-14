@@ -2,9 +2,15 @@
 import SectionSkeleton from '@/components/ui/SectionSkeleton';
 
 import { useEffect, useState, useCallback, useMemo } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { api } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
+import { useHoje } from '@/lib/useHoje';
+import { useConteudoCurso } from '@/lib/useConteudoCurso';
+import { contar, fmtMin as duracao, resumir, ultimosDias } from '@/lib/conteudo-curso';
+import { Barra } from '@/components/estudos/ConteudoCurso';
 import EstudosNav from '../EstudosNav';
 import ModalCurso from '@/components/estudos/ModalCurso';
 import ModalDisciplina from '@/components/estudos/ModalDisciplina';
@@ -12,7 +18,7 @@ import ModalSessao from '@/components/estudos/ModalSessao';
 import ModalProva from '@/components/estudos/ModalProva';
 import {
   Trophy, Sparkles, Plus, Flame, Clock, Calendar, Target,
-  Pencil, ChevronRight, FileText, BookOpen, Play, TrendingUp,
+  Pencil, ChevronRight, FileText, BookOpen, Play, TrendingUp, ListChecks,
 } from 'lucide-react';
 import dynamic from 'next/dynamic';
 
@@ -40,12 +46,14 @@ const fmtMin = (min: number) => {
 
 function diasAte(iso: string) {
   const d = new Date(iso + 'T12:00:00');
-  const hoje = new Date(); hoje.setHours(0,0,0,0);
-  return Math.ceil((d.getTime() - hoje.getTime()) / 86400000);
+  const hoje = new Date(); hoje.setHours(12,0,0,0);
+  return Math.round((d.getTime() - hoje.getTime()) / 86400000);
 }
 
 export default function ConcursosPage() {
   const { phone } = useAuth();
+  const router = useRouter();
+  const hoje = useHoje();
   const [concursoSel, setConcursoSel] = useState<string | null>(null);
   const [modalCurso, setModalCurso]   = useState(false);
   const [edCurso, setEdCurso]         = useState<any | null>(null);
@@ -65,7 +73,12 @@ export default function ConcursosPage() {
   const sessoes: any[]     = (sData as any) ?? [];
   const provas: any[]      = (pData as any) ?? [];
   const loading = cData === undefined;
-  const carregar = useCallback(() => Promise.all([mC(), mD(), mS(), mP()]), [mC, mD, mS, mP]);
+  // Tópicos de cada disciplina do concurso aberto (migration 230).
+  const loja = useConteudoCurso(concursoSel, { portao: false });
+  const { recarregar: mT } = loja;
+  const carregar = useCallback(() => Promise.all([mC(), mD(), mS(), mP(), mT()]), [mC, mD, mS, mP, mT]);
+  const topicos = loja.dados?.liberado ? loja.dados.aulas : [];
+  const edital = resumir(topicos);
 
   // Seleciona o concurso ativo por padrão quando os dados chegam.
   useEffect(() => {
@@ -88,16 +101,13 @@ export default function ConcursosPage() {
   const streak = useMemo(() => {
     const datas = new Set(sessoesConcurso.map(s => s.data));
     let s = 0;
-    const cur = new Date(); cur.setHours(0,0,0,0);
-    for (let i = 0; i < 365; i++) {
-      const d = new Date(cur); d.setDate(d.getDate() - i);
-      const iso = d.toISOString().slice(0, 10);
+    for (const iso of ultimosDias(hoje, 365).reverse()) {
       if (datas.has(iso)) s++;
-      else if (i === 0) continue;
+      else if (iso === hoje) continue;
       else break;
     }
     return s;
-  }, [sessoesConcurso]);
+  }, [sessoesConcurso, hoje]);
 
   // Total acumulado
   const totalMin = useMemo(() => sessoesConcurso.reduce((s, x) => s + (x.duracao_min || 0), 0), [sessoesConcurso]);
@@ -111,31 +121,23 @@ export default function ConcursosPage() {
   const heatmap365 = useMemo(() => {
     const map: Record<string, number> = {};
     sessoesConcurso.forEach(s => { map[s.data] = (map[s.data] || 0) + (s.duracao_min || 0); });
-    const arr: { data: string; min: number }[] = [];
-    for (let i = 364; i >= 0; i--) {
-      const d = new Date(); d.setDate(d.getDate() - i);
-      const iso = d.toISOString().slice(0, 10);
-      arr.push({ data: iso, min: map[iso] || 0 });
-    }
-    return arr;
-  }, [sessoesConcurso]);
+    return ultimosDias(hoje, 365).map(iso => ({ data: iso, min: map[iso] || 0 }));
+  }, [sessoesConcurso, hoje]);
 
   // Gráfico de período (7/30/90)
   const grafico = useMemo(() => {
     const arr: { dia: string; min: number }[] = [];
-    for (let i = periodo - 1; i >= 0; i--) {
-      const d = new Date(); d.setDate(d.getDate() - i);
-      const iso = d.toISOString().slice(0, 10);
+    for (const iso of ultimosDias(hoje, periodo)) {
       const total = sessoesConcurso.filter(s => s.data === iso).reduce((s, x) => s + (x.duracao_min || 0), 0);
       arr.push({
         dia: periodo === 7
-          ? d.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '')
+          ? new Date(iso + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '')
           : fmtData(iso),
         min: total,
       });
     }
     return arr;
-  }, [sessoesConcurso, periodo]);
+  }, [sessoesConcurso, periodo, hoje]);
 
   // Disciplinas do concurso com horas
   const disciplinasDoConcurso = useMemo(() => {
@@ -216,7 +218,7 @@ export default function ConcursosPage() {
           <div className="flex flex-wrap gap-2">
             {concurso && (
               <button onClick={() => { setEdCurso(concurso); setModalCurso(true); }}
-                      className="inline-flex items-center gap-2 px-3 py-2.5 rounded-2xl text-sm font-bold border border-border/60 bg-card/60 backdrop-blur-xl hover:border-primary/40">
+                      aria-label="Editar concurso" className="inline-flex items-center gap-2 px-3 py-2.5 rounded-2xl text-sm font-bold border border-border/60 bg-card/60 backdrop-blur-xl hover:border-primary/40">
                 <Pencil size={13} />
               </button>
             )}
@@ -332,7 +334,6 @@ export default function ConcursosPage() {
             <GraficoEstudoConcurso
                 data={grafico}
                 cor={COR_CONCURSO}
-                intervaloX={periodo === 90 ? 9 : periodo === 30 ? 3 : 0}
               />
           </div>
 
@@ -353,6 +354,17 @@ export default function ConcursosPage() {
                   </button>
                 )}
               </div>
+              {concurso && loja.dados?.liberado && (
+                <Link href={`/grow/estudos/cursos/${concurso.id}`} className="mb-3 flex items-center gap-3 min-h-14 px-3.5 py-3 rounded-xl bg-violet-500/10 hover:bg-violet-500/15 transition-colors">
+                  <ListChecks size={18} className="text-violet-700 dark:text-violet-300 flex-shrink-0" aria-hidden />
+                  <span className="flex-1 min-w-0">
+                    <span className="block text-sm font-bold text-foreground">{edital.aulas ? `${edital.pct}% do conteúdo estudado` : 'Dividir em tópicos'}</span>
+                    <span className="block text-xs text-muted-foreground tabular">{edital.aulas ? `${edital.feitas} de ${contar(edital.aulas, 'tópico', 'tópicos')}${edital.min > edital.min_feitos ? `, faltam ${duracao(edital.min - edital.min_feitos)}` : ''}` : 'Cole o edital e vá marcando o que já estudou'}</span>
+                    {edital.aulas > 0 && <span className="block mt-2"><Barra pct={edital.pct} cor="#7c3aed" /></span>}
+                  </span>
+                  <ChevronRight size={16} className="text-muted-foreground flex-shrink-0" aria-hidden />
+                </Link>
+              )}
               {disciplinasDoConcurso.length === 0 ? (
                 <div className="text-center py-6 text-xs text-muted-foreground">Nenhuma disciplina ainda.</div>
               ) : (
@@ -363,11 +375,12 @@ export default function ConcursosPage() {
                     .map(d => {
                       const maxMin = Math.max(...Object.values(horasPorDisc), 1);
                       const pct = (d.min / maxMin) * 100;
+                      const t = resumir(topicos.filter(a => a.disciplina_id === d.id));
                       return (
                         <div key={d.id} className="p-2.5 rounded-xl bg-muted/30 border border-border/40">
                           <div className="flex items-center gap-2 mb-1.5">
                             <span className="text-base">{d.icone || '📚'}</span>
-                            <p className="text-xs font-bold text-foreground flex-1 truncate">{d.nome}</p>
+                            <p className="text-xs font-bold text-foreground flex-1 truncate">{d.nome}{t.aulas > 0 && <span className="font-normal text-muted-foreground tabular"> {t.feitas}/{t.aulas}</span>}</p>
                             <p className="text-[11px] font-bold tabular" style={{ color: d.cor || BRAND }}>{fmtMin(d.min)}</p>
                           </div>
                           <div className="h-1.5 rounded-full bg-muted overflow-hidden">
@@ -413,13 +426,14 @@ export default function ConcursosPage() {
       )}
 
       {modalCurso && phone && (
-        <ModalCurso phone={phone} curso={edCurso} tipoInicial="concurso" onClose={() => { setModalCurso(false); setEdCurso(null); }} onSuccess={() => { carregar(); setModalCurso(false); setEdCurso(null); }} />
+        <ModalCurso phone={phone} curso={edCurso} tipoInicial="concurso" onClose={() => { setModalCurso(false); setEdCurso(null); }} onExcluido={() => { setConcursoSel(null); mC(); mD(); setModalCurso(false); setEdCurso(null); }}
+                    onSuccess={(novo) => { carregar(); setModalCurso(false); setEdCurso(null); if (novo) setConcursoSel(novo.id); if (novo?.comAulas) router.push(`/grow/estudos/cursos/${novo.id}`); }} />
       )}
       {modalDisc && phone && (
         <ModalDisciplina phone={phone} cursos={concursos} cursoIdInicial={concursoSel || undefined} onClose={() => setModalDisc(false)} onSuccess={() => { carregar(); setModalDisc(false); }} />
       )}
       {modalSessao && phone && (
-        <ModalSessao phone={phone} disciplinas={disciplinasDoConcurso} cursos={concursos} onClose={() => setModalSessao(false)} onSuccess={() => { carregar(); setModalSessao(false); }} />
+        <ModalSessao phone={phone} disciplinas={disciplinasDoConcurso} cursos={concursos} cursoInicial={concursoSel} onClose={() => setModalSessao(false)} onSuccess={() => { carregar(); setModalSessao(false); }} />
       )}
       {modalProva && phone && (
         <ModalProva phone={phone} cursos={concursos} disciplinas={disciplinasDoConcurso} cursoIdInicial={concursoSel || undefined} onClose={() => setModalProva(false)} onSuccess={() => { carregar(); setModalProva(false); }} />

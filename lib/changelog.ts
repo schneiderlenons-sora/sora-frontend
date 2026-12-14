@@ -250,4 +250,10 @@ export const CHANGELOG: NovidadeEntry[] = [
     titulo: 'Cartão desconectado pode ser usado manualmente',
     descricao: 'Desconectou o banco e quer continuar com o cartão na Sora? Em Cartão de crédito, toque em "Usar este cartão manualmente". O histórico continua, e a fatura passa a somar o que você importar ou lançar.',
   },
+  {
+    versao: '1.40',
+    data: '2026-12-14',
+    titulo: 'Módulos e aulas nos cursos e concursos',
+    descricao: 'Em Estudos, divida o curso em módulos e aulas (ou o concurso em disciplinas e tópicos), com a duração de cada uma. Dá pra criar várias de uma vez ou colar a lista pronta. Conforme você marca, a Sora mostra o progresso, quanto tempo falta e qual é a próxima aula.',
+  },
 ];

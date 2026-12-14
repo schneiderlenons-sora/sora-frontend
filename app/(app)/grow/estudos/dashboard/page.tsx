@@ -6,6 +6,8 @@ import { useAuth } from '@/contexts/AuthContext';
 import { api } from '@/lib/api';
 import SectionSkeleton from '@/components/ui/SectionSkeleton';
 import { useApi } from '@/lib/useApi';
+import { useHoje } from '@/lib/useHoje';
+import { contar, ultimosDias } from '@/lib/conteudo-curso';
 import EstudosNav from '../EstudosNav';
 import ModalSessao from '@/components/estudos/ModalSessao';
 import ModalProva from '@/components/estudos/ModalProva';
@@ -44,6 +46,7 @@ const TIPO_COR: any = {
 
 export default function EstudosDashboard() {
   const { phone, perfil } = useAuth();
+  const hoje = useHoje();
   const [modalSessao, setModalSessao] = useState(false);
   const [modalProva, setModalProva] = useState(false);
 
@@ -68,26 +71,18 @@ export default function EstudosDashboard() {
       map[l.data]  = (map[l.data]  || 0) + min;   // entra no total
       mapB[l.data] = (mapB[l.data] || 0) + min;   // linha separada
     });
-    const arr: { data: string; min: number; minBiblia: number }[] = [];
-    for (let i = 89; i >= 0; i--) {
-      const d = new Date(); d.setDate(d.getDate() - i);
-      const iso = d.toISOString().slice(0, 10);
-      arr.push({ data: iso, min: map[iso] || 0, minBiblia: mapB[iso] || 0 });
-    }
-    return arr;
-  }, [sessoes, leiturasBiblia]);
+    return ultimosDias(hoje, 90).map(iso => ({ data: iso, min: map[iso] || 0, minBiblia: mapB[iso] || 0 }));
+  }, [sessoes, leiturasBiblia, hoje]);
 
   // Gráfico 7 dias
   const grafico7d = useMemo(() => {
     const arr: { dia: string; min: number }[] = [];
-    for (let i = 6; i >= 0; i--) {
-      const d = new Date(); d.setDate(d.getDate() - i);
-      const iso = d.toISOString().slice(0, 10);
+    for (const iso of ultimosDias(hoje, 7)) {
       const total = sessoes.filter(s => s.data === iso).reduce((s, x) => s + (x.duracao_min || 0), 0);
-      arr.push({ dia: d.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', ''), min: total });
+      arr.push({ dia: new Date(iso + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', ''), min: total });
     }
     return arr;
-  }, [sessoes]);
+  }, [sessoes, hoje]);
 
   if (loading) {
     return <SectionSkeleton />;
@@ -181,7 +176,7 @@ export default function EstudosDashboard() {
           ) : (
             <div className="space-y-1.5 max-h-44 overflow-y-auto">
               {provas.slice(0, 6).map((p: any) => {
-                const dias = Math.ceil((new Date(p.data).getTime() - Date.now()) / 86400000);
+                const dias = Math.round((Date.parse(p.data) - Date.parse(hoje)) / 86400000);
                 const urgente = dias <= 3;
                 return (
                   <div key={p.id} className={`flex items-center gap-2 p-2 rounded-lg border ${urgente ? 'bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-900/60' : 'bg-muted/30 border-border/40'}`}>
@@ -212,7 +207,7 @@ export default function EstudosDashboard() {
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
             {cursosAtivos.slice(0, 6).map((c: any) => {
-              const link = c.tipo === 'concurso' ? '/grow/estudos/concursos' : c.tipo === 'faculdade' ? '/grow/estudos/faculdade' : '/grow/estudos/cursos';
+              const link = c.conteudo ? `/grow/estudos/cursos/${c.id}` : c.tipo === 'concurso' ? '/grow/estudos/concursos' : c.tipo === 'faculdade' ? '/grow/estudos/faculdade' : '/grow/estudos/cursos';
               return (
                 <Link key={c.id} href={link}
                       className="group rounded-2xl border border-border/40 backdrop-blur-xl p-4 hover:border-primary/40 dark:hover:border-primary hover:scale-[1.01] transition-all"
@@ -227,7 +222,7 @@ export default function EstudosDashboard() {
                       <div className="mt-2 h-1.5 rounded-full bg-muted overflow-hidden">
                         <div className="h-full transition-all" style={{ width: `${Math.min(100, c.progresso_pct || 0)}%`, background: c.cor || BRAND }} />
                       </div>
-                      <p className="text-[10px] tabular text-muted-foreground mt-1">{Math.round(c.progresso_pct || 0)}% concluído</p>
+                      <p className="text-[10px] tabular text-muted-foreground mt-1">{Math.round(c.progresso_pct || 0)}% concluído{c.conteudo ? `, ${c.conteudo.feitas} de ${c.tipo === 'concurso' ? contar(c.conteudo.aulas, 'tópico', 'tópicos') : contar(c.conteudo.aulas, 'aula', 'aulas')}` : ''}</p>
                     </div>
                   </div>
                 </Link>

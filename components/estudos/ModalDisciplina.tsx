@@ -1,7 +1,9 @@
 'use client';
 
 import { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { api } from '@/lib/api';
+import { useConfirmar } from '@/contexts/ConfirmContext';
 import { X, Loader2, Check, AlertCircle, BookOpen, Trash2 } from 'lucide-react';
 
 const ICONES = ['📚','📖','📐','📏','🔬','🧪','⚖️','💼','🏛️','🌐','🗣️','🧠','💻','🎨','🎵','⚙️'];
@@ -18,6 +20,7 @@ interface Props {
 
 export default function ModalDisciplina({ phone, disciplina, cursos, cursoIdInicial, onClose, onSuccess }: Props) {
   const ed = !!disciplina;
+  const confirmar = useConfirmar();
   const [nome, setNome]         = useState(disciplina?.nome || '');
   const [cursoId, setCursoId]   = useState(disciplina?.curso_id || cursoIdInicial || '');
   const [icone, setIcone]       = useState(disciplina?.icone || '📚');
@@ -52,14 +55,14 @@ export default function ModalDisciplina({ phone, disciplina, cursos, cursoIdInic
   }
 
   async function deletar() {
-    if (!ed || !confirm(`Excluir "${disciplina.nome}"? As sessões de estudo serão mantidas no histórico.`)) return;
+    if (!ed || !(await confirmar({ titulo: `Excluir "${disciplina.nome}"?`, mensagem: 'As aulas e os tópicos dela também saem. O tempo de estudo já registrado continua no histórico.', confirmar: 'Excluir', perigo: true }))) return;
     setLoading(true);
     try { await api.estudos.disciplinas.deletar(disciplina.id, phone); onSuccess(); }
     catch (e: any) { setErro(e.message); }
     finally { setLoading(false); }
   }
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center p-4" onClick={onClose}>
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
       <div className="relative w-full max-w-md bg-card rounded-3xl shadow-2xl overflow-hidden border border-border animate-fade-in max-h-[92vh] flex flex-col"
@@ -166,6 +169,7 @@ export default function ModalDisciplina({ phone, disciplina, cursos, cursoIdInic
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

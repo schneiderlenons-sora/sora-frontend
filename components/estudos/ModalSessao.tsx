@@ -1,7 +1,11 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { api } from '@/lib/api';
+import { useHoje } from '@/lib/useHoje';
+import { useConteudoCurso } from '@/lib/useConteudoCurso';
+import { agrupar, fmtMin, maiuscula, ordenar, palavras, type Aula } from '@/lib/conteudo-curso';
 import { X, Loader2, Check, AlertCircle, BookOpen, Play, Pause, Square, Clock } from 'lucide-react';
 
 const TIPOS = [
@@ -19,16 +23,20 @@ interface Props {
   phone:        string;
   disciplinas:  any[];
   cursos:       any[];
+  cursoInicial?: string | null;
+  /** Veio de "Estudar" numa aula: o timer já começa com a duração dela. */
+  aulaInicial?: Aula | null;
   onClose:      () => void;
   onSuccess:    () => void;
 }
 
-export default function ModalSessao({ phone, disciplinas, cursos, onClose, onSuccess }: Props) {
+export default function ModalSessao({ phone, disciplinas, cursos, cursoInicial, aulaInicial, onClose, onSuccess }: Props) {
+  const hoje = useHoje();
   const [aba, setAba] = useState<'pomodoro' | 'manual'>('pomodoro');
 
   // Pomodoro
-  const [duracaoSeg, setDuracaoSeg] = useState(25 * 60);
-  const [restante, setRestante]     = useState(25 * 60);
+  const [duracaoSeg, setDuracaoSeg] = useState((aulaInicial?.duracao_min || 25) * 60);
+  const [restante, setRestante]     = useState((aulaInicial?.duracao_min || 25) * 60);
   const [rodando, setRodando]       = useState(false);
   const interval = useRef<any>(null);
 
@@ -54,16 +62,45 @@ export default function ModalSessao({ phone, disciplinas, cursos, onClose, onSuc
   }
 
   // Manual
-  const [duracaoManual, setDuracaoManual] = useState('60');
-  const [disciplinaId, setDisciplinaId]   = useState<string>('');
-  const [cursoId, setCursoId]             = useState<string>('');
-  const [tipo, setTipo]                   = useState('estudo');
+  const [duracaoManual, setDuracaoManual] = useState(String(aulaInicial?.duracao_min || 60));
+  const [disciplinaId, setDisciplinaId]   = useState<string>(aulaInicial?.disciplina_id || '');
+  const [cursoId, setCursoId]             = useState<string>(cursoInicial || (cursos.length === 1 ? cursos[0].id : ''));
+  const [aulaId, setAulaId]               = useState<string>(aulaInicial?.id || '');
+  const [concluir, setConcluir]           = useState(true);
+  const [tipo, setTipo]                   = useState(aulaInicial ? 'aula' : 'estudo');
   const [tema, setTema]                   = useState('');
   const [observacao, setObservacao]       = useState('');
   const [produtividade, setProdutividade] = useState(0);
-  const [data, setData]                   = useState(new Date().toISOString().slice(0, 10));
+  const [data, setData]                   = useState(hoje);
   const [loading, setLoading]             = useState(false);
   const [erro, setErro]                   = useState('');
+
+  // Módulos e aulas do curso escolhido (o de sempre, se ele não tiver).
+  const loja   = useConteudoCurso(cursoId || null, { portao: false });
+  const curso  = cursos.find(c => c.id === cursoId) || null;
+  const p      = palavras(curso?.tipo);
+  const modulos = loja.dados ? ordenar(loja.dados.modulos) : disciplinas.filter(d => d.curso_id === cursoId);
+  const grupos = loja.dados ? agrupar(loja.dados.modulos, loja.dados.aulas) : [];
+  const aula   = loja.dados?.aulas.find(a => a.id === aulaId) || null;
+  // Sem curso escolhido: as disciplinas por curso, e as soltas primeiro.
+  const cursoDe = (d: any) => cursos.find(c => c.id === d.curso_id) || d.cursos || null;
+  const porCurso = new Map<string, any[]>();
+  if (!cursoId) for (const d of disciplinas) { const nome = cursoDe(d)?.nome || ''; porCurso.set(nome, [...(porCurso.get(nome) || []), d]); }
+  const listaDisc = cursoId ? modulos : disciplinas;
+  const opcao = (d: any) => <option key={d.id} value={d.id}>{d.icone || '📚'} {d.nome}</option>;
+
+  function escolherCurso(id: string) {
+    setCursoId(id); setAulaId('');
+    if (id && !disciplinas.some(d => d.id === disciplinaId && d.curso_id === id)) setDisciplinaId('');
+  }
+  function escolherAula(id: string) {
+    setAulaId(id);
+    const a = loja.dados?.aulas.find(x => x.id === id);
+    if (!a) return;
+    setDisciplinaId(a.disciplina_id || ''); setTipo('aula');
+    // O tempo do timer vale mais que o da aula.
+    if (a.duracao_min && restante === duracaoSeg) setDuracaoManual(String(a.duracao_min));
+  }
 
   async function salvar() {
     setErro('');
@@ -75,10 +112,13 @@ export default function ModalSessao({ phone, disciplinas, cursos, onClose, onSuc
         phone, duracao_min: dur, data, tipo,
         disciplina_id: disciplinaId || null,
         curso_id: cursoId || null,
-        tema: tema.trim() || null,
+        tema: tema.trim() || aula?.titulo || null,
         observacao: observacao.trim() || null,
         produtividade: produtividade || null,
       });
+      // O tempo acabou de ser registrado aqui: marcar a aula não soma de novo.
+      // Falhou ao marcar? A sessão já está salva, então não volta como erro.
+      if (aula && concluir && !aula.concluida_em) await loja.concluir(aula, true, hoje, false).catch(() => {});
       onSuccess();
     } catch (e: any) { setErro(e.message); }
     finally { setLoading(false); }
@@ -88,7 +128,7 @@ export default function ModalSessao({ phone, disciplinas, cursos, onClose, onSuc
   const segRest = restante % 60;
   const progresso = ((duracaoSeg - restante) / duracaoSeg) * 100;
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center p-4" onClick={onClose}>
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
       <div className="relative w-full max-w-md bg-card rounded-3xl shadow-2xl overflow-hidden border border-border animate-fade-in max-h-[92vh] flex flex-col"
@@ -179,25 +219,48 @@ export default function ModalSessao({ phone, disciplinas, cursos, onClose, onSuc
                 </div>
                 <div>
                   <label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-1.5 block">Data</label>
-                  <input type="date" value={data} onChange={e => setData(e.target.value)} max={new Date().toISOString().slice(0,10)} className="input" />
+                  <input type="date" value={data} onChange={e => setData(e.target.value)} max={hoje} className="input" />
                 </div>
-              </div>
-
-              <div>
-                <label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-1.5 block">Disciplina</label>
-                <select value={disciplinaId} onChange={e => setDisciplinaId(e.target.value)} className="input">
-                  <option value="">— Sem disciplina específica —</option>
-                  {disciplinas.map(d => <option key={d.id} value={d.id}>{d.icone || '📚'} {d.nome}</option>)}
-                </select>
               </div>
 
               {cursos.length > 0 && (
                 <div>
                   <label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-1.5 block">Curso</label>
-                  <select value={cursoId} onChange={e => setCursoId(e.target.value)} className="input">
+                  <select value={cursoId} onChange={e => escolherCurso(e.target.value)} aria-label="Curso" className="input">
                     <option value="">— Sem curso vinculado —</option>
                     {cursos.map(c => <option key={c.id} value={c.id}>{c.icone || '🎓'} {c.nome}</option>)}
                   </select>
+                </div>
+              )}
+
+              {listaDisc.length > 0 && (
+                <div>
+                  <label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-1.5 block">{cursoId ? maiuscula(p.modulo) : 'Disciplina'}</label>
+                  <select value={disciplinaId} onChange={e => { setDisciplinaId(e.target.value); setAulaId(''); }} aria-label={cursoId ? maiuscula(p.modulo) : 'Disciplina'} className="input">
+                    <option value="">— {cursoId && p.modulo === 'módulo' ? 'Sem módulo específico' : 'Sem disciplina específica'} —</option>
+                    {cursoId ? modulos.map(opcao) : [...porCurso].sort((a, b) => a[0].localeCompare(b[0])).map(([nome, l]) => (nome
+                      ? <optgroup key={nome} label={nome}>{ordenar(l as any[]).map(opcao)}</optgroup>
+                      : (l as any[]).map(opcao)))}
+                  </select>
+                </div>
+              )}
+
+              {!!loja.dados?.aulas.length && (
+                <div>
+                  <label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-1.5 block">{maiuscula(p.aula)}</label>
+                  <select value={aulaId} onChange={e => escolherAula(e.target.value)} aria-label={maiuscula(p.aula)} className="input">
+                    <option value="">— {p.aula === 'aula' ? 'Nenhuma aula específica' : 'Nenhum tópico específico'} —</option>
+                    {grupos.filter(g => !disciplinaId || g.modulo?.id === disciplinaId).map(g => {
+                      const faltam = g.aulas.filter(a => !a.concluida_em || a.id === aulaId);
+                      return faltam.length ? <optgroup key={g.modulo?.id || 'soltas'} label={g.modulo?.nome || `Sem ${p.modulo}`}>{faltam.map(a => <option key={a.id} value={a.id}>{a.titulo}{a.duracao_min ? ` (${fmtMin(a.duracao_min)})` : ''}</option>)}</optgroup> : null;
+                    })}
+                  </select>
+                  {aula && !aula.concluida_em && (
+                    <label className="mt-2 flex items-center gap-2.5 min-h-11 text-sm text-foreground cursor-pointer">
+                      <input type="checkbox" checked={concluir} onChange={e => setConcluir(e.target.checked)} className="w-5 h-5 accent-violet-600" />
+                      Marcar {p.aula === 'aula' ? 'a aula' : 'o tópico'} como {p.feita}
+                    </label>
+                  )}
                 </div>
               )}
 
@@ -260,6 +323,7 @@ export default function ModalSessao({ phone, disciplinas, cursos, onClose, onSuc
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

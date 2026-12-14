@@ -1,4 +1,5 @@
 import type { AnexoAgenda } from '@/components/agenda/AnexosCompromisso';
+import type { Aula, Modulo, ModuloNovo, Resumo } from './conteudo-curso';
 import type { Bloco, Pagina, PaginaItem } from '@/lib/paginas';
 import type { DonoSub, Rascunho, Subtarefa } from '@/lib/subtarefas';
 import type { Mudada, ResultadoDesfazer, ResultadoLote } from '@/lib/tarefasLote';
@@ -267,6 +268,8 @@ export type FaturaAtrasada = {
 };
 
 // ── USUÁRIO ──────────────────────────────────────────────────────
+export type ConteudoDoCurso = { liberado: boolean; curso: any; modulos: Modulo[]; aulas: Aula[] };
+
 export const api = {
   user: {
     get: (phone: string) =>
@@ -1524,6 +1527,17 @@ export const api = {
       criar:   (body: any) => req<any>('/api/estudos/disciplinas', { method: 'POST', body: JSON.stringify(body) }),
       editar:  (id: string, body: any) => req<any>(`/api/estudos/disciplinas/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
       deletar: (id: string, phone: string) => req(`/api/estudos/disciplinas/${id}`, { method: 'DELETE', body: JSON.stringify({ phone }) }),
+    },
+
+    // Módulos e aulas do curso (migration 230). Quem escreve devolve o curso inteiro.
+    conteudo: {
+      ler:     (cursoId: string) => req<ConteudoDoCurso>(`/api/estudos/conteudo/${cursoId}`),
+      criar:   (curso_id: string, modulos: ModuloNovo[]) => req<ConteudoDoCurso>('/api/estudos/conteudo', { method: 'POST', body: JSON.stringify({ curso_id, modulos }) }),
+      mover:   (body: { curso_id: string; tipo: 'modulo' | 'aula'; id: string; passo: 1 | -1 }) => req<ConteudoDoCurso>('/api/estudos/conteudo/mover', { method: 'POST', body: JSON.stringify(body) }),
+      concluirModulo: (body: { curso_id: string; disciplina_id: string | null; concluida: boolean }) => req<ConteudoDoCurso>('/api/estudos/conteudo/concluir-modulo', { method: 'POST', body: JSON.stringify(body) }),
+      editarAula: (id: string, body: { titulo?: string; duracao_min?: number | null; disciplina_id?: string | null }) => req<ConteudoDoCurso>(`/api/estudos/aulas/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+      apagarAula: (id: string) => req<ConteudoDoCurso>(`/api/estudos/aulas/${id}`, { method: 'DELETE' }),
+      concluirAula: (id: string, concluida: boolean, registrar = true) => req<{ aula: Aula; resumo: Resumo | null; registrou: boolean }>(`/api/estudos/aulas/${id}/concluir`, { method: 'POST', body: JSON.stringify({ concluida, registrar }) }),
     },
 
     provas: {
