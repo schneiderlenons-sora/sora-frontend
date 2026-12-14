@@ -28,7 +28,7 @@ export type AssinaturaResumo = {
   status: string;
   /** Unix, em segundos (o `created` do Stripe). */
   criadaEm: number;
-  /** Assinatura da conexão de Open Finance (add-on), não de plano. */
+  /** Add-on (conexão de Open Finance ou espaço do Drive), não de plano. */
   addon: boolean;
   /** Já marcada pra cancelar no fim do período. */
   cancelaNoFim?: boolean | null;

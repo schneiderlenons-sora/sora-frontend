@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import Stripe from 'stripe';
 import { stripe, priceIdToPlano, priceIdToIntervalo } from '@/lib/stripe';
 import { ehAddonConexao, gravarConexoesPagas, encerrarConexaoCancelada } from '@/lib/conexao-of-stripe';
+import { ehAssinaturaDoDrive } from '@/lib/espaco-drive';
+import { sincronizarEspacoDrive, encerrarDriveSemPlano } from '@/lib/espaco-drive-stripe';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import { sendCAPIEvent } from '@/lib/facebook-capi';
 import { sendTikTokEvent } from '@/lib/tiktok-events-api';
@@ -91,6 +93,12 @@ async function handleCheckoutCompleted(session: Stripe.Checkout.Session) {
     } catch (e) {
       console.error('[stripe/webhook] add-on conexão:', e instanceof Error ? e.message : e);
     }
+    return;
+  }
+
+  // Espaço extra do Drive: idem, não mexe em plano. Falhou → 500 e o Stripe repete.
+  if (userId && session.metadata?.tipo === 'espaco_drive') {
+    await sincronizarEspacoDrive(userId, session.customer as string | null);
     return;
   }
 
@@ -272,6 +280,7 @@ async function handleSubscriptionUpdated(sub: Stripe.Subscription) {
   // Tenta pelo metadata da subscription (mais confiável)
   const userId = sub.metadata?.supabase_user_id;
   if (userId) {
+    if (ehAssinaturaDoDrive(sub)) { await sincronizarEspacoDrive(userId, sub.customer as string); return; }
     if (ehAddonConexao(sub)) { await gravarConexoesPagas(userId, sub); return; }
     await updateUserFromSub(userId, sub);
     return;
@@ -283,6 +292,7 @@ async function handleSubscriptionUpdated(sub: Stripe.Subscription) {
     .eq('stripe_customer_id', sub.customer as string)
     .single();
   if (!data) return;
+  if (ehAssinaturaDoDrive(sub)) { await sincronizarEspacoDrive(data.id, sub.customer as string); return; }
   if (ehAddonConexao(sub)) { await gravarConexoesPagas(data.id, sub); return; }
   await updateUserFromSub(data.id, sub);
 }
@@ -301,6 +311,7 @@ async function handleSubscriptionDeleted(sub: Stripe.Subscription) {
   // rebaixar quem paga Premium. E ⚠️ NÃO zera cegamente: o ANUAL pré-pago mantém
   // o que já foi pago até o fim do período (bug davidson/gilberto). Mensal zera.
   if (ehAddonConexao(sub)) { await encerrarConexaoCancelada(targetId, sub); return; }
+  if (ehAssinaturaDoDrive(sub)) { await sincronizarEspacoDrive(targetId, sub.customer as string); return; }
 
   // BLINDAGEM: vitalício nunca é rebaixado — só desvincula a assinatura antiga.
   if (await ehVitalicio(targetId)) {
@@ -313,6 +324,9 @@ async function handleSubscriptionDeleted(sub: Stripe.Subscription) {
     stripe_subscription_id: null,
     plano_valido_ate: null,
   }).eq('id', targetId);
+
+  // Sem plano o Drive não abre: o espaço extra não pode seguir cobrando.
+  await encerrarDriveSemPlano(sub.customer as string);
 }
 
 async function updateUserFromSub(userId: string, sub: Stripe.Subscription) {

@@ -53,6 +53,7 @@ type Overview = {
   // divergirem é sinal de cliente pagando por algo que não está usando.
   ofUsuarios?: number; ofConexoesPagas?: number; ofMensais?: number; ofAnuais?: number;
   ofMrr?: number; ofReceitaAnual?: number;
+  driveClientes?: number; driveMrr?: number; driveAnuais?: number; driveReceitaAnual?: number;
   ofConectados?: number; ofGrupos?: number; ofComProblema?: number;
   ofGruposFranquia?: number; ofGruposPagando?: number; ofPagandoSemUsar?: number;
   // Dispositivo (migration 161): Android × Apple × desktop × sem dado ainda.
@@ -496,6 +497,11 @@ export default function AdminPage() {
                   : ''}
                 onClick={() => { setTab('users'); setFilter('open_finance'); }} destaque
                 alerta={!!ov && (ov.ofPagandoSemUsar ?? 0) > 0} />
+          {!!ov?.driveClientes && (
+            <Stat label="Espaço do Drive" value={money(ov.driveMrr ?? 0)}
+                  hint={`${ov.driveClientes} ${ov.driveClientes === 1 ? 'cliente' : 'clientes'}${ov.driveAnuais ? ` · ${ov.driveAnuais} anuais (${money(ov.driveReceitaAnual ?? 0)}/ano) fora` : ''}`}
+                  destaque />
+          )}
           {/* Sem `alerta`: banco parado já aparece na faixa de cima, e o 73 em
               vermelho lia como "número errado". */}
           <Stat label="Bancos conectados" value={ov?.ofConectados ?? '—'}

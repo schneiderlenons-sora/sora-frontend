@@ -43,6 +43,7 @@
     "eval:formato-br": "npx tsx lib/formato-br.eval.mjs",
     "eval:contas-debito": "npx tsx lib/contas-debito.eval.mjs",
     "eval:paletas": "npx tsx lib/theme-colors.eval.mjs",
+    "eval:espaco-drive": "npx tsx lib/espaco-drive.eval.mjs",
     "eval:conexao-encerramento": "npx tsx lib/conexao-of-encerramento.eval.mjs",
     "eval:importar-pdf": "npx tsx lib/importar-pdf.eval.mjs",
     "eval:play-billing": "npx tsx lib/play-billing.eval.mjs",

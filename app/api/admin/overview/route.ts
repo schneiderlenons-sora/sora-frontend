@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import { checkAdmin } from '@/lib/admin-server';
 import { adminEmails } from '@/lib/admin';
+import { PACOTES_DRIVE } from '@/lib/espaco-drive';
 
 export const dynamic = 'force-dynamic';
 
@@ -211,6 +212,22 @@ export async function GET() {
     }
   } catch { /* colunas of_* podem não existir ainda */ }
 
+  // ── ESPAÇO EXTRA DO DRIVE (migration 225) ───────────────────────────────
+  // Mesma convenção: anual fica fora do MRR. `drive_assinatura_id` preenchido =
+  // ainda cobra; quem cancelou (com prazo em `drive_extra_ate`) não é mais MRR.
+  let driveClientes = 0, driveMrr = 0, driveAnuais = 0, driveReceitaAnual = 0;
+  try {
+    const { data, error } = await supabaseAdmin.from('users')
+      .select('drive_gb_extra, drive_assinatura_intervalo').gt('drive_gb_extra', 0).not('drive_assinatura_id', 'is', null).is('drive_extra_ate', null);
+    if (error) throw error;
+    for (const u of data || []) {
+      const p = PACOTES_DRIVE.find((x) => x.gb === Number(u.drive_gb_extra));
+      if (!p) continue;
+      driveClientes++;
+      if (u.drive_assinatura_intervalo === 'anual') { driveAnuais++; driveReceitaAnual += p.anual; } else driveMrr += p.mensal;
+    }
+  } catch { /* migration 225 pendente */ }
+
   // Uso real: bancos conectados hoje. `status` vem do agregador — só 'updated'
   // é conexão saudável; expirada/recusada precisa o cliente reconectar, e é aí
   // que ele acha que "a Sora parou de atualizar".
@@ -279,6 +296,9 @@ export async function GET() {
     ofUsuarios, ofConexoesPagas, ofMensais, ofAnuais,
     ofMrr: Math.round(ofMrr * 100) / 100,
     ofReceitaAnual: Math.round(ofReceitaAnual * 100) / 100,
+    driveClientes, driveAnuais,
+    driveMrr: Math.round(driveMrr * 100) / 100,
+    driveReceitaAnual: Math.round(driveReceitaAnual * 100) / 100,
     ofConectados, ofGrupos, ofComProblema,
     ofGruposFranquia, ofGruposPagando, ofPagandoSemUsar,
   });

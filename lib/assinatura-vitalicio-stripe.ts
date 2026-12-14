@@ -5,6 +5,7 @@
 import type Stripe from 'stripe';
 import { stripe } from '@/lib/stripe';
 import { ehAddonConexao } from '@/lib/conexao-of-stripe';
+import { ehAssinaturaDoDrive } from '@/lib/espaco-drive';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import { assinaturasAEncerrarNoVitalicio, type AssinaturaResumo, type Encerramento } from '@/lib/assinatura-vitalicio';
 
@@ -13,7 +14,7 @@ export function resumoDaAssinatura(sub: Stripe.Subscription): AssinaturaResumo &
     id: sub.id,
     status: sub.status,
     criadaEm: sub.created,
-    addon: ehAddonConexao(sub),
+    addon: ehAddonConexao(sub) || ehAssinaturaDoDrive(sub),
     cancelaNoFim: sub.cancel_at_period_end,
     sub,
   };

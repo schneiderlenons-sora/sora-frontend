@@ -21,6 +21,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ erro: 'Sem assinatura Stripe ativa' }, { status: 400 });
     }
 
+    // De onde a pessoa veio (lista fechada: nunca um endereço do navegador).
+    const de = ((await req.json().catch(() => null)) as { de?: string } | null)?.de;
+    const voltar = de === 'drive' ? '/grow/dados' : '/planos';
+
     const origin =
       req.headers.get('origin') ||
       process.env.NEXT_PUBLIC_APP_URL ||
@@ -28,7 +32,7 @@ export async function POST(req: NextRequest) {
 
     const session = await stripe.billingPortal.sessions.create({
       customer: profile.stripe_customer_id,
-      return_url: `${origin}/planos`,
+      return_url: `${origin}${voltar}`,
     });
 
     return NextResponse.json({ url: session.url });

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useCallback, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/lib/supabase';
 import { api } from '@/lib/api';
@@ -9,10 +10,13 @@ import { useSWRConfig } from 'swr';
 import GrowHero from '@/components/grow/GrowHero';
 import NotasDrive from '@/components/dados/NotasDrive';
 import PaginasDrive from '@/components/dados/PaginasDrive';
+import EspacoDrive, { chaveEspaco, useEspaco } from '@/components/dados/EspacoDrive';
+import EnviarArquivos, { subirArquivo } from '@/components/dados/EnviarArquivos';
+import { fmtEspaco } from '@/lib/espaco-drive';
 import {
   Lock, ShieldCheck, ShieldOff, Loader2, Plus, ChevronLeft, ChevronRight, X,
   Pencil, Trash2, Copy, Check, Eye, EyeOff, KeyRound, FileText, Paperclip, Download,
-  FolderLock, Search, Clock, Folder, NotebookPen, HardDrive, Files,
+  FolderLock, Search, Clock, Folder, NotebookPen, Files,
 } from 'lucide-react';
 
 const BRAND = 'hsl(var(--primary))';
@@ -270,43 +274,6 @@ function Vault({ phone, temPin, onPinChange }: { phone: string; temPin: boolean;
   );
 }
 
-// ── Espaço do Drive: cota de 500 MB por pessoa (decisão do dono, nov/2026) ──
-// A regra mora no backend (services/espacoDrive.js, eval:espaco-drive): o uso é
-// medido no armazenamento e o servidor recusa o upload que não cabe. Aqui só a
-// barra. Sem medição (`usado` null), a barra não aparece: número inventado não.
-const chaveEspaco = (phone: string) => `dados:espaco:${phone}`;
-const MB = 1024 * 1024;
-function fmtMB(bytes: number): string {
-  const n = Math.max(0, bytes) / MB;
-  if (n === 0) return '0 MB';
-  const v = n < 0.1 ? 0.1 : n;
-  const casas = v >= 100 || Number.isInteger(v) ? 0 : 1;
-  return `${v.toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas })} MB`;
-}
-function EspacoDrive({ phone }: { phone: string }) {
-  const { data } = useApi(chaveEspaco(phone), () => api.dados.arquivo.espaco(phone), { portao: false });
-  if (!data || data.usado == null || !data.limite) return null;
-  const pct = Math.min(100, (data.usado / data.limite) * 100);
-  const cor = pct >= 95 ? '#dc2626' : pct >= 80 ? '#d97706' : 'hsl(var(--primary))';
-  return (
-    <div className="rounded-2xl border border-border/40 px-4 py-3" style={{ background: 'hsl(var(--bg-card) / 0.5)' }}>
-      <div className="flex items-center justify-between gap-3 text-xs">
-        <span className="inline-flex items-center gap-1.5 font-semibold text-foreground"><HardDrive size={14} aria-hidden /> Espaço do Drive</span>
-        <span className="tabular-nums text-muted-foreground"><b className="text-foreground">{fmtMB(data.usado)}</b> de {fmtMB(data.limite)}</span>
-      </div>
-      <div className="mt-2 h-1.5 rounded-full bg-muted overflow-hidden" role="progressbar" aria-label="Espaço usado do Drive"
-           aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)}>
-        <div className="h-full rounded-full transition-all" style={{ width: `${data.usado > 0 ? Math.max(pct, 1) : 0}%`, background: cor }} />
-      </div>
-      {pct >= 80 && (
-        <p className="mt-1.5 text-[11px] font-medium" style={{ color: cor }}>
-          {pct >= 100 ? 'Seu Drive está cheio. Apague arquivos que não usa mais pra liberar espaço.' : 'Seu Drive está quase cheio.'}
-        </p>
-      )}
-    </div>
-  );
-}
-
 // ── Visão principal: BOARD (colunas = quadros, cards = seções dentro) ──
 // Mostra as seções dentro de cada quadro pai (estilo Notion) pra acessar direto.
 function Board({ phone, onAbrirSecao }: { phone: string; onAbrirSecao: (s: any) => void }) {
@@ -480,7 +447,7 @@ function NivelItens({ phone, secao, onVoltar }: { phone: string; secao: any; onV
           {lista.map((it, i) => <ItemCard key={it.id} item={it} phone={phone} onEditar={() => setModal(it)} onMudou={mutate} delay={i * 40} />)}
         </div>
       )}
-      {modal !== undefined && <ModalItem phone={phone} secaoId={secao.id} item={modal} onFechar={() => setModal(undefined)} onSalvo={() => { setModal(undefined); mutate(); }} />}
+      {modal !== undefined && <ModalItem phone={phone} secaoId={secao.id} item={modal} onFechar={() => setModal(undefined)} onSalvo={() => { setModal(undefined); mutate(); }} onEnviou={() => { void mutate(); }} />}
     </>
   );
 }
@@ -539,13 +506,14 @@ function BarraVoltar({ onVoltar, label, acao, acaoLabel }: { onVoltar: () => voi
   );
 }
 function ModalShell({ titulo, onFechar, children }: { titulo: string; onFechar: () => void; children: React.ReactNode }) {
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-sm animate-fade-in" onClick={onFechar}>
-      <div className="w-full max-w-md bg-card rounded-3xl border border-border shadow-2xl p-5 sm:p-6 animate-[slide-up_300ms_ease-out_both]" onClick={e => e.stopPropagation()}>
-        <div className="flex items-center justify-between mb-5"><h3 className="text-lg font-bold text-foreground">{titulo}</h3><button onClick={onFechar} className="p-1.5 rounded-lg text-muted-foreground hover:bg-foreground/10"><X size={18} /></button></div>
+      <div role="dialog" aria-modal="true" aria-label={titulo} className="w-full max-w-md max-h-[92dvh] overflow-y-auto bg-card rounded-3xl border border-border shadow-2xl p-5 sm:p-6 animate-[slide-up_300ms_ease-out_both]" onClick={e => e.stopPropagation()}>
+        <div className="flex items-center justify-between mb-5"><h3 className="text-lg font-bold text-foreground">{titulo}</h3><button onClick={onFechar} aria-label="Fechar" className="w-11 h-11 -m-2 grid place-items-center rounded-lg text-muted-foreground hover:bg-foreground/10"><X size={18} /></button></div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 const inputCls = "w-full rounded-xl border border-border/60 bg-background px-3.5 py-2.5 text-foreground outline-none focus:border-primary transition-colors";
@@ -599,7 +567,7 @@ function ModalSecao({ phone, quadroId, secao, onFechar, onSalvo }: any) {
     </ModalShell>
   );
 }
-function ModalItem({ phone, secaoId, item, onFechar, onSalvo }: any) {
+function ModalItem({ phone, secaoId, item, onFechar, onSalvo, onEnviou }: any) {
   const ed = item || null;
   const [tipo, setTipo] = useState(ed?.tipo || 'arquivo');
   const [titulo, setTitulo] = useState(ed?.titulo || '');
@@ -609,24 +577,21 @@ function ModalItem({ phone, secaoId, item, onFechar, onSalvo }: any) {
   const [uploading, setUploading] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState('');
+  const [enviando, setEnviando] = useState(false); // vários arquivos subindo (EnviarArquivos)
+  const maximo = useEspaco(phone).data?.max_arquivo || 10 * 1024 * 1024;
 
   const { mutate: mutGlobal } = useSWRConfig();
+  // Trocar o arquivo de um item que já existe (um só). Item novo: EnviarArquivos.
   const onFile = async (e: any) => {
     const f = e.target.files?.[0]; if (!f) return;
     e.target.value = ''; // escolher o mesmo arquivo de novo dispara de novo
-    if (f.size > 10 * 1024 * 1024) { setErro('Arquivo muito grande (máx. 10 MB).'); return; }
+    if (f.size > maximo) { setErro(`Arquivo muito grande (máx. ${fmtEspaco(maximo)}).`); return; }
     setUploading(true); setErro('');
     try {
-      // O servidor confere a cota de 500 MB com o tamanho do arquivo.
-      const { path, token, nome } = await api.dados.arquivo.uploadUrl({ phone, filename: f.name, tamanho: f.size });
-      const { error } = await supabase.storage.from('dados-arquivos').uploadToSignedUrl(path, token, f);
-      if (error) throw error;
+      const { path, nome } = await subirArquivo(phone, f);
       setArquivoUrl(path); setArquivoNome(nome); if (!titulo.trim()) setTitulo(f.name);
       void mutGlobal(chaveEspaco(phone));
-    } catch (err: any) {
-      // "Seu Drive está cheio…" / "não cabe…" vêm prontos do servidor; o resto é genérico.
-      setErro(err?.body?.codigo ? err.message : 'Falha no upload. Tente de novo.');
-    }
+    } catch (err: any) { setErro(err.message); }
     finally { setUploading(false); }
   };
 
@@ -642,17 +607,23 @@ function ModalItem({ phone, secaoId, item, onFechar, onSalvo }: any) {
   };
   const excluir = async () => { if (!ed || !confirm('Excluir este item?')) return; await api.dados.itens.deletar(ed.id, phone); void mutGlobal(chaveEspaco(phone)); onSalvo(); };
 
+  const fechar = () => { if (enviando && !confirm('Os arquivos ainda estão sendo enviados. Parar o envio?')) return; onFechar(); };
+  const novoArquivo = !ed && tipo === 'arquivo';
+
   return (
-    <ModalShell titulo={ed ? 'Editar item' : 'Adicionar item'} onFechar={onFechar}>
+    <ModalShell titulo={ed ? 'Editar item' : 'Adicionar item'} onFechar={fechar}>
       <div className="grid grid-cols-4 gap-1.5 mb-4">
-        {TIPOS.map(t => <button key={t.v} onClick={() => setTipo(t.v)} className={`rounded-xl p-2 text-center border transition-all ${tipo === t.v ? 'border-primary bg-primary/10' : 'border-border/50'}`}><t.icon size={15} className="mx-auto mb-1" style={{ color: tipo === t.v ? BRAND : 'hsl(var(--muted-foreground))' }} /><span className="text-[11px] font-semibold text-foreground">{t.l}</span></button>)}
+        {TIPOS.map(t => <button key={t.v} disabled={enviando} onClick={() => setTipo(t.v)} className={`rounded-xl p-2 text-center border transition-all ${tipo === t.v ? 'border-primary bg-primary/10' : 'border-border/50'}`}><t.icon size={15} className="mx-auto mb-1" style={{ color: tipo === t.v ? BRAND : 'hsl(var(--muted-foreground))' }} /><span className="text-[11px] font-semibold text-foreground">{t.l}</span></button>)}
       </div>
+      {novoArquivo ? (
+        <EnviarArquivos phone={phone} secaoId={secaoId} onOcupado={setEnviando} onPronto={(tudo) => (tudo ? onSalvo() : onEnviou?.())} />
+      ) : <>
       <label className="text-xs font-semibold text-muted-foreground">Rótulo (opcional)</label>
       <input value={titulo} onChange={e => setTitulo(e.target.value)} placeholder={tipo === 'arquivo' ? 'Ex.: Currículo 2026' : 'Ex.: Banco, Login, Validade…'} className={`${inputCls} mt-1 mb-4`} />
 
       {tipo === 'arquivo' ? (
         <>
-          <label className="text-xs font-semibold text-muted-foreground">Arquivo (até 10 MB)</label>
+          <label className="text-xs font-semibold text-muted-foreground">Arquivo (até {fmtEspaco(maximo)})</label>
           <label className="mt-1 mb-5 flex items-center justify-center gap-2 rounded-xl border border-dashed border-border/60 py-5 cursor-pointer hover:bg-foreground/[0.03] transition-colors text-sm">
             {uploading ? <><Loader2 size={16} className="animate-spin" /> Enviando…</>
               : arquivoUrl ? <><Check size={16} className="text-green-500" /> <span className="truncate max-w-[200px]">{arquivoNome}</span> · trocar</>
@@ -671,6 +642,7 @@ function ModalItem({ phone, secaoId, item, onFechar, onSalvo }: any) {
 
       {erro && <p className="text-sm text-red-500 mb-3 -mt-2">{erro}</p>}
       <BotoesModal onSalvar={salvar} salvando={salvando || uploading} podeExcluir={!!ed} onExcluir={excluir} />
+      </>}
     </ModalShell>
   );
 }
