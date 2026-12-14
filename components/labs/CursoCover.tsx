@@ -1,6 +1,6 @@
 'use client';
 
-import { BookOpen, Play } from 'lucide-react';
+import { BookOpen } from 'lucide-react';
 import Link from 'next/link';
 import type { LabCurso } from '@/lib/labs-cursos';
 
@@ -67,14 +67,6 @@ export default function CursoCover({
 
       {/* Vinheta inferior */}
       <div className="absolute inset-x-0 bottom-0 h-3/5 pointer-events-none bg-gradient-to-t from-black/70 via-black/25 to-transparent" />
-
-      {/* Selo — ícone + palavra, nunca só a cor */}
-      <div className="absolute top-4 right-4 z-10">
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-widest bg-white text-black backdrop-blur-md shadow-sm">
-          <Play size={9} className="fill-current" />
-          Disponível
-        </span>
-      </div>
 
       {/* Conteúdo */}
       <div className="relative h-full flex flex-col justify-between p-5 sm:p-6 text-white">

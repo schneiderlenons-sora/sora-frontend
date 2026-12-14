@@ -14,13 +14,13 @@ import { Lightbulb, MessageCircle, LifeBuoy, Sparkles } from 'lucide-react';
 // Ajuda — antiga aba "Comandos".
 //
 // Quatro seções:
-//   · Vídeos e dicas     — como tirar proveito do painel
+//   · Dicas do painel    — como tirar proveito do painel
 //   · Comandos WhatsApp  — o catálogo, intacto
 //   · Suporte            — relatar problema, sugerir melhoria, tirar dúvida e
 //                          a conversa dos chamados (out/2026; era /reportar-bug)
 //   · Novidades          — o que mudou na Sora (também vinha de /reportar-bug)
 //
-// ⚠️ "Vídeos e dicas" abre PRIMEIRO, de propósito. Quem entra em "Ajuda" quase
+// ⚠️ "Dicas do painel" abre PRIMEIRO, de propósito. Quem entra em "Ajuda" quase
 // nunca quer decorar comando — quer entender por que um número está estranho.
 // A exceção é resposta nova do suporte: aí abre em Suporte, porque foi o selo
 // no "Ajuda" do menu que trouxe a pessoa até aqui.
@@ -36,7 +36,7 @@ const ABAS = ['dicas', 'comandos', 'suporte', 'novidades'] as const;
 const TIPOS: TipoChamado[] = ['problema', 'melhoria', 'duvida'];
 
 const SECOES: readonly [Aba, string, string, typeof Lightbulb][] = [
-  ['dicas',     'Vídeos e dicas',    'Dicas',     Lightbulb],
+  ['dicas',     'Dicas do painel',    'Dicas',     Lightbulb],
   ['comandos',  'Comandos WhatsApp', 'WhatsApp',  MessageCircle],
   ['suporte',   'Suporte',           'Suporte',   LifeBuoy],
   ['novidades', 'Novidades',         'Novidades', Sparkles],

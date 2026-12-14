@@ -1,5 +1,5 @@
 // =============================================================================
-// Vídeos e dicas do app — o conteúdo da aba Ajuda.
+// Dicas do app — o conteúdo da aba Ajuda.
 //
 // FONTE ÚNICA do texto. A tela não escreve dica nenhuma: ela só desenha o que
 // está aqui, então acrescentar uma pasta ou uma dica é mexer só neste arquivo.
