@@ -73,13 +73,13 @@ export type EstadoDrive = { gb: number; ate: string | null; assinaturaId: string
 const EM_DIA = new Set(['active', 'trialing']);
 const ATRASADA = new Set(['past_due', 'unpaid']);
 
-/** GB da última fatura paga cujo período ainda corre. Crédito (valor negativo) não conta. */
+/** GB da última fatura paga cujo período ainda corre. Crédito (negativo) e cortesia (zero) não contam. */
 export function gbPagoEmVigor(faturas: LinhaPaga[][] | undefined, agoraMs: number): { gb: number; ateMs: number | null } {
   for (const linhas of faturas || []) {
     let gb = 0, ate = 0;
     for (const l of linhas) {
       const p = pacoteDoPrice(l.priceId);
-      if (!p || l.valor < 0 || !(l.fimMs > agoraMs)) continue;
+      if (!p || l.valor <= 0 || !(l.fimMs > agoraMs)) continue;
       if (p.gb > gb) { gb = p.gb; ate = l.fimMs; }
     }
     if (gb) return { gb, ateMs: ate };

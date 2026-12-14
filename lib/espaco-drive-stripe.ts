@@ -27,7 +27,9 @@ async function resumir(sub: Stripe.Subscription): Promise<SubDrive> {
     const invs = await stripe.invoices.list({ subscription: sub.id, status: 'paid', limit: 12 });
     faturas = invs.data.map((inv) => (inv.lines?.data || []).map((l) => {
       const preco = l.pricing?.price_details?.price;
-      return { valor: l.amount, priceId: typeof preco === 'string' ? preco : preco?.id, fimMs: (l.period?.end ?? 0) * 1000 };
+      // Já sem o desconto: cupom de 100% não é período pago.
+      const desconto = (l.discount_amounts || []).reduce((s, d) => s + d.amount, 0);
+      return { valor: l.amount - desconto, priceId: typeof preco === 'string' ? preco : preco?.id, fimMs: (l.period?.end ?? 0) * 1000 };
     }));
   }
   return {
