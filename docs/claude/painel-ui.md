@@ -411,3 +411,15 @@ Pedido do dono depois da 3ª recusa 5.6 da Apple. O painel só mostra o que func
 - **Agentes:** a tela usa `AGENTES_NO_AR` (sem Osvaldo e sem o aviso "Conta que não existe"). A landing ainda usa `AGENTES`.
 - **Ajuda:** saiu o card de vídeos.
 - **Negócios → Integrações:** só Hotmart, Kiwify, Eduzz e Stripe.
+
+## Ordem das contas na aba Contas (14/12/2026)
+
+Sugestão de cliente. Antes a lista vinha sempre em ordem alfabética (é como o
+backend devolve). Agora abre no **maior saldo**, com seletor (maior, menor, nome)
+guardado por aparelho (`sora-contas-ordem`).
+
+- Regra pura em `lib/ordem-contas.ts` (`eval:ordem-contas`): compara na moeda
+  BASE; conta sem câmbio vai pro fim nas duas direções; empate por nome.
+- Vale também pras arquivadas e pra seção "Contas da empresa".
+- Os seletores de conta (transferir, nova transação) e os saldos do WhatsApp
+  seguem em ordem alfabética.

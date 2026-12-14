@@ -21,17 +21,19 @@ import { saldoNaBase, normalizarMoeda, formatarMoeda, ehEstrangeira, MOEDAS } fr
 import {
   Plus, Pencil, Trash2, X, Loader2, Wallet as WalletIcon, Wallet,
   TrendingUp, CreditCard, PiggyBank, Banknote, CheckCircle2,
-  Archive, ArchiveRestore, ArrowLeftRight, DollarSign,
-  Shield, Star, Sparkles, AlertCircle, ChevronRight, Landmark, Building2,
+  Archive, ArchiveRestore, ArrowDownUp, ArrowLeftRight, DollarSign,
+  Shield, Star, Sparkles, AlertCircle, ChevronDown, ChevronRight, Landmark, Building2,
 } from 'lucide-react';
 import { useValores } from '@/lib/valores-ocultos';
 import BotaoOlhoValores from '@/components/ui/BotaoOlhoValores';
 import { useDinheiro, useSimboloMoeda, useMoedaBase } from '@/lib/moeda-base';
 import { contasDoPessoal, contasDaEmpresa } from '@/lib/conta-empresa';
+import { ordenarContas, ehOrdemContas, ORDENS_CONTAS, type OrdemContas } from '@/lib/ordem-contas';
 import Link from 'next/link';
 import { parseNumeroDigitado, numeroParaCampo } from '@/lib/formato-br';
 
 const BRAND = 'hsl(var(--primary))';
+const ORDEM_KEY = 'sora-contas-ordem';
 
 // ─────────────────────────────────────────────────────────────
 // CONFIGURAÇÕES
@@ -234,7 +236,20 @@ export default function ContasClient({ phoneInicial, initialData }: { phoneInici
   // escondê-la de vez faria parecer que a conexão caiu (lib/conta-empresa.ts).
   const ativasPessoais   = useMemo(() => contasDoPessoal(walletsAtivas), [walletsAtivas]);
   const ativasEmpresa    = useMemo(() => contasDaEmpresa(walletsAtivas), [walletsAtivas]);
-  const walletsList      = tab === 'ativas' ? ativasPessoais : walletsArquivadas;
+
+  // Ordem escolhida neste aparelho. Lida DEPOIS da montagem: no primeiro render
+  // o servidor não tem localStorage e o HTML divergiria.
+  const [ordem, setOrdem] = useState<OrdemContas>('maior');
+  useEffect(() => {
+    try { const salva = localStorage.getItem(ORDEM_KEY); if (ehOrdemContas(salva)) setOrdem(salva); } catch { /* modo privado */ }
+  }, []);
+  const trocarOrdem = (v: OrdemContas) => {
+    setOrdem(v);
+    try { localStorage.setItem(ORDEM_KEY, v); } catch { /* modo privado */ }
+  };
+  const walletsList      = useMemo(() => ordenarContas(tab === 'ativas' ? ativasPessoais : walletsArquivadas, ordem, moedaBase),
+    [tab, ativasPessoais, walletsArquivadas, ordem, moedaBase]);
+  const empresaOrdenada  = useMemo(() => ordenarContas(ativasEmpresa, ordem, moedaBase), [ativasEmpresa, ordem, moedaBase]);
 
   const saldoTotal = useMemo(() =>
     ativasPessoais
@@ -426,7 +441,7 @@ export default function ContasClient({ phoneInicial, initialData }: { phoneInici
         {/* ═══════════════════════════════════════════════════════
             TABS
         ═══════════════════════════════════════════════════════ */}
-        <div className="flex items-center justify-between animate-fade-in" style={{ animationDelay: '120ms' }}>
+        <div className="flex flex-wrap items-center justify-between gap-3 animate-fade-in" style={{ animationDelay: '120ms' }}>
           <div className="flex items-center gap-1 bg-muted/40 rounded-2xl p-1.5 w-fit">
             {([
               { v: 'ativas',     l: 'Ativas',     count: walletsAtivas.length     },
@@ -450,6 +465,17 @@ export default function ContasClient({ phoneInicial, initialData }: { phoneInici
               </button>
             ))}
           </div>
+          {(walletsList.length > 1 || (tab === 'ativas' && empresaOrdenada.length > 1)) && (
+            <label className="relative inline-flex items-center">
+              <span className="sr-only">Ordenar contas por</span>
+              <ArrowDownUp size={14} aria-hidden="true" className="absolute left-3.5 text-muted-foreground pointer-events-none" />
+              <select value={ordem} onChange={(e) => trocarOrdem(e.target.value as OrdemContas)}
+                className="appearance-none min-h-11 pl-9 pr-9 rounded-xl bg-muted/40 text-sm font-medium text-foreground cursor-pointer">
+                {ORDENS_CONTAS.map((o) => <option key={o.v} value={o.v}>{o.l}</option>)}
+              </select>
+              <ChevronDown size={14} aria-hidden="true" className="absolute right-3.5 text-muted-foreground pointer-events-none" />
+            </label>
+          )}
         </div>
 
         {/* ═══════════════════════════════════════════════════════
@@ -525,7 +551,7 @@ export default function ContasClient({ phoneInicial, initialData }: { phoneInici
               </Link>
             </div>
             <div className="grid md:grid-cols-2 gap-4">
-              {ativasEmpresa.map((w, i) => (
+              {empresaOrdenada.map((w, i) => (
                 <WalletCard
                   key={w.id}
                   wallet={w}

@@ -39,6 +39,7 @@
     "eval:emoji": "npx tsx lib/emoji-valido.eval.mjs",
     "eval:despensa": "npx tsx lib/despensa.eval.mjs",
     "eval:patrimonio": "npx tsx lib/patrimonio.eval.mjs",
+    "eval:ordem-contas": "npx tsx lib/ordem-contas.eval.mjs",
     "eval:of-docs": "npx tsx lib/open-finance-docs.eval.mjs",
     "eval:previstos-atrasados": "npx tsx lib/previstos-atrasados.eval.mjs",
     "eval:previstos-mes": "npx tsx lib/previstos-mes.eval.mjs",

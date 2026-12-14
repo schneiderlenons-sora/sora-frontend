@@ -238,4 +238,10 @@ export const CHANGELOG: NovidadeEntry[] = [
     titulo: 'Patrimônio total e planilha de investimentos',
     descricao: 'A aba Investimentos agora abre com o seu patrimônio total: dinheiro em conta, caixinhas, reserva de emergência e investimentos somados, com um gráfico de como ele evoluiu. E o botão "Exportar" baixa uma planilha de Excel com a carteira, os aportes, resgates e rendimentos e a evolução do patrimônio.',
   },
+  {
+    versao: '1.38',
+    data: '2026-12-14',
+    titulo: 'Contas em ordem de saldo',
+    descricao: 'A aba Contas agora mostra primeiro o banco com mais dinheiro. Se preferir, troque para menor saldo ou ordem alfabética no seletor acima da lista: a escolha fica salva.',
+  },
 ];
