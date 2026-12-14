@@ -115,6 +115,7 @@ sql/220_habito_intervalo.sql — hábito a cada X dias. A RODAR (08/12/2026). Se
 sql/221_metas_vida.sql — metas de vida do Grow (hábito, peso, contagem). RODADA e testada em produção (09/12/2026).
 sql/222_paginas.sql — Páginas no Drive. RODADA e testada em produção (12/12/2026). Sem ela a aba diz "ainda estão sendo liberadas".
 sql/223_subtarefas.sql — subtarefas de tarefa/compromisso e arquivos na tarefa. RODADA e testada em produção (12/12/2026). Sem ela a seção fica escondida.
+sql/224_divida_parcelas.sql — planilha de parcelas do banco na dívida (Breno, 13/12/2026). A RODAR. Sem ela, salvar a planilha responde 503 com aviso e o resto das dívidas segue igual.
 sql/216_saude_ciclo_sintomas.sql — rodada e testada em produção em 07/12/2026: ciclo menstrual, sintomas e cuidados. Sem ela as 3 abas mostram "sendo ativada" e o resto funciona.
 sql/208_transacao_data_travada.sql — transacoes.data_travada (a reconciliação de parcelas não reescreve a linha) + trava as 4 parcelas corrigidas do PicPay do relato de 27/11. Sem ela a reconciliação segue como antes — e o "Atualizar" (180 dias) desfaria a correção.
 ```

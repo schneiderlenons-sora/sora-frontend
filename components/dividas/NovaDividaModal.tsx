@@ -262,22 +262,22 @@ export default function NovaDividaModal({ phone, edicao, onClose, onSuccess, onP
           </button>
         </div>
 
-        <div className="flex-1 min-h-0 overflow-y-auto p-6 space-y-5">
+        {/* Financiamento com parcela que muda todo mês: a lista do banco já traz
+            tudo (migration 224). ⚠️ FORA da área que rola: o campo do nome pega
+            o foco ao abrir e, no celular, rolaria este atalho pra fora da tela. */}
+        {onPlanilha && !ediMode && (
+          <button type="button" onClick={onPlanilha}
+                  className="shrink-0 w-full px-6 py-3 flex items-center gap-3 text-left bg-primary/5 hover:bg-primary/10 transition-colors border-b border-border">
+            <ListChecks size={18} className="text-primary flex-shrink-0" />
+            <span className="flex-1 min-w-0">
+              <span className="block text-sm font-semibold text-foreground">Importar do arquivo do banco</span>
+              <span className="block text-[11px] text-muted-foreground leading-snug">Tem o PDF com a lista de parcelas? A Sora preenche e acompanha.</span>
+            </span>
+            <ChevronRight size={16} className="text-muted-foreground flex-shrink-0" />
+          </button>
+        )}
 
-          {/* Financiamento com parcela que muda todo mês: a lista do banco já
-              traz tudo (migration 224). Primeiro item porque dispensa o resto. */}
-          {onPlanilha && !ediMode && (
-            <button type="button" onClick={onPlanilha}
-                    className="w-full rounded-2xl p-3.5 flex items-center gap-3 text-left bg-primary/5 hover:bg-primary/10 transition-colors"
-                    style={{ border: '1px solid hsl(var(--primary) / 0.3)' }}>
-              <ListChecks size={18} className="text-primary flex-shrink-0" />
-              <span className="flex-1 min-w-0">
-                <span className="block text-sm font-semibold text-foreground">Importar do arquivo do banco</span>
-                <span className="block text-[11px] text-muted-foreground leading-snug">Tem o PDF com a lista de parcelas? A Sora preenche e acompanha.</span>
-              </span>
-              <ChevronRight size={16} className="text-muted-foreground flex-shrink-0" />
-            </button>
-          )}
+        <div className="flex-1 min-h-0 overflow-y-auto p-6 space-y-5">
 
           {/* Foto do que está sendo pago (opcional) — ajuda a visualizar */}
           <div>

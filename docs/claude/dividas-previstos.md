@@ -761,6 +761,38 @@ parcela" seguiam R$ 193,50 (certo: R$ 187). A conta só olhava `parcelas_pagas`.
   `/conciliacao` (cara de empréstimo, alimenta as sugestões) NÃO mudou.
   Sem a migration 190 o pagamento grava sem o vínculo (`semVinculo`).
 
+## Planilha de parcelas do banco (Breno, 13/12/2026)
+
+Pedido: financiamento com parcela que muda todo mês (SAC); importar a lista do
+banco e ir registrando os pagamentos. **Migration 224** (`divida_parcelas` +
+`dividas.cronograma_em`).
+
+- **A planilha não cria uma segunda conta.** A cada pagamento (painel ou
+  WhatsApp) ela preenche `valor_parcela`, `saldo_devedor` e `proximo_vencimento`
+  da dívida, que todas as telas já liam. Regra: `services/cronogramaDivida.js`
+  (`eval:cronograma-divida`, com as rotas). Rotas `GET/PUT/DELETE
+  /api/dividas/:id/cronograma`.
+- ⚠️ Próxima = a primeira parcela **depois** de N pagas; saldo = o da última
+  **até** N. Nunca `numero === N+1`: o "pula parcela" do Itaú deixa buraco.
+- ⚠️ Corrigir `parcelas_pagas` na edição reposiciona pela planilha, mas só se a
+  contagem MUDOU (o formulário manda o campo sempre). Trocar o dia de vencimento
+  solta `proximo_vencimento` até o próximo pagamento.
+- ⚠️ Nunca em dívida do Open Finance (o sync escreve as mesmas colunas).
+- `cronograma_proximas` (da última paga até 24 adiante) vai junto na lista de
+  dívidas e no SSR; `valorDaParcelaEm` dá o valor **daquele mês** em Previstos,
+  Extrato futuro e contas do mês. Sem planilha, nada muda. A agenda consulta à
+  parte (`parcelasNoPeriodo`).
+- **Leitura do arquivo** (`lib/planilha-parcelas.ts`, `eval:planilha-parcelas`):
+  local, sem IA. Com a situação escrita (Itaú, "Demonstrativo Descritivo de
+  Crédito"), o que vem depois de "Paga/Projetada" é valor total e saldo. Outros
+  bancos, Excel e CSV: colunas deduzidas, e a tela pede pra comparar. Nome, CPF
+  e contrato não são lidos. `/api/importar/pdf` com `modo=tabela` usa
+  `lib/pdf-tabela.ts` (página girada, células desalinhadas, até 80 páginas);
+  fatura e extrato seguem como eram.
+- ⚠️ Feito a partir de uma FOTO do PDF do cliente, não do arquivo. Se uma linha
+  não sair certa, pedir o arquivo (ou um print da conferência).
+- Importar não cria lançamento: as parcelas já pagas não viram transação.
+
 ## Saldo devedor informado pela pessoa (Breno, 10/12/2026)
 
 Relato: financiamento imobiliário com parcela que muda (SAC); o saldo saía
