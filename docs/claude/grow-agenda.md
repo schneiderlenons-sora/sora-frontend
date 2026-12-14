@@ -683,4 +683,5 @@ Item com quantos tem em casa, − e +, "avisar quando sobrar" e "quero ter em ca
 - ⚠️ **Sem a 227**, `GET /grow/despensa` responde `contagem: false` e a tela mostra o modo antigo. O "sim" fica guardado no servidor; o "não" é conferido de novo.
 - **Tela:** `components/grow/Despensa.tsx` + `DespensaEditor.tsx`. O filtro guarda quem estava no estado na hora do toque, pra o cartão não sumir debaixo do dedo. No celular o cadastro fica recolhido até digitar.
 - **WhatsApp:** `services/despensaComando.js` (leitura) + `handlers/despensa.js`, sem IA, ANTES do `interpretarRapido`. ⚠️ Frase sem a palavra "despensa" ("usei 2 pastas de dente") só vale se o item existe na despensa, e frase com cara de dinheiro nunca entra.
+- ⚠️ **"comprei 5 X pra despensa" soma na despensa**; sem a trava virava despesa de R$ 5,00 (achado no teste com o banco real). "comprei 50 DE arroz pra despensa" continua dinheiro. "o que está acabando" é resolvido por `ehVerDespensa`: antes a IA respondia contas a pagar.
 - Bug antigo corrigido junto: a página da Casa sempre abria em Compras (o efeito regravava a aba antes de ler a guardada).

@@ -226,4 +226,10 @@ export const CHANGELOG: NovidadeEntry[] = [
     titulo: 'Vários arquivos de uma vez no Drive',
     descricao: 'Abra uma pasta do Drive, toque em "Adicionar" e marque quantos arquivos quiser, ou arraste todos para a janela. Cada arquivo agora pode ter até 50 MB.',
   },
+  {
+    versao: '1.36',
+    data: '2026-12-14',
+    titulo: 'Despensa com quantidade',
+    descricao: 'Em Casa, na aba Despensa, diga quantos você tem de cada item e dê baixa no "−" quando usar. Quando sobrar pouco, o item vai sozinho para a lista de compras, já com a quantidade que falta. Ao marcar como comprado, ela volta para a despensa. Pelo WhatsApp também: "usei 2 pastas de dente".',
+  },
 ];
