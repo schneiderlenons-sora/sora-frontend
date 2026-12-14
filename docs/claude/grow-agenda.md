@@ -118,7 +118,25 @@ muito!"). O Drive ganhou **"Arquivos e pastas | Notas"** (`/grow/dados?aba=notas
 - Testado em produção com a conta de testes (API 15/15 + tela no celular e no
   computador); tudo apagado depois.
 
-## Drive: cota de 500 MB por pessoa (nov/2026)
+## Drive: 500 MB por pessoa + espaço extra pago (nov e dez/2026)
+
+**Espaço extra (13/12/2026, migration 225, pedido a partir da dúvida do Heraldo):**
+pacotes de +5, +20 e +50 GB SOMADOS aos 500 MB. Preços, Stripe e regras de
+cobrança: `planos-pagamentos.md`, "Espaço extra do Drive". Aqui:
+
+- Limite da pessoa = 500 MB + `users.drive_gb_extra` (enquanto `drive_extra_ate`
+  for nulo ou futuro). Toda porta de entrada chama `conferirEspaco` (Drive,
+  Agenda, Tarefas, WhatsApp).
+- ⚠️ Acabou o pacote: NADA é apagado; só não sobe arquivo novo acima do limite.
+- ⚠️ Os textos de erro do servidor aparecem no app de iPhone: nunca citar
+  pacote ou compra neles (o eval confere). Quem oferece é a tela e o WhatsApp.
+- Cada arquivo: **50 MB** no painel (limite do bucket, lido por
+  `maximoPorArquivo`), **25 MB** no WhatsApp (passa pela memória do servidor).
+- `components/dados/EspacoDrive.tsx` (barra + janela dos pacotes) e
+  `EnviarArquivos.tsx` (vários arquivos de uma vez, 3 por vez; um que falha não
+  atrapalha os outros; encheu, o resto nem tenta).
+
+O que segue é a base, de nov/2026 (os números de 10 MB mudaram acima).
 
 Decisão do dono, depois da pergunta da Tatiane ("qual o espaço desse
 drive?"). Os arquivos ficam no bucket privado `dados-arquivos` do Supabase

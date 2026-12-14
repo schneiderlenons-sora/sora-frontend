@@ -127,6 +127,36 @@ somavam exatamente 23 (8 + 10 + 5).
 
 ---
 
+## Espaço extra do Drive (13/12/2026) — migration 225
+
+| Pacote | Mensal | Anual |
+|---|---|---|
+| +5 GB | R$ 5,90 | R$ 59 |
+| +20 GB | R$ 9,90 | R$ 99 |
+| +50 GB | R$ 19,90 | R$ 199 |
+
+Add-on em assinatura SEPARADA, como a conexão extra. Qualquer plano que abre o
+Drive compra, inclusive vitalício. Preços cravados em `lib/espaco-drive.ts`
+(`PACOTES_DRIVE`; um produto do Stripe por pacote). Eval: `eval:espaco-drive`
+(nos dois repositórios: aqui a cobrança, no backend o limite).
+
+- ⚠️ **Todo lugar que lê assinatura do Stripe pergunta `ehAssinaturaDoDrive`
+  ANTES da regra de plano** (webhook nos 3 eventos, sync, vitalício). Sem isso, a
+  assinatura de R$ 5,90 deixaria o cliente `inativo`. O eval confere a ordem.
+- `sincronizarEspacoDrive` olha TODAS as assinaturas do Drive da pessoa no Stripe
+  e grava o resultado: não depende da ordem dos eventos.
+- Troca de pacote: `always_invoice` + **`error_if_incomplete`** (cartão recusado =
+  nada muda; a conexão extra não tem isso e já zerou cliente). A tela mostra antes
+  quanto cai no cartão (`simular: true`, prévia do Stripe).
+- Atrasada ou encerrada no meio: o que já foi pago vale até o fim do período.
+- Plano cancelado pelo Stripe → o espaço extra é marcado pra acabar no fim do
+  período (`encerrarDriveSemPlano`): sem plano o Drive não abre. ⚠️ Plano que
+  acaba pela Play ou pela Apple NÃO passa por aí.
+- ⚠️ Só no site: some no app de iPhone (o servidor também recusa, 403) e no
+  Android (Play). Novidade (`changelog.ts`) não cita o pacote pelo mesmo motivo.
+- Sem a 225: não oferece e a rota responde 503. Admin: card "Espaço do Drive"
+  aparece quando houver cliente.
+
 ## Programa de afiliados (27/11/2026) — migration 209
 
 Pedido do dono (1ª afiliada: Tatiane). Aprovar no /admin (aba Afiliados) cria
