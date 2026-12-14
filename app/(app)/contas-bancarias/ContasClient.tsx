@@ -210,10 +210,10 @@ export default function ContasClient({ phoneInicial, initialData }: { phoneInici
       `Usar "${w.nome}" manualmente?
 
 ` +
-      `Todo o historico e o saldo atual continuam como estao, e a conta volta a aceitar ajuste de saldo e lancamentos normais.
+      `Todo o histórico e o saldo atual continuam como estão, e a conta volta a aceitar ajuste de saldo e lançamentos normais.
 
 ` +
-      `Se voce reconectar este banco depois, ele vai criar uma conta nova — esta aqui seguira manual.`
+      `Se você reconectar este banco depois, ele vai criar uma conta nova, e esta seguirá manual.`
     );
     if (!ok) return;
     setSoltando(w.id);
@@ -221,7 +221,7 @@ export default function ContasClient({ phoneInicial, initialData }: { phoneInici
       await api.wallets.soltar(w.id);
       await carregar();
     } catch (e: any) {
-      alert(e?.message || "Nao consegui soltar a conta agora.");
+      alert(e?.message || "Não consegui mudar a conta agora. Tente de novo.");
     } finally { setSoltando(null); }
   }, [carregar, soltando]);
 
@@ -787,32 +787,6 @@ function WalletCard({
         {/* ⚠️ A CONTA DO BANCO DIZ DE ONDE VEM O NÚMERO. Sem isto, quem
             lançava à mão via o saldo parado e concluía "a Sora não sincroniza"
             (relato de set/2026, com vídeo) — o saldo estava certo, é o do banco. */}
-        {doBanco && conexaoEncerrada && (
-          <div className="mt-1.5 space-y-1.5">
-            <p className="text-[11px] font-medium text-amber-600 dark:text-amber-400 flex items-start gap-1">
-              <Landmark size={11} className="flex-shrink-0 mt-0.5" aria-hidden />
-              <span>Esta conta parou de atualizar — ficou presa numa conexão antiga.</span>
-            </p>
-            {/* ⚠️ A SEGUNDA SAÍDA, QUE FALTAVA. Antes o texto só dizia
-                "reconecte", e quem não ia reconectar ficava num limbo: o saldo
-                congela no último valor do banco e o lançamento manual não o
-                move (regra de ouro: conta de OF tem saldo do banco). A única
-                saída era criar OUTRA conta com o mesmo nome — partindo o
-                histórico. Medido em 07/10/2026: 16 carteiras assim, com
-                R$ 18.103,97 congelados e 2.370 transações presas, inclusive um
-                "BTG Banking" (321 lançamentos) convivendo com um
-                "BTG Banking (OF)" (540) — alguém que já tinha feito isso. */}
-            {onSoltar && (
-              <button
-                type="button"
-                onClick={() => onSoltar(wallet)}
-                className="text-[11px] font-semibold text-primary hover:underline underline-offset-2 -my-1 py-1"
-              >
-                Usar esta conta manualmente
-              </button>
-            )}
-          </div>
-        )}
         {/* ⚠️ A AUTORIZAÇÃO VENCEU: aqui reconectar RESOLVE, e é a única
             situação em que a tela pede isso. */}
         {doBanco && estadoConexao === 'expirada' && (
@@ -847,6 +821,28 @@ function WalletCard({
           <ChevronRight size={12} className="group-hover/saldo:translate-x-0.5 transition-transform" />
         </div>
       </button>
+
+      {/* ⚠️ CONEXÃO ENCERRADA. Fica FORA do botão do saldo: botão dentro de
+          botão fazia um toque só soltar a conta E abrir o extrato.
+          A segunda saída ("usar manualmente") é pra quem não vai reconectar: sem
+          ela o saldo congela (conta de OF só muda pelo banco) e a pessoa criava
+          OUTRA conta com o mesmo nome, partindo o histórico em duas. Medido em
+          07/10/2026: 16 carteiras assim, com 2.370 transações presas. */}
+      {doBanco && conexaoEncerrada && (
+        <div className="relative mb-3 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/30 px-3 py-2">
+          <p className="text-[11px] font-semibold text-amber-800 dark:text-amber-300">Esta conta parou de atualizar</p>
+          <p className="text-[11px] text-amber-800/90 dark:text-amber-300/90 leading-relaxed">
+            O saldo é o último que o banco enviou. Para voltar a atualizar sozinho,{' '}
+            <Link href="/open-finance" className="font-semibold underline">reconecte o banco</Link>.
+          </p>
+          {onSoltar && (
+            <button type="button" onClick={() => onSoltar(wallet)}
+              className="mt-1 -mb-1 min-h-11 inline-flex items-center text-xs font-bold text-amber-900 dark:text-amber-200 underline underline-offset-2">
+              Usar esta conta manualmente
+            </button>
+          )}
+        </div>
+      )}
 
       {/* ─── Conta nomeada / padrão ─── */}
       <button
