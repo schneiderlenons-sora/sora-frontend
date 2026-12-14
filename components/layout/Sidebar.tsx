@@ -8,7 +8,7 @@ import {
   Flag, Download, Receipt, Briefcase, Trophy,
   Heart, ListChecks, Home as HomeIcon, Activity, GraduationCap, Sparkles, Zap,
   MessageCircle, HelpCircle, CalendarDays, ChevronDown, Lock,
-  Beaker, ArrowLeft, Wallet, Rocket, Check, Gift,
+  Beaker, ArrowLeft, Wallet, Check, Gift,
   Plane, Clapperboard, BookOpen, Bug, Shield, Building2,
   Percent, CalendarRange, FolderLock, CalendarClock,
   Palette, Lightbulb, Share2, Megaphone, Bot, LayoutGrid,
@@ -52,12 +52,9 @@ type NavItem = {
 // arquivo e qualquer mexida na navegação obrigava a abrir o componente inteiro.
 
 // ── Sora Labs (painel separado) — âncoras pras fileiras do /labs ─────
+// ⚠️ Só categoria que já tem curso pronto: a /labs não mostra as outras.
 const NAV_LABS: NavItem[] = [
-  { href: '/labs#destaques',      label: 'Em destaque',  icon: Sparkles },
   { href: '/labs#financas',       label: 'Finanças',     icon: Wallet },
-  { href: '/labs#saude',          label: 'Saúde',        icon: Heart },
-  { href: '/labs#produtividade',  label: 'Produtividade', icon: Target },
-  { href: '/labs#negocios',       label: 'Negócios',     icon: Rocket },
 ];
 
 const PLANO_BADGE: Record<string, string> = {

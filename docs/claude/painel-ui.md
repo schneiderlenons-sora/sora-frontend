@@ -402,3 +402,12 @@ codec — **todas medidas e todas certas**).
   inglês e links; sem preço).
 - ⚠️ Imprensa só tem novidade verdadeira da Sora. O dono pediu uma notícia
   fictícia em um veículo; não fizemos (o visitante tomaria como real).
+
+## Nada "em breve" no painel (dez/2026)
+
+Pedido do dono depois da 3ª recusa 5.6 da Apple. O painel só mostra o que funciona:
+
+- **Labs:** só curso com conteúdo em `lib/labs-conteudo.ts`; as outras capas seguem em `lib/labs-cursos.ts`. Curso de categoria nova: somar o atalho em `NAV_LABS` (Sidebar).
+- **Agentes:** a tela usa `AGENTES_NO_AR` (sem Osvaldo e sem o aviso "Conta que não existe"). A landing ainda usa `AGENTES`.
+- **Ajuda:** saiu o card de vídeos.
+- **Negócios → Integrações:** só Hotmart, Kiwify, Eduzz e Stripe.

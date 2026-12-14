@@ -3,28 +3,22 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import Link from 'next/link';
 import CursoCover from '@/components/labs/CursoCover';
-import { CATEGORIAS, DESTAQUES, TOTAL_CURSOS, TODOS_CURSOS, type LabCurso, type LabCategoria } from '@/lib/labs-cursos';
+import { CATEGORIAS, type LabCurso } from '@/lib/labs-cursos';
 import { cursoDisponivel } from '@/lib/labs-conteudo';
 import {
-  Beaker, Sparkles, BookOpen, Bell, ChevronLeft, ChevronRight, CheckCircle2,
+  Beaker, Sparkles, BookOpen, ChevronLeft, ChevronRight, CheckCircle2,
 } from 'lucide-react';
 
-/** Cursos que já têm conteúdo — decidem o banner do topo e o contador do hero. */
-const LIBERADOS = TODOS_CURSOS.filter((c) => cursoDisponivel(c.id));
+/**
+ * Só o que já dá para ler. Categoria sem curso pronto não aparece: capa que não
+ * abre saiu do painel em dez/2026 (ver lib/labs-cursos.ts).
+ */
+const CATEGORIAS_NO_AR = CATEGORIAS
+  .map((c) => ({ ...c, cursos: c.cursos.filter((x) => cursoDisponivel(x.id)) }))
+  .filter((c) => c.cursos.length > 0);
+const LIBERADOS = CATEGORIAS_NO_AR.flatMap((c) => c.cursos);
 
 export default function SoraLabsPage() {
-  const [toast, setToast] = useState<string>('');
-  const onCurso = useCallback((c: LabCurso) => {
-    setToast(`🔔 "${c.titulo}" ainda está em produção — te avisamos assim que sair!`);
-  }, []);
-
-  // some o toast sozinho
-  useEffect(() => {
-    if (!toast) return;
-    const t = setTimeout(() => setToast(''), 4000);
-    return () => clearTimeout(t);
-  }, [toast]);
-
   return (
     <>
       <div className="max-w-7xl mx-auto pb-28 space-y-10">
@@ -60,25 +54,19 @@ export default function SoraLabsPage() {
             </h1>
 
             <p className="text-muted-foreground text-sm sm:text-base mt-4 max-w-xl leading-relaxed">
-              Cursos, guias e desafios — direto ao ponto, pra você evoluir no seu ritmo.
+              Conteúdo em texto, direto ao ponto, pra você evoluir no seu ritmo.
               Tudo incluso na sua assinatura, sem custo extra.
             </p>
 
             <div className="flex flex-wrap items-center gap-2 mt-6">
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground bg-muted/60 px-3 py-1.5 rounded-full">
-                <BookOpen size={13} className="text-primary" /> {LIBERADOS.length} no ar · {TOTAL_CURSOS - LIBERADOS.length} a caminho
-              </span>
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground bg-muted/60 px-3 py-1.5 rounded-full">
-                <Sparkles size={13} className="text-primary" /> Novidades todo mês
+                <BookOpen size={13} className="text-primary" /> {LIBERADOS.length} {LIBERADOS.length === 1 ? 'curso' : 'cursos'} pra ler
               </span>
             </div>
           </div>
         </section>
 
-        {/* ── BANNER DO CURSO LIBERADO ─────────────────────────
-            ⚠️ Substituiu o "🚧 o Labs está chegando". Com um curso no ar,
-            aquele banner passava a mentir logo acima de um card que abre —
-            e quem lê "está chegando" nem tenta tocar. */}
+        {/* ── BANNER DO 1º CURSO ─────────────────────────── */}
         {LIBERADOS.length > 0 && (
           <section className="rounded-2xl p-5 sm:p-6 border border-primary/30 bg-primary/[0.06] flex flex-col sm:flex-row sm:items-center gap-4 animate-fade-in" style={{ animationDelay: '60ms' }}>
             <div className="w-12 h-12 rounded-2xl flex items-center justify-center flex-shrink-0 bg-primary/15">
@@ -86,10 +74,10 @@ export default function SoraLabsPage() {
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-base font-bold text-foreground">
-                🎉 {LIBERADOS.length === 1 ? 'O primeiro curso já está no ar' : `${LIBERADOS.length} cursos já estão no ar`}
+                {LIBERADOS[0].titulo}
               </p>
               <p className="text-sm text-muted-foreground leading-snug mt-0.5">
-                Os demais seguem em produção — toque numa capa marcada como “em breve” pra ser avisado quando lançar.
+                {LIBERADOS[0].meta}. Comece pela primeira aula e continue de onde parou.
               </p>
             </div>
             <Link href={`/labs/${LIBERADOS[0].id}`} prefetch={false}
@@ -100,12 +88,9 @@ export default function SoraLabsPage() {
           </section>
         )}
 
-        {/* ── EM DESTAQUE ─────────────────────────────────────── */}
-        <Fileira id="destaques" titulo="Em destaque" emoji="✨" cursos={DESTAQUES} onCurso={onCurso} />
-
         {/* ── CATEGORIAS ──────────────────────────────────────── */}
-        {CATEGORIAS.map((cat: LabCategoria) => (
-          <Fileira key={cat.id} id={cat.id} titulo={cat.nome} emoji={cat.emoji} cursos={cat.cursos} onCurso={onCurso} />
+        {CATEGORIAS_NO_AR.map((cat) => (
+          <Fileira key={cat.id} id={cat.id} titulo={cat.nome} emoji={cat.emoji} cursos={cat.cursos} />
         ))}
 
         {/* ── RODAPÉ: o diferencial ───────────────────────────── */}
@@ -121,21 +106,13 @@ export default function SoraLabsPage() {
         </section>
       </div>
 
-      {/* Toast */}
-      {toast && (
-        <div className="fixed left-1/2 -translate-x-1/2 z-50 px-4 py-3 rounded-2xl bg-foreground text-background text-sm font-medium shadow-glow flex items-center gap-2 animate-fade-in max-w-[90vw]"
-          style={{ bottom: 'calc(env(safe-area-inset-bottom, 0px) + 1.25rem)' }}>
-          <Bell size={15} className="flex-shrink-0" />
-          <span className="truncate">{toast}</span>
-        </div>
-      )}
     </>
   );
 }
 
 // ─── Fileira horizontal estilo Netflix ──────────────────────────────────────
-function Fileira({ id, titulo, emoji, cursos, onCurso }:
-  { id: string; titulo: string; emoji: string; cursos: LabCurso[]; onCurso: (c: LabCurso) => void }) {
+function Fileira({ id, titulo, emoji, cursos }:
+  { id: string; titulo: string; emoji: string; cursos: LabCurso[] }) {
   const ref = useRef<HTMLDivElement>(null);
   const [esq, setEsq] = useState(false);
   const [dir, setDir] = useState(true);
@@ -170,8 +147,8 @@ function Fileira({ id, titulo, emoji, cursos, onCurso }:
         <h2 className="text-lg sm:text-xl font-bold text-foreground flex items-center gap-2">
           <span>{emoji}</span> {titulo}
         </h2>
-        {/* setas desktop */}
-        <div className="hidden lg:flex items-center gap-1.5">
+        {/* setas desktop — só quando há para onde rolar */}
+        <div className={`hidden ${esq || dir ? 'lg:flex' : ''} items-center gap-1.5`}>
           <button onClick={() => nudge('l')} disabled={!esq} aria-label="Anteriores"
             className={`w-8 h-8 rounded-full flex items-center justify-center border border-border bg-card transition-all ${esq ? 'hover:bg-muted active:scale-95' : 'opacity-30 cursor-not-allowed'}`}>
             <ChevronLeft size={16} className="text-foreground" />
@@ -187,7 +164,7 @@ function Fileira({ id, titulo, emoji, cursos, onCurso }:
         className="flex gap-4 overflow-x-auto snap-x snap-mandatory pt-1 pb-4 -mx-1 px-1 [&::-webkit-scrollbar]:hidden [scrollbar-width:none]"
         style={{ touchAction: 'pan-x pan-y' }}>
         {cursos.map((c, i) => (
-          <CursoCover key={c.id} curso={c} index={i} onClick={onCurso} />
+          <CursoCover key={c.id} curso={c} index={i} />
         ))}
       </div>
     </section>

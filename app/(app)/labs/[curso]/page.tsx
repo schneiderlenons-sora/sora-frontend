@@ -71,7 +71,7 @@ export default function CursoPage() {
           <BookOpen size={40} className="mx-auto text-muted-foreground" />
           <p className="text-lg font-bold text-foreground">Curso não encontrado</p>
           <p className="text-sm text-muted-foreground">
-            Este conteúdo ainda está em produção ou o link mudou.
+            Confira os cursos disponíveis no Labs.
           </p>
           <Link href="/labs" className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold text-white"
                 style={{ background: 'hsl(var(--primary))' }}>

@@ -1,7 +1,8 @@
 // ─────────────────────────────────────────────────────────────────────────
 // Catálogo do Sora Labs — biblioteca de conteúdos em LEITURA (sem vídeo).
-// Por enquanto todas as capas são placeholders ("em breve"): os conteúdos
-// reais ainda serão produzidos. Mantém os mesmos covers/estilo da landing.
+// ⚠️ O PAINEL SÓ MOSTRA CURSO COM CONTEÚDO (`cursoDisponivel`, em labs-conteudo).
+// As outras capas ficam guardadas aqui e aparecem sozinhas quando o texto entrar.
+// Ao entrar curso de outra categoria, some o atalho dela em NAV_LABS (Sidebar).
 // ─────────────────────────────────────────────────────────────────────────
 import {
   GraduationCap, CreditCard, Heart, Brain, TrendingUp, PiggyBank,
@@ -187,7 +188,3 @@ export const CATEGORIAS: LabCategoria[] = [
 /** Lista plana — o leitor (`/labs/[curso]`) resolve o id por aqui. */
 export const TODOS_CURSOS: LabCurso[] = CATEGORIAS.flatMap(c => c.cursos);
 
-// Fileira "Em destaque" — os marcados com destaque (mesmas capas da landing).
-export const DESTAQUES: LabCurso[] = TODOS_CURSOS.filter(c => c.destaque);
-
-export const TOTAL_CURSOS = TODOS_CURSOS.length;

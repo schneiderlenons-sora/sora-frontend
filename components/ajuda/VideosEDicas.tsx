@@ -6,12 +6,13 @@ import {
   type Dica, type PastaDicas,
 } from '@/lib/ajuda-conteudo';
 import {
-  Play, ChevronRight, ChevronLeft, Folder,
-  Rocket, Wand2, Target, TrendingUp, Landmark, Clock,
+  ChevronRight, ChevronLeft, Folder,
+  Rocket, Wand2, Target, TrendingUp, Landmark,
 } from 'lucide-react';
 
 // =============================================================================
-// Vídeos e dicas do app — navegação em três níveis.
+// Dicas do app — navegação em três níveis. (Os vídeos ainda não existem e não são
+// anunciados aqui: voltam quando houver vídeo para abrir.)
 //
 //   home → pasta (lista de dicas) → dica (o texto)
 //
@@ -21,9 +22,6 @@ import {
 //
 // Regras de UI (skill ui-ux-pro-max):
 //  · toque ≥44pt em tudo que navega (§2 touch-target-size);
-//  · "Em breve" é ÍCONE + PALAVRA, nunca só uma cor apagada (§1 color-not-only);
-//  · o card de vídeos fica desabilitado com `aria-disabled` e cursor próprio, e
-//    EXPLICA por que não abre em vez de sumir (§8 empty-nav-state);
 //  · contagem em tabular-nums (§6).
 // =============================================================================
 
@@ -139,37 +137,6 @@ export default function VideosEDicas() {
       <p className="text-sm text-muted-foreground leading-relaxed">
         Truques rápidos pra tirar o máximo da Sora, do jeito certo, sem retrabalho.
       </p>
-
-      {/* Vídeos — em breve.
-          ⚠️ Fica VISÍVEL e desabilitado, não escondido: some-lo faria a seção
-          parecer só "dicas", e quando os vídeos entrarem ninguém saberia que
-          eram esperados. O card diz o que é e por que ainda não abre. */}
-      <div
-        aria-disabled="true"
-        className="rounded-2xl border-2 p-4 opacity-70 cursor-not-allowed"
-        style={{ borderColor: `color-mix(in srgb, ${BRAND} 35%, transparent)`,
-                 background: `color-mix(in srgb, ${BRAND} 5%, transparent)` }}
-      >
-        <div className="flex items-center gap-3">
-          <span className="grid h-11 w-11 flex-shrink-0 place-items-center rounded-xl"
-                style={{ background: BRAND }}>
-            <Play size={18} className="text-white" fill="currentColor" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2 flex-wrap">
-              <h3 className="text-lg font-bold text-foreground">Vídeos</h3>
-              <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold"
-                    style={{ background: 'color-mix(in srgb, #f59e0b 16%, transparent)', color: '#b45309' }}>
-                <Clock size={9} /> Em breve
-              </span>
-            </div>
-          </div>
-        </div>
-        <p className="mt-2.5 text-[13px] leading-relaxed text-muted-foreground">
-          Aqui é onde vão ficar os vídeos da Sora. Em meio minuto cada um mostra
-          como o app funciona por dentro. Estamos gravando — logo aparecem aqui.
-        </p>
-      </div>
 
       {/* Pastas de dicas */}
       <div className="grid grid-cols-2 gap-3">

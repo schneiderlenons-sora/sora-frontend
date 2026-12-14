@@ -1,33 +1,25 @@
 'use client';
 
-import { Clock, Lock, BookOpen, Play } from 'lucide-react';
+import { BookOpen, Play } from 'lucide-react';
 import Link from 'next/link';
 import type { LabCurso } from '@/lib/labs-cursos';
-import { cursoDisponivel } from '@/lib/labs-conteudo';
 
 // Capa de conteúdo do Sora Labs — mesmo estilo da seção da landing, adaptada
-// pra LEITURA (sem vídeo) e estado "em breve" (nada liberado ainda).
+// pra LEITURA (sem vídeo). Só recebe curso com conteúdo (a /labs filtra).
 export default function CursoCover({
   curso,
   index = 0,
-  onClick,
-}: { curso: LabCurso; index?: number; onClick?: (c: LabCurso) => void }) {
+}: { curso: LabCurso; index?: number }) {
   const Icon = curso.icon;
 
-  // ⚠️ Curso COM conteúdo vira <Link>, não <button> com onClick: navegação de
-  // verdade precisa abrir em nova aba, aparecer no histórico e ser prefetchada.
-  // Um button que chama router.push perde as três coisas.
-  const liberado = cursoDisponivel(curso.id);
-  const Raiz: any = liberado ? Link : 'button';
-  const propsRaiz = liberado
-    ? { href: `/labs/${curso.id}`, prefetch: false }
-    : { type: 'button' as const, onClick: () => onClick?.(curso) };
-
+  // ⚠️ <Link>, não <button> com onClick: navegação de verdade abre em nova aba e
+  // aparece no histórico.
   return (
-    <Raiz
-      {...propsRaiz}
+    <Link
+      href={`/labs/${curso.id}`}
+      prefetch={false}
       data-card
-      aria-label={`${curso.titulo} — ${curso.tag}${liberado ? '' : ' (em breve)'}`}
+      aria-label={`${curso.titulo} — ${curso.tag}`}
       style={{
         animationDelay: `${index * 50}ms`,
         ['--cor' as string]: curso.cor,
@@ -78,17 +70,10 @@ export default function CursoCover({
 
       {/* Selo — ícone + palavra, nunca só a cor */}
       <div className="absolute top-4 right-4 z-10">
-        {liberado ? (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-widest bg-white text-black backdrop-blur-md shadow-sm">
-            <Play size={9} className="fill-current" />
-            Disponível
-          </span>
-        ) : (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-widest bg-black/35 text-white backdrop-blur-md border border-white/20 shadow-sm">
-            <Clock size={9} />
-            Em breve
-          </span>
-        )}
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-widest bg-white text-black backdrop-blur-md shadow-sm">
+          <Play size={9} className="fill-current" />
+          Disponível
+        </span>
       </div>
 
       {/* Conteúdo */}
@@ -112,14 +97,12 @@ export default function CursoCover({
 
           {/* CTA */}
           <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-white/85 group-hover:gap-2.5 transition-all duration-200">
-            {liberado
-              ? <><BookOpen size={12} /> Começar a ler</>
-              : <><Lock size={12} /> Disponível em breve</>}
+            <BookOpen size={12} /> Começar a ler
           </div>
         </div>
       </div>
 
       <div className="absolute inset-0 rounded-3xl ring-1 ring-white/15 pointer-events-none group-hover:ring-white/30 transition-colors duration-300" />
-    </Raiz>
+    </Link>
   );
 }

@@ -15,8 +15,9 @@
 // migration da fase 4 criar a coluna. É melhor MOSTRAR que o aviso existe (e
 // dizer que ainda não dá pra desligar) do que esconder que a Sora o envia.
 //
-// `emBreve: true` = agente cujo aviso ainda não foi construído (fase 4). Ele
-// aparece na faixa "Sugestões" com o vídeo rodando, sem toggle funcional.
+// `emBreve: true` = agente (ou aviso) ainda não construído. ⚠️ NÃO APARECE NO
+// PAINEL: a tela usa `AGENTES_NO_AR`. Anunciar no app o que não existe pesou na
+// recusa 5.6 da Apple (dez/2026). Ficou pronto? Tire o `emBreve` e ele entra.
 // =============================================================================
 
 export type ChaveAviso =
@@ -362,6 +363,11 @@ export const AGENTES: Agente[] = [
     ],
   },
 ];
+
+/** O que o PAINEL mostra: só agentes e avisos que já funcionam. */
+export const AGENTES_NO_AR: Agente[] = AGENTES
+  .filter((a) => !a.emBreve)
+  .map((a) => ({ ...a, avisos: a.avisos.filter((av) => !av.emBreve) }));
 
 export const agentePorId = (id: string) => AGENTES.find((a) => a.id === id);
 

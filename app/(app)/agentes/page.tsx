@@ -7,7 +7,7 @@ import AgenteDrawer from '@/components/agentes/AgenteDrawer';
 import Switch from '@/components/ui/Switch';
 import { useAuth } from '@/contexts/AuthContext';
 import { api, type AvisosPrefs } from '@/lib/api';
-import { AGENTES, agenteAtivo, contagemAtivos, type Agente } from '@/lib/agentes';
+import { AGENTES_NO_AR, agenteAtivo, contagemAtivos, type Agente } from '@/lib/agentes';
 import {
   Bell, BellOff, Loader2, ChevronLeft, ChevronRight, Sparkles, Users,
 } from 'lucide-react';
@@ -50,8 +50,8 @@ export default function AgentesPage() {
   const { meus, sugestoes } = useMemo(() => {
     const p = (prefs || {}) as Record<string, unknown>;
     return {
-      meus: AGENTES.filter((a) => !a.emBreve),
-      sugestoes: AGENTES.filter((a) => a.emBreve || !agenteAtivo(a, p)),
+      meus: AGENTES_NO_AR,
+      sugestoes: AGENTES_NO_AR.filter((a) => !agenteAtivo(a, p)),
     };
   }, [prefs]);
 

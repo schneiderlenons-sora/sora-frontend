@@ -529,7 +529,7 @@ export function conteudoDoCurso(cursoId: string): CursoConteudo | null {
   return CONTEUDOS[cursoId] || null;
 }
 
-/** O curso já pode ser aberto? A capa usa isto pra decidir link × "em breve". */
+/** O curso já pode ser aberto? Sem conteúdo, ele nem aparece no painel. */
 export function cursoDisponivel(cursoId: string): boolean {
   return !!CONTEUDOS[cursoId];
 }

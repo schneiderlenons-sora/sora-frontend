@@ -7,17 +7,19 @@ import { useAuth } from '@/contexts/AuthContext';
 import { api } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
 import {
-  ArrowLeft, Plug, Check, Clock, Sparkles, X, Lock, ExternalLink,
+  ArrowLeft, Plug, Check, Sparkles, X, Lock, ExternalLink,
   ShieldCheck, RefreshCw, Zap, Trash2, Copy, Loader2, ChevronRight,
 } from 'lucide-react';
 
 const BRAND = 'hsl(var(--primary))';
 
-type Status = 'disponivel' | 'em_breve' | 'conectada';
+// ⚠️ Só entra plataforma que já conecta. Mercado Pago, Asaas, PagSeguro, Shopify
+// e WooCommerce saíram em dez/2026: eram cards "em breve" sem nada por trás.
+type Status = 'disponivel' | 'conectada';
 type Plataforma = {
   id: string;
   nome: string;
-  categoria: 'Infoprodutos' | 'Pagamentos' | 'E-commerce';
+  categoria: 'Infoprodutos' | 'Pagamentos';
   cor: string;
   descricao: string;
   status: Status;
@@ -74,16 +76,9 @@ const PLATAFORMAS: Plataforma[] = [
       'Copie o signing secret do Stripe e cole aqui',
     ],
   },
-  { id: 'mercadopago', nome: 'Mercado Pago',   categoria: 'Pagamentos', cor: '#00b1ea', descricao: 'Em breve — integração via Access Token.',         status: 'em_breve' },
-  { id: 'asaas',       nome: 'Asaas',          categoria: 'Pagamentos', cor: '#1e7d8c', descricao: 'Em breve.',                                       status: 'em_breve' },
-  { id: 'pagseguro',   nome: 'PagSeguro',      categoria: 'Pagamentos', cor: '#fdb022', descricao: 'Em breve.',                                       status: 'em_breve' },
-
-  // ECOMMERCE
-  { id: 'shopify',    nome: 'Shopify',     categoria: 'E-commerce', cor: '#95bf47', descricao: 'Em breve — App oficial Sora.', status: 'em_breve' },
-  { id: 'woocommerce', nome: 'WooCommerce', categoria: 'E-commerce', cor: '#7f54b3', descricao: 'Em breve — plugin WordPress.', status: 'em_breve' },
 ];
 
-const CATEGORIAS: Plataforma['categoria'][] = ['Infoprodutos', 'Pagamentos', 'E-commerce'];
+const CATEGORIAS: Plataforma['categoria'][] = ['Infoprodutos', 'Pagamentos'];
 
 export default function IntegracoesPage() {
   const { temNegocios, phone } = useAuth();
@@ -148,7 +143,7 @@ export default function IntegracoesPage() {
             <section key={cat} className="space-y-3 animate-fade-in" style={{ animationDelay: `${120 + idx * 60}ms` }}>
               <div className="flex items-baseline justify-between">
                 <h2 className="text-xs font-bold uppercase tracking-widest text-muted-foreground">{cat}</h2>
-                <span className="text-[10px] text-muted-foreground tabular-nums">{grupo.length} plataformas</span>
+                <span className="text-[10px] text-muted-foreground tabular-nums">{grupo.length} {grupo.length === 1 ? 'plataforma' : 'plataformas'}</span>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 {grupo.map((p: any) => (
@@ -183,7 +178,6 @@ function CardPlataforma({ p, onClick, onDesconectar }: { p: Plataforma; onClick:
         relative text-left rounded-2xl border bg-card p-4 transition-all
         ${disponivel ? 'border-border hover:border-foreground/30 hover:shadow-md hover:-translate-y-0.5 cursor-pointer' : ''}
         ${conectada ? 'border-green-500/40' : ''}
-        ${p.status === 'em_breve' ? 'border-dashed border-border opacity-60' : ''}
       `}
     >
       {/* Destaque badge */}
@@ -194,7 +188,7 @@ function CardPlataforma({ p, onClick, onDesconectar }: { p: Plataforma; onClick:
         </span>
       )}
 
-      <button onClick={onClick} disabled={p.status === 'em_breve'} className="w-full text-left disabled:cursor-not-allowed">
+      <button onClick={onClick} className="w-full text-left">
         <div className="flex items-start gap-3 mb-3">
           <div className="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 text-white font-bold text-base shadow-sm"
                style={{ background: `linear-gradient(135deg, ${p.cor} 0%, ${escurecer(p.cor)} 100%)` }}>
@@ -242,13 +236,6 @@ function StatusPill({ status }: { status: Status }) {
       </span>
     );
   }
-  if (status === 'em_breve') {
-    return (
-      <span className="inline-flex items-center gap-1 mt-1 text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
-        <Clock size={9} /> Em breve
-      </span>
-    );
-  }
   return (
     <span className="inline-flex items-center gap-1 mt-1 text-[9px] font-bold uppercase tracking-wider" style={{ color: BRAND }}>
       <Sparkles size={9} /> Disponível
@@ -284,7 +271,6 @@ function ModalConectar({ plataforma, onClose }: { plataforma: Plataforma; onClos
   const [sucesso, setSucesso]   = useState<{ webhookUrl: string; secret: string } | null>(null);
   const [erro, setErro] = useState('');
   const jaConectada = plataforma.status === 'conectada';
-  const disponivel  = plataforma.status === 'disponivel';
   async function handleConectar() {
     if (!phone) return;
     setErro('');
@@ -344,12 +330,6 @@ function ModalConectar({ plataforma, onClose }: { plataforma: Plataforma; onClos
                 } catch (e: any) { alert(e.message); }
               }}
             />
-          ) : !disponivel ? (
-            <div className="text-center py-6">
-              <Clock size={24} className="text-muted-foreground mx-auto mb-2" />
-              <p className="text-sm font-bold text-foreground">Em breve</p>
-              <p className="text-xs text-muted-foreground mt-1">Estamos finalizando essa integração.</p>
-            </div>
           ) : (
             <>
               <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-3">Como conectar</p>
@@ -428,7 +408,7 @@ function ModalConectar({ plataforma, onClose }: { plataforma: Plataforma; onClos
         </div>
 
         {/* Footer */}
-        {disponivel && !sucesso && !jaConectada && (
+        {!sucesso && !jaConectada && (
           <div className="p-5 border-t border-border bg-muted/20 flex items-center gap-2">
             <button onClick={onClose} className="flex-1 px-4 py-3 rounded-xl text-sm font-bold text-foreground bg-card border border-border hover:bg-muted/60 transition-colors">
               Cancelar
