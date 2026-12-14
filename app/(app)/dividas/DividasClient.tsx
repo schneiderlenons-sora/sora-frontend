@@ -7,6 +7,7 @@ import { api } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
 import NovaDividaModal from '@/components/dividas/NovaDividaModal';
 import PagarParcelaModal from '@/components/dividas/PagarParcelaModal';
+import PlanilhaParcelasModal from '@/components/dividas/PlanilhaParcelasModal';
 import SugestoesBaixa from '@/components/dividas/SugestoesBaixa';
 import PermissaoGuard from '@/components/ui/PermissaoGuard';
 import IconeMarca, { slugDaMarca } from '@/components/ui/IconeMarca';
@@ -14,7 +15,7 @@ import { proximoVencimento, parcelasEmAtraso, statusDeAtraso, hojeSP } from '@/l
 import {
   Plus, Sparkles, Receipt, Pencil, Trash2, ArrowDownRight, CheckCircle2,
   AlertCircle, Loader2, TrendingDown, Calendar, Zap, Eye, EyeOff,
-  AlertTriangle, MoreVertical, Bell, BellOff, Trophy, Tag,
+  AlertTriangle, MoreVertical, Bell, BellOff, Trophy, Tag, ListChecks,
 } from 'lucide-react';
 import { tipoDaDivida } from '@/lib/tipos-divida';
 import { usaValorPago, saldoDaDivida, proximaParcela, saldoInformado } from '@/lib/saldo-divida';
@@ -56,6 +57,8 @@ export default function DividasClient({ phoneInicial, initialData }: { phoneInic
   const [edicao,    setEdicao]    = useState<any | null>(null);
   const [pagarOpen, setPagarOpen] = useState<any | null>(null);
   const [confirmDel,setConfirmDel]= useState<any | null>(null);
+  // Planilha de parcelas do banco: a dívida que a recebe, ou null pra criar uma.
+  const [planilha,  setPlanilha]  = useState<{ divida: any | null } | null>(null);
   const [toast,     setToast]     = useState<string>('');
   const [filtro,    setFiltro]    = useState<'ativas' | 'quitadas' | 'todas'>('ativas');
 
@@ -277,6 +280,7 @@ export default function DividasClient({ phoneInicial, initialData }: { phoneInic
                 onPagar={() => setPagarOpen(d)}
                 onEditar={() => { setEdicao(d); setNovaOpen(true); }}
                 onExcluir={() => setConfirmDel(d)}
+                onPlanilha={() => setPlanilha({ divida: d })}
                 onToggleLembrete={() => toggleLembreteDivida(d)}
                 onTogglePrevistos={() => togglePrevistos(d)}
               />
@@ -292,6 +296,16 @@ export default function DividasClient({ phoneInicial, initialData }: { phoneInic
           edicao={edicao}
           onClose={() => { setNovaOpen(false); setEdicao(null); }}
           onSuccess={() => { carregar(); flash(edicao ? '✓ Dívida atualizada.' : '✓ Dívida criada.'); }}
+          onPlanilha={() => { const d = edicao; setNovaOpen(false); setEdicao(null); setPlanilha({ divida: d }); }}
+        />
+      )}
+
+      {planilha && phone && (
+        <PlanilhaParcelasModal
+          phone={phone}
+          divida={planilha.divida}
+          onClose={() => setPlanilha(null)}
+          onSuccess={(msg) => { carregar(); flash(msg); }}
         />
       )}
 
@@ -374,11 +388,12 @@ interface DividaCardProps {
   onPagar:   () => void;
   onEditar:  () => void;
   onExcluir: () => void;
+  onPlanilha: () => void;
   onToggleLembrete: () => void;
   onTogglePrevistos: () => void;
 }
 
-function DividaCard({ divida, ocultar, delay, onPagar, onEditar, onExcluir, onToggleLembrete, onTogglePrevistos }: DividaCardProps) {
+function DividaCard({ divida, ocultar, delay, onPagar, onEditar, onExcluir, onPlanilha, onToggleLembrete, onTogglePrevistos }: DividaCardProps) {
   const fmt = useDinheiro({ entrada: 'ouZero' });
   const [menuOpen, setMenuOpen] = useState(false);
   // Rótulo, cor e ícone do tipo: a MESMA lista do formulário (lib/tipos-divida).
@@ -519,6 +534,13 @@ function DividaCard({ divida, ocultar, delay, onPagar, onEditar, onExcluir, onTo
                             className="w-full flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-muted text-xs text-foreground transition-colors">
                       <Pencil size={12} /> Editar
                     </button>
+                    {/* Open Finance não: ali o banco já atualiza as parcelas. */}
+                    {!ehDoBanco && (
+                      <button onClick={() => { setMenuOpen(false); onPlanilha(); }}
+                              className="w-full flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-muted text-xs text-foreground transition-colors">
+                        <ListChecks size={12} /> {divida.cronograma_em ? 'Parcelas do banco' : 'Importar parcelas (PDF)'}
+                      </button>
+                    )}
                     <button onClick={() => { setMenuOpen(false); onExcluir(); }}
                             className="w-full flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/40 text-xs text-red-600 dark:text-red-400 transition-colors">
                       <Trash2 size={12} /> Excluir
@@ -552,7 +574,7 @@ function DividaCard({ divida, ocultar, delay, onPagar, onEditar, onExcluir, onTo
             {concluida ? 'Quitada' : 'Saldo devedor'}
           </p>
           {!concluida && saldoInformado(divida) && (
-            <p className="text-[10px] text-muted-foreground">informado por você</p>
+            <p className="text-[10px] text-muted-foreground">{divida.cronograma_em ? 'pela lista do banco' : 'informado por você'}</p>
           )}
           <p className="text-lg font-bold tabular tracking-tight mt-0.5"
              style={{ color: concluida ? '#22c55e' : tipo.cor }}>
@@ -577,6 +599,17 @@ function DividaCard({ divida, ocultar, delay, onPagar, onEditar, onExcluir, onTo
                  style={{ width: `${pct}%`, background: `linear-gradient(90deg, ${tipo.cor}, color-mix(in srgb, ${tipo.cor} 67%, transparent))` }} />
           </div>
         </div>
+      )}
+
+      {/* Planilha do banco importada (migration 224): o caminho pra lista. */}
+      {divida.cronograma_em && !ehDoBanco && (
+        <button onClick={onPlanilha}
+                className="w-full mb-3 rounded-xl px-3 py-2.5 bg-muted/40 hover:bg-muted/70 transition-colors flex items-center gap-2 text-left text-[11px]"
+                style={{ border: '1px solid hsl(var(--border) / 0.6)' }}>
+          <ListChecks size={13} className="text-primary flex-shrink-0" />
+          <span className="flex-1 min-w-0 text-muted-foreground">Parcelas do banco importadas</span>
+          <span className="font-semibold text-primary flex-shrink-0">Ver lista</span>
+        </button>
       )}
 
       {/* PARCELA EM ATRASO — fica aqui até o pagamento ser registrado.

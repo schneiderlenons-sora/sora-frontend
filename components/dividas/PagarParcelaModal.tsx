@@ -12,6 +12,7 @@ import type { DebitoEmprestimo } from '@/lib/api';
 import { hojeSP } from '@/lib/vencimento-divida';
 // Parcelamento pago a mais: a última parcela é o que sobrou (lib/saldo-divida.ts).
 import { proximaParcela, saldoDepoisDoPagamento } from '@/lib/saldo-divida';
+import { saldoDaPlanilhaDepois } from '@/lib/planilha-parcelas';
 
 const TIPOS_PAGAMENTO = [
   { v: 'parcela',       l: 'Parcela',         desc: 'Pagamento mensal regular',     icon: Receipt },
@@ -231,7 +232,9 @@ export default function PagarParcelaModal({ phone, divida, onClose, onSuccess }:
             )}
             {/* Saldo devedor informado pela pessoa: quanto fica depois (mesma regra do backend) */}
             {(() => {
-              const novo = tipo === 'juros_atraso' ? null : saldoDepoisDoPagamento(divida, (Number(divida.parcelas_pagas) || 0) + 1);
+              const novo = tipo === 'juros_atraso' ? null
+                // Planilha do banco importada: o saldo é o que ela mostra.
+                : saldoDaPlanilhaDepois(divida) ?? saldoDepoisDoPagamento(divida, (Number(divida.parcelas_pagas) || 0) + 1);
               return novo == null ? null : (
                 <p className="text-[11px] text-muted-foreground mt-1">
                   Saldo devedor passa para <strong className="text-foreground tabular">{fmt(novo)}</strong>

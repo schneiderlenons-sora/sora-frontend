@@ -383,6 +383,15 @@ export async function dividasDireto(grupoId: string, userId: string) {
     }
   }
 
+  // Planilha de parcelas do banco (migration 224) — porte de `anexarCronograma`
+  // (services/cronogramaDivida.js): da última paga até 24 adiante.
+  await Promise.all(lista.filter((d) => d.cronograma_em && !d.of_id && d.status !== 'quitada').map(async (d) => {
+    const { data } = await supabaseAdmin.from('divida_parcelas')
+      .select('numero, vencimento, valor, saldo').eq('divida_id', d.id)
+      .gte('numero', Number(d.parcelas_pagas) || 0).order('numero', { ascending: true }).limit(25);
+    if (data) d.cronograma_proximas = data;
+  }));
+
   const ativas = lista.filter((d) => d.status === 'ativa' || d.status === 'em_atraso');
   // Espelha routes/dividas.js: saldo do BANCO primeiro (migration 155); a
   // conta local só entra em dívida manual, que não tem o campo — e, no

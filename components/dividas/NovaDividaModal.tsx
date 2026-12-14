@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { X, Loader2, AlertCircle, Check, Receipt, Camera, Upload, Trash2, Ticket, Trophy } from 'lucide-react';
+import { X, Loader2, AlertCircle, Check, Receipt, Camera, Upload, Trash2, Ticket, Trophy, ListChecks, ChevronRight } from 'lucide-react';
 import { TIPOS_DIVIDA } from '@/lib/tipos-divida';
 import { api } from '@/lib/api';
 import { useSimboloMoeda, useMoedaBase } from '@/lib/moeda-base';
@@ -53,9 +53,11 @@ interface Props {
   edicao?: any | null;
   onClose: () => void;
   onSuccess: () => void;
+  /** Abre a importação da planilha de parcelas do banco (nova dívida ou esta). */
+  onPlanilha?: () => void;
 }
 
-export default function NovaDividaModal({ phone, edicao, onClose, onSuccess }: Props) {
+export default function NovaDividaModal({ phone, edicao, onClose, onSuccess, onPlanilha }: Props) {
   const simbolo = useSimboloMoeda();
   const moeda = useMoedaBase();
   const ediMode = !!edicao;
@@ -261,6 +263,21 @@ export default function NovaDividaModal({ phone, edicao, onClose, onSuccess }: P
         </div>
 
         <div className="flex-1 min-h-0 overflow-y-auto p-6 space-y-5">
+
+          {/* Financiamento com parcela que muda todo mês: a lista do banco já
+              traz tudo (migration 224). Primeiro item porque dispensa o resto. */}
+          {onPlanilha && !ediMode && (
+            <button type="button" onClick={onPlanilha}
+                    className="w-full rounded-2xl p-3.5 flex items-center gap-3 text-left bg-primary/5 hover:bg-primary/10 transition-colors"
+                    style={{ border: '1px solid hsl(var(--primary) / 0.3)' }}>
+              <ListChecks size={18} className="text-primary flex-shrink-0" />
+              <span className="flex-1 min-w-0">
+                <span className="block text-sm font-semibold text-foreground">Importar do arquivo do banco</span>
+                <span className="block text-[11px] text-muted-foreground leading-snug">Tem o PDF com a lista de parcelas? A Sora preenche e acompanha.</span>
+              </span>
+              <ChevronRight size={16} className="text-muted-foreground flex-shrink-0" />
+            </button>
+          )}
 
           {/* Foto do que está sendo pago (opcional) — ajuda a visualizar */}
           <div>
@@ -476,6 +493,13 @@ export default function NovaDividaModal({ phone, edicao, onClose, onSuccess }: P
                 Para financiamento com parcela que muda todo mês. Com ele preenchido, a Sora usa esse valor no lugar
                 de &quot;parcelas que faltam × parcela&quot; e o baixa a cada parcela paga. Atualize quando o banco mostrar outro.
               </p>
+              {onPlanilha && ediMode && (
+                <button type="button" onClick={onPlanilha}
+                        className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline py-1">
+                  <ListChecks size={14} />
+                  {edicao?.cronograma_em ? 'Ver a lista de parcelas do banco' : 'Importar a lista de parcelas do banco (PDF)'}
+                </button>
+              )}
             </div>
           )}
 

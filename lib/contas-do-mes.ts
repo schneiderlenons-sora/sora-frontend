@@ -25,6 +25,7 @@
 //     ficam fora.
 // =============================================================================
 
+import { valorDaParcelaEm } from './planilha-parcelas';
 import { montarExtrato, type TransacaoExtrato, type Ajuste } from './extrato-futuro';
 import type { ItemRecorrente, ItemParcelado } from './previstos';
 import { venceEm } from './frequencia-recorrencia';
@@ -217,7 +218,7 @@ export function montarContasDoMes(p: {
     if (!pg || ym(pg) !== mes || !(Number(d.valor_parcela) > 0)) continue;
     itens.push({
       chave: `paga:divida:${d.id}:${pg}`, tipo: 'pagar', origem: 'divida',
-      descricao: d.titulo || 'Parcela', valor: cent(d.valor_parcela), estimado: false,
+      descricao: d.titulo || 'Parcela', valor: cent(valorDaParcelaEm(d, pg)), estimado: false,
       data: pg, status: 'paga', carteira: d.carteira ?? null, dividaId: d.id ?? null,
     });
   }

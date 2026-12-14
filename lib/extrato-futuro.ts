@@ -1,3 +1,4 @@
+import { valorDaParcelaEm } from './planilha-parcelas';
 import { venceEm, type RecorrenciaQuando } from './frequencia-recorrencia';
 import type { ItemRecorrente, ItemParcelado, FaturaProjetada } from './previstos';
 import { proximoVencimento, ocorrencia } from './vencimento-divida';
@@ -368,7 +369,7 @@ export function montarExtrato(params: {
       push({
         data,
         tipo: 'Gasto',
-        valor: cent(d.valor_parcela),
+        valor: cent(valorDaParcelaEm(d, data)), // com a planilha do banco, o valor DAQUELE mês
         descricao: d.titulo || 'Parcela',
         carteira: d.carteira ?? null,
         dividaId: d.id ?? null,

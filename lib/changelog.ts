@@ -214,4 +214,10 @@ export const CHANGELOG: NovidadeEntry[] = [
     titulo: 'Reagendar várias tarefas de uma vez',
     descricao: 'Em Tarefas, toque em "Selecionar", marque as que quiser e escolha a nova data. As atrasadas têm um atalho: "Reagendar", no quadro "Pra agora". Dá para desfazer logo depois.',
   },
+  {
+    versao: '1.34',
+    data: '2026-12-13',
+    titulo: 'Importe as parcelas do seu financiamento',
+    descricao: 'Em Dívidas, importe o arquivo do banco com a lista de parcelas (PDF, Excel ou CSV). A cada pagamento registrado, o valor da próxima parcela e o saldo devedor seguem a lista. Ideal para financiamento com parcela que muda todo mês.',
+  },
 ];

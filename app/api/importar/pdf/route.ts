@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createSupabaseServer } from '@/lib/supabase-server';
+import { linhasDaTabela, type ItemPdf } from '@/lib/pdf-tabela';
 
 // Extração de texto do PDF de fatura/extrato. Roda no SERVIDOR (Node) de
 // propósito: o pdf.js no navegador quebra o bundle (require("canvas")), e em
@@ -24,8 +25,13 @@ export async function POST(req: NextRequest) {
   }
 
   let file: File | null = null;
+  // `modo=tabela` (planilha de parcelas de dívida): tabela larga, de muitas
+  // páginas e às vezes em página girada. Só esse modo muda a montagem da linha;
+  // fatura e extrato seguem exatamente como eram.
+  let tabela = false;
   try {
     const form = await req.formData();
+    tabela = form.get('modo') === 'tabela';
     const f = form.get('file');
     if (f instanceof File) file = f;
   } catch {
@@ -50,11 +56,16 @@ export async function POST(req: NextRequest) {
     }).promise;
 
     const linhas: string[] = [];
-    const MAX_PAGINAS = 40;                       // fatura/extrato normal não passa disso
+    const MAX_PAGINAS = tabela ? 80 : 40;         // fatura/extrato normal não passa de 40
     const nPags = Math.min(doc.numPages || 0, MAX_PAGINAS);
     for (let p = 1; p <= nPags; p++) {
       const page = await doc.getPage(p);
       const content = await page.getTextContent();
+      if (tabela) {
+        linhas.push(...linhasDaTabela(content.items as ItemPdf[], page.getViewport({ scale: 1 }).transform));
+        try { page.cleanup(); } catch { /* ok */ }
+        continue;
+      }
       // O PDF não tem "linhas", só fragmentos posicionados. Agrupa por Y
       // (arredondado), ordena por X e junta — reconstrói a linha visual.
       const porY = new Map<number, { x: number; s: string }[]>();

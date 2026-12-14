@@ -84,6 +84,7 @@
     "eval:faturas-na-lista": "npx tsx lib/faturas-na-lista.eval.mjs",
     "eval:divisao": "npx tsx lib/divisao.eval.mjs",
     "eval:agenda-movimentacoes": "npx tsx lib/agenda-movimentacoes.eval.mjs",
+    "eval:planilha-parcelas": "npx tsx lib/planilha-parcelas.eval.mjs",
     "eval:saldo-divida": "npx tsx lib/saldo-divida.eval.mjs"
   },
   "dependencies": {

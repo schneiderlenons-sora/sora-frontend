@@ -124,6 +124,9 @@ export type RegraNegocio = {
   created_at?: string; updated_at?: string;
 };
 
+/** Uma linha da planilha de parcelas do banco (`saldo` = saldo devedor depois dela). */
+export interface ParcelaPlanilha { numero: number; vencimento: string; valor: number; saldo: number | null }
+
 /** Débito do extrato que parece ter pago a parcela de uma dívida (GET /dividas/conciliacao). */
 export type SugestaoBaixaDivida = {
   divida_id: string; titulo: string; valor_parcela: number; vencimento: string;
@@ -991,6 +994,14 @@ export const api = {
       req<{ divida: any; quitada: boolean; debito?: any }>(`/api/dividas/${id}/quitar`, { method: 'POST', body: JSON.stringify(body) }),
     pagamentos: (id: string) =>
       req<any[]>(`/api/dividas/${id}/pagamentos`),
+    // Planilha de parcelas do banco (migration 224). O arquivo é lido no painel;
+    // só número, vencimento, valor e saldo vão pro servidor.
+    cronograma: (id: string) =>
+      req<{ parcelas: ParcelaPlanilha[] }>(`/api/dividas/${id}/cronograma`),
+    salvarCronograma: (id: string, body: { phone: string; parcelas: ParcelaPlanilha[]; parcelas_pagas: number; taxa_juros?: number | null }) =>
+      req<{ divida: any; parcelas: number }>(`/api/dividas/${id}/cronograma`, { method: 'PUT', body: JSON.stringify(body) }),
+    removerCronograma: (id: string, phone: string) =>
+      req<{ divida: any }>(`/api/dividas/${id}/cronograma`, { method: 'DELETE', body: JSON.stringify({ phone }) }),
     // Débitos do extrato que parecem parcelas (sugestões) + débitos recentes de empréstimo (ligar à mão).
     conciliacao: (phone: string) =>
       req<{ sugestoes: SugestaoBaixaDivida[]; debitos: DebitoEmprestimo[] }>(`/api/dividas/conciliacao/${phone}`),

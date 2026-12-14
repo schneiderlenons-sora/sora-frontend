@@ -1,5 +1,6 @@
 'use client';
 
+import { valorDaParcelaEm } from '@/lib/planilha-parcelas';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import useSWR from 'swr';
 import {
@@ -847,6 +848,7 @@ export default function PrevistosClient({ phoneInicial }: { phoneInicial?: strin
         .filter((d: any) => d.status !== 'quitada' && Number(d.valor_parcela) > 0 && d.nos_previstos !== false)
         .map((d: any) => ({
           ...itemDaDivida(d),
+          valor: valorDaParcelaEm(d, ymHoje), // com a planilha do banco, o valor deste mês
           // ⚠️ Pelo próximo vencimento (a regra da manchete e do card da
           // dívida): parcela paga ADIANTADA é "já saiu"; atrasada e não paga
           // segue "ainda sai" — a data sozinha errava os dois casos.
@@ -943,7 +945,7 @@ export default function PrevistosClient({ phoneInicial }: { phoneInicial?: strin
     const desp: ItemComposicao[] = [];
     const rec: ItemComposicao[] = [];
     for (const l of linhas) {
-      if (l.origem === 'divida') { desp.push(itemDaDivida(l.ref)); continue; }
+      if (l.origem === 'divida') { desp.push({ ...itemDaDivida(l.ref), valor: l.valor }); continue; }
       if (l.origem === 'fatura') { desp.push(itemDaFatura(l.ref)); continue; }
       const item = itemDaRecorrencia(l.ref, l.vezes);
       (l.tipo === 'Recebimento' ? rec : desp).push(item);

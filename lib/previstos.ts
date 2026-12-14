@@ -97,6 +97,7 @@ export type MesProjetado = {
   eventos: EventoMes[];
 };
 
+import { valorDaParcelaEm } from './planilha-parcelas';
 import { ocorrenciasNoMes } from '@/lib/frequencia-recorrencia';
 
 const cent = (n: number) => Math.round((Number(n) || 0) * 100) / 100;
@@ -190,7 +191,7 @@ export function linhasDoMes(params: {
     linhas.push({
       origem: 'divida',
       tipo: 'Gasto',
-      valor: cent(d.valor_parcela),
+      valor: cent(valorDaParcelaEm(d, ym)), // com a planilha do banco, o valor DAQUELE mês
       vezes: 1,
       estimado: false,
       ref: d,
