@@ -76,7 +76,7 @@ export type DocsDoConsentimento = {
   cpf?: string;
   cnpj?: string;
   /** O que falta preencher, pra barrar antes de gastar a chamada na Celcoin. */
-  falta: 'cpf' | 'cnpj' | null;
+  falta: 'cpf' | 'cpf_invalido' | 'cnpj' | null;
   empresarial: boolean;
 };
 
@@ -102,7 +102,11 @@ export function documentosDoConsentimento(opts: {
   const cnpj = empresarial ? soDigitos(opts.cnpj) : '';
 
   // ⚠️ O CPF É EXIGIDO SEMPRE, inclusive em PJ, onde identifica quem autoriza.
-  const falta: DocsDoConsentimento['falta'] = !cpf ? 'cpf' : (empresarial && !cnpj ? 'cnpj' : null);
+  // ⚠️ E CONFERIDO: CPF com dígito trocado passava, e quem recusava era o banco
+  // ("Não autorizado"), sem dizer o motivo (Banco do Brasil, 14/12/2026).
+  const falta: DocsDoConsentimento['falta'] = !cpf ? 'cpf'
+    : !cpfValido(cpf) ? 'cpf_invalido'
+    : (empresarial && !cnpj ? 'cnpj' : null);
 
   return {
     cpf: cpf || undefined,
@@ -112,12 +116,26 @@ export function documentosDoConsentimento(opts: {
   };
 }
 
+/** Confere os dois dígitos verificadores. Recebe só os números. */
+export function cpfValido(cpf: string): boolean {
+  if (!/^\d{11}$/.test(cpf) || /^(\d)\1{10}$/.test(cpf)) return false;
+  const digito = (ate: number) => {
+    let soma = 0;
+    for (let i = 0; i < ate; i++) soma += Number(cpf[i]) * (ate + 1 - i);
+    return ((soma * 10) % 11) % 10;
+  };
+  return digito(9) === Number(cpf[9]) && digito(10) === Number(cpf[10]);
+}
+
 /** A frase que a tela mostra quando falta documento. */
 export function textoDoQueFalta(falta: DocsDoConsentimento['falta'], empresarial: boolean): string {
   if (falta === 'cpf') {
     return empresarial
       ? 'Informe também o CPF de quem responde pela empresa no banco — é essa pessoa que autoriza o acesso.'
       : 'Informe seu CPF pra continuar.';
+  }
+  if (falta === 'cpf_invalido') {
+    return 'Esse CPF não é válido. Confira os números: tem de ser o CPF do titular que entra no app do banco.';
   }
   if (falta === 'cnpj') return 'Informe o CNPJ da empresa — este banco exige os dois documentos.';
   return '';

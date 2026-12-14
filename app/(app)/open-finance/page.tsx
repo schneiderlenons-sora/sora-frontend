@@ -306,7 +306,7 @@ export default function OpenFinancePage() {
           setAuthId(''); setFlash('Esse banco já está autorizado — toque em Sincronizar.'); return;
         }
         if (s === 'LOGIN_ERROR' || s === 'REJECTED') {
-          setAuthId(''); setErro('O banco recusou a autorização. Conecte de novo.'); return;
+          setAuthId(''); setErro('O banco recusou a autorização. Conecte de novo e confira o CPF: tem de ser o do titular que entra no app do banco.'); return;
         }
         if (s === 'EXPIRED') {
           setAuthId(''); setErro('O consentimento expirou. Conecte de novo.'); return;

@@ -1071,3 +1071,21 @@ a 3 (pago com o crédito da redução).
   NÃO volta sozinho de `past_due` ao anular uma fatura que não é a última: fica
   assim até a próxima paga. A regra `quantidadePagaEmVigor` segurou as 2 no
   banco (teto = quantidade da assinatura).
+
+## "Não autorizado" no banco: a nova tentativa saía com o CPF ANTIGO (14/12/2026)
+
+Relato: Banco do Brasil recusando sempre ("Não autorizado" no site do BB e, na
+volta, "URL de callback inválida" na página da Polp — a 2ª é consequência da
+1ª). No provedor: `rejectedBy: ASPSP`, `CONSENT_EXPIRED` (o banco nunca concluiu
+a autorização). Outras conexões do BB da mesma semana funcionavam.
+
+- ⚠️ **`/recreate` mantém CPF/CNPJ** (doc da Polp). O `/conectar` reaproveitava a
+  tentativa morta com ele: quem errou o CPF e digitava o certo continuava
+  recusado. Agora conectar de novo cria um pedido com o que foi digitado AGORA,
+  troca o `external_id` na MESMA linha (sem gastar vaga) e cancela o antigo. O
+  `/recreate` ficou só no botão "Autorizar" (mesmo CPF, por definição).
+- O CPF é conferido pelos dígitos antes de enviar (`cpfValido`). CPF válido de
+  outra pessoa continua passando: só o banco sabe quem é o titular.
+- A Polp **não devolve** o documento do pedido: não dá pra saber qual CPF saiu.
+- Motivo da recusa de um cliente: `/api/open-finance/diag-polp?key=…&debug=<consent>&foco=saldo&cru=1` → `consentimento.error`.
+- Evals: `eval:conectar-so-cartao` §3, `eval:instabilidade-of` §7 (backend), `eval:of-docs` §8 (frontend).
