@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { stripe } from '@/lib/stripe';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import { checkAdmin } from '@/lib/admin-server';
+import { estaCancelando } from '@/lib/cancelamento-stripe';
 
 export const dynamic = 'force-dynamic';
 
@@ -50,7 +51,7 @@ export async function GET(req: NextRequest) {
       assinatura = {
         id: sub.id,
         status: sub.status,
-        cancelaNoFim: !!sub.cancel_at_period_end,
+        cancelaNoFim: estaCancelando(sub),
         fimPeriodo: fim ? new Date(fim * 1000).toISOString() : null,
         quantidade: item?.quantity ?? null,
         intervalo: item?.price?.recurring?.interval === 'year' ? 'anual' : 'mensal',

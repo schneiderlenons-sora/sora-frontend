@@ -3,14 +3,10 @@ import { supabaseAdmin } from '@/lib/supabase-admin';
 import { checkAdmin } from '@/lib/admin-server';
 import { adminEmails } from '@/lib/admin';
 import { PACOTES_DRIVE } from '@/lib/espaco-drive';
+import { calcularMrr, calcularConexoes, type UsuarioMrr } from '@/lib/mrr';
+import { subsVivas, linhasDasLojas } from '@/lib/mrr-stripe';
 
 export const dynamic = 'force-dynamic';
-
-// Preços mensais (estimativa de MRR). Fonte real: lib/stripe.
-const PRECO = { basico: 19.9, premium: 29.9, platinum: 49.9 } as const;
-// Conexão de banco avulsa (Open Finance). Cobrada POR BANCO conectado, à parte
-// do plano — o vitalício não tem franquia e é quem mais contrata.
-const PRECO_OF = { mensal: 6, anual: 60 } as const;
 
 async function contar(build: (q: any) => any): Promise<number> {
   const { count } = await build(
@@ -22,6 +18,15 @@ async function contar(build: (q: any) => any): Promise<number> {
 export async function GET() {
   const gate = await checkAdmin();
   if ('error' in gate) return gate.error;
+
+  // Stripe, Play e Apple, em paralelo com o resto da página.
+  const lendoMrr = Promise.all([
+    subsVivas(),
+    linhasDasLojas(Date.now()),
+    supabaseAdmin.from('users')
+      .select('id, email, plano, plano_intervalo, plano_fonte, vitalicio, mrr_excluir, assinatura_cancelada, stripe_customer_id, stripe_subscription_id, of_conexoes_pagas, of_assinatura_id, of_assinatura_intervalo, of_assinatura_fim')
+      .or('plano.in.(basico,premium,platinum),of_conexoes_pagas.gt.0'),
+  ]);
 
   const d7  = new Date(Date.now() - 7  * 864e5).toISOString();
   const d30 = new Date(Date.now() - 30 * 864e5).toISOString();
@@ -107,44 +112,15 @@ export async function GET() {
     recEnviadas2 = await contar((q) => q.not('recuperacao_signup2_em', 'is', null));
   } catch { /* migration 057 pode não ter rodado */ }
 
-  // MRR = SÓ receita que RECORRE. Soma linha a linha os pagantes (básico/premium/
-  // black) e DESCARTA quem não gera recorrência:
-  //   • vitalício        → pagou uma vez, não renova
-  //   • assinatura_cancelada → cancelou (ainda tem acesso, mas não renova)
-  //   • mrr_excluir      → cortesia/acesso grátis marcado pelo admin
-  //   • e-mail de admin  → a conta do próprio dono
-  // Tolerante: se as colunas da migration 074 não existem, cai na conta antiga.
+  // ── MRR: SÓ receita que RECORRE (regra em lib/mrr, `eval:mrr`) ──────────
+  // Quem cancelou sai NO DIA em que cancela, mesmo com acesso até o fim do
+  // período. O anual fica à parte, dividido por 12 só no total.
+  const [subs, lojas, rMrr] = await lendoMrr;
+  // Sem os usuários não há conta: erro na tela, nunca um MRR de R$ 0.
+  if (rMrr.error) return NextResponse.json({ erro: `MRR: ${rMrr.error.message}` }, { status: 500 });
+  const usuariosMrr = (rMrr.data || []) as UsuarioMrr[];
+  const m = calcularMrr({ usuarios: usuariosMrr, subs, ...lojas, admins: adminEmails() });
   const premiumRecorrente = Math.max(0, premium - premiumVitalicio);
-  let mrr = basico * PRECO.basico + premiumRecorrente * PRECO.premium + platinum * PRECO.platinum;
-  let mrrExcluidos = 0, anuais = 0, recorrentesMensais = 0;
-  try {
-    const { data: pagantes, error } = await supabaseAdmin
-      .from('users')
-      .select('email, plano, plano_intervalo, vitalicio, mrr_excluir, assinatura_cancelada')
-      .in('plano', ['basico', 'premium', 'platinum']);
-    if (error) throw error;
-    const admins = adminEmails();
-    let soma = 0;
-    for (const u of pagantes || []) {
-      const preco = PRECO[u.plano as keyof typeof PRECO];
-      if (!preco) continue;
-      const fora =
-        u.vitalicio === true ||
-        u.assinatura_cancelada === true ||
-        u.mrr_excluir === true ||
-        (u.email && admins.includes(String(u.email).toLowerCase()));
-      if (fora) { mrrExcluidos++; continue; }
-      // MRR = receita que recorre TODO MÊS. Anual é PRÉ-PAGO (paga 1×/ano),
-      // então NÃO entra no MRR mensal — contamos à parte. Contar anual pelo
-      // preço mensal inflava o número (era a divergência com a conta manual de
-      // "pagantes mensais"). intervalo null = trata como mensal (não derruba
-      // pagante legado sem o campo).
-      if (u.plano_intervalo === 'anual') { anuais++; continue; }
-      recorrentesMensais++;
-      soma += preco;
-    }
-    mrr = soma;
-  } catch { /* migration 074 pode não ter rodado → mantém a estimativa antiga */ }
 
   // ── COBRANÇA EM DUPLICIDADE: vitalício COM assinatura ativa ──────────────
   //
@@ -186,31 +162,9 @@ export async function GET() {
   // os dois números divergem, é sinal de cliente pagando por algo que não está
   // usando — vale ligar pra ele antes de virar pedido de reembolso.
   //
-  // Mesma convenção do MRR do plano: ANUAL é PRÉ-PAGO, então fica FORA do MRR
-  // mensal e é contado à parte.
-  let ofUsuarios = 0, ofConexoesPagas = 0, ofMensais = 0, ofAnuais = 0;
-  let ofMrr = 0, ofReceitaAnual = 0;
-  try {
-    const { data, error } = await supabaseAdmin
-      .from('users')
-      .select('of_conexoes_pagas, of_assinatura_intervalo')
-      .gt('of_conexoes_pagas', 0);
-    if (error) throw error;
-    for (const u of data || []) {
-      const qtd = Number(u.of_conexoes_pagas) || 0;
-      if (qtd <= 0) continue;
-      ofUsuarios++;
-      ofConexoesPagas += qtd;
-      if (u.of_assinatura_intervalo === 'anual') {
-        ofAnuais += qtd;
-        ofReceitaAnual += qtd * PRECO_OF.anual;
-      } else {
-        // intervalo null = mensal (não derruba assinatura legada sem o campo).
-        ofMensais += qtd;
-        ofMrr += qtd * PRECO_OF.mensal;
-      }
-    }
-  } catch { /* colunas of_* podem não existir ainda */ }
+  // Mesma convenção do MRR do plano: anual fica à parte, e quem cancelou sai da
+  // receita no dia (a conexão segue valendo até o fim do período).
+  const of = calcularConexoes(usuariosMrr, subs);
 
   // ── ESPAÇO EXTRA DO DRIVE (migration 225) ───────────────────────────────
   // Mesma convenção: anual fica fora do MRR. `drive_assinatura_id` preenchido =
@@ -282,7 +236,7 @@ export async function GET() {
 
   return NextResponse.json({
     android, ios, desktop, semDado,
-    mrrExcluidos, cancelados, naoConcluido, recuperados,
+    mrrExcluidos: m.excluidos + m.semCobranca, cancelados, naoConcluido, recuperados,
     total, inativo, basico, premium, platinum, kit,
     ativos: total - inativo,
     premiumRecorrente, vitalicios, kitVitalicio, premiumVitalicio,
@@ -290,12 +244,17 @@ export async function GET() {
     vitalicioComAssinatura, vitalicioComAssinaturaEmails,
     novos7, novos30, pagouInativo, bugsAbertos, melhoriasAbertas,
     semPagamento, recEnviadas, recEnviadas2, recRecuperados,
-    anuais, recorrentesMensais,
-    mrr: Math.round(mrr * 100) / 100,
+    anuais: m.anuais, recorrentesMensais: m.mensais,
+    mrr: m.mrr,
+    mrrPorOrigem: m.porOrigem, anuaisPorOrigem: m.anuaisPorOrigem,
+    mrrCancelados: m.cancelados,
+    // Com os anuais ÷ 12: é o número que se compara com o do Stripe.
+    mrrTotal: Math.round((m.mrr + m.anuaisPorMes + of.mrr + of.anuaisPorMes + driveMrr + driveReceitaAnual / 12) * 100) / 100,
+    mrrEstimado: subs === null,
     // Open Finance avulso: receita (contratadas) + uso (conectadas).
-    ofUsuarios, ofConexoesPagas, ofMensais, ofAnuais,
-    ofMrr: Math.round(ofMrr * 100) / 100,
-    ofReceitaAnual: Math.round(ofReceitaAnual * 100) / 100,
+    ofUsuarios: of.clientes, ofConexoesPagas: of.pagas, ofMensais: of.mensais, ofAnuais: of.anuais,
+    ofMrr: of.mrr, ofReceitaAnual: of.receitaAnual,
+    ofEncerrando: of.encerrando, ofAtrasadas: of.atrasadas,
     driveClientes, driveAnuais,
     driveMrr: Math.round(driveMrr * 100) / 100,
     driveReceitaAnual: Math.round(driveReceitaAnual * 100) / 100,

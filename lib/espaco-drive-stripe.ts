@@ -4,6 +4,7 @@
 import type Stripe from 'stripe';
 import { stripe } from '@/lib/stripe';
 import { supabaseAdmin } from '@/lib/supabase-admin';
+import { estaCancelando } from '@/lib/cancelamento-stripe';
 import { ehAssinaturaDoDrive, estadoDoDrive, pacoteDoPrice, type EstadoDrive, type LinhaPaga, type SubDrive } from '@/lib/espaco-drive';
 
 const EM_DIA = new Set(['active', 'trialing']);
@@ -35,7 +36,7 @@ async function resumir(sub: Stripe.Subscription): Promise<SubDrive> {
   return {
     id: sub.id, status: sub.status, criadaEm: sub.created,
     gb: pacote?.gb ?? 0, intervalo: pacote?.intervalo ?? 'mensal',
-    cancelaNoFim: sub.cancel_at_period_end,
+    cancelaNoFim: estaCancelando(sub),
     fimMs: item?.current_period_end ? item.current_period_end * 1000 : null,
     faturas,
   };
@@ -72,7 +73,7 @@ export async function encerrarDriveSemPlano(customerId: string | null | undefine
   if (!customerId) return;
   try {
     const { data } = await stripe.subscriptions.list({ customer: customerId, status: 'active', limit: 100 });
-    for (const s of data.filter((x) => ehAssinaturaDoDrive(x) && !x.cancel_at_period_end)) {
+    for (const s of data.filter((x) => ehAssinaturaDoDrive(x) && !estaCancelando(x))) {
       await stripe.subscriptions.update(s.id, { cancel_at_period_end: true, metadata: { encerrada_por: 'fim_do_plano' } });
     }
   } catch (e) {

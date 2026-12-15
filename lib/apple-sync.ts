@@ -1,7 +1,7 @@
 import { supabaseAdmin } from './supabase-admin';
 import { statusDasAssinaturas, ambienteDe, ErroApple } from './app-store';
 import {
-  lerAssinaturaApple, planoDasAssinaturasApple, decidirPatchUsuarioApple, appleMandaNoPlano, type LeituraApple,
+  lerAssinaturaApple, linhaComDireitoApple, planoDasAssinaturasApple, decidirPatchUsuarioApple, appleMandaNoPlano, type LeituraApple,
 } from './apple-billing';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -51,7 +51,7 @@ async function gravar(userId: string, e: LeituraApple) {
 /** Relê todas as assinaturas Apple da pessoa e acerta `users`. */
 export async function recalcularPlanoApple(userId: string): Promise<string | null> {
   const [{ data: linhas, error: eL }, { data: u, error: eU }] = await Promise.all([
-    supabaseAdmin.from('apple_assinaturas').select('plano, intervalo, estado, expira_em').eq('user_id', userId),
+    supabaseAdmin.from('apple_assinaturas').select('plano, intervalo, estado, expira_em, auto_renova').eq('user_id', userId),
     supabaseAdmin.from('users').select(COLUNAS_USER).eq('id', userId).maybeSingle(),
   ]);
   // Sem dado, não se afirma nada: rebaixar por leitura que falhou tiraria o
@@ -62,6 +62,15 @@ export async function recalcularPlanoApple(userId: string): Promise<string | nul
   if (patch) {
     const { error } = await supabaseAdmin.from('users').update(patch).eq('id', userId);
     if (error) throw new Error(`users: ${error.message}`);
+  }
+
+  // Marca de "cancelou, mas ainda tem acesso" (a lista do admin usa). Update
+  // SEPARADO: falha aqui não pode derrubar a ativação do plano acima.
+  const emVigor = (linhas || []).filter((l) => linhaComDireitoApple(l, Date.now()));
+  if (emVigor.length && (patch?.plano_fonte ?? u.plano_fonte) === 'apple') {
+    const { error } = await supabaseAdmin.from('users')
+      .update({ assinatura_cancelada: !emVigor.some((l) => l.auto_renova) }).eq('id', userId);
+    if (error) console.error('[apple] assinatura_cancelada:', error.message);
   }
   return (patch?.plano ?? u.plano) ?? null;
 }

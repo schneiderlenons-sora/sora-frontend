@@ -67,6 +67,8 @@
     "eval:ia-conectada": "npx tsx lib/ia-conectada.eval.mjs",
     "eval:tipos-divida": "npx tsx lib/tipos-divida.eval.mjs",
     "eval:assinatura-vitalicio": "npx tsx lib/assinatura-vitalicio.eval.mjs",
+    "eval:mrr": "npx tsx lib/mrr.eval.mjs",
+    "eval:stripe-webhook": "npx tsx lib/stripe-webhook.eval.mts",
     "eval:limite-cartao": "npx tsx lib/limite-cartao.eval.mjs",
     "eval:apple-billing": "npx tsx lib/apple-billing.eval.mjs",
     "eval:marca-transferencia": "npx tsx lib/marca-transferencia.eval.mjs",

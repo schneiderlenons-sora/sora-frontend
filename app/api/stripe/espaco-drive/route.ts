@@ -5,6 +5,7 @@ import { createSupabaseServer } from '@/lib/supabase-server';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import { podeUsar, type Plano } from '@/lib/plans';
 import { uaEhAppIos } from '@/lib/app-ios';
+import { estaCancelando, paramsDesfazerCancelamento } from '@/lib/cancelamento-stripe';
 import { pacoteDoPrice, precoDoPacote } from '@/lib/espaco-drive';
 import { assinaturasDoDrive, sincronizarEspacoDrive } from '@/lib/espaco-drive-stripe';
 
@@ -43,7 +44,7 @@ function situacao(subs: Stripe.Subscription[], estado: { gb: number; ate: string
   return {
     gb: estado.gb,
     // O pacote da assinatura viva (mesmo com pagamento atrasado). null = nunca contratou ou já acabou.
-    pacote: pacote ? { ...pacote, cancelada: viva!.cancel_at_period_end, pendente: viva!.status === 'past_due' || viva!.status === 'unpaid' } : null,
+    pacote: pacote ? { ...pacote, cancelada: estaCancelando(viva), pendente: viva!.status === 'past_due' || viva!.status === 'unpaid' } : null,
     ate: estado.ate,
     renova: fim ? new Date(fim * 1000).toISOString() : null,
   };
@@ -96,7 +97,7 @@ export async function POST(req: NextRequest) {
       }
 
       if (mesmo) {
-        if (viva.cancel_at_period_end) await stripe.subscriptions.update(viva.id, { cancel_at_period_end: false });
+        if (estaCancelando(viva)) await stripe.subscriptions.update(viva.id, paramsDesfazerCancelamento(viva));
       } else {
         // ⚠️ `error_if_incomplete`: cartão recusado = NADA muda. Sem isto a
         // assinatura iria a `past_due` e levaria junto o pacote que já estava
@@ -106,7 +107,7 @@ export async function POST(req: NextRequest) {
             items: [{ id: item.id, price: alvo.priceId }],
             proration_behavior: 'always_invoice',
             payment_behavior: 'error_if_incomplete',
-            cancel_at_period_end: false,
+            ...paramsDesfazerCancelamento(viva),
           });
         } catch (e) {
           const { type: tipo, statusCode: http, message: msg = '' } = e as { type?: string; statusCode?: number; message?: string };

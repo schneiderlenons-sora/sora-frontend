@@ -44,6 +44,16 @@ SUPABASE_SERVICE_KEY (ou SUPABASE_SERVICE_ROLE_KEY)
 **Webhook:** `https://forsora.com/api/stripe/webhook`
 Eventos: `checkout.session.completed`, `customer.subscription.updated`, `customer.subscription.deleted`
 
+⚠️ **O evento fala de UMA assinatura, não da pessoa** (15/12/2026,
+`eval:stripe-webhook`). Quem troca de plano assinando de novo fica com duas; o
+fim da antiga gravava `inativo` por cima da que estava paga (caso real:
+Premium anual pago até 2027 e conta inativa). Agora o webhook relê TODAS as
+assinaturas (`outraAssinaturaSustenta`): vale a maior em dia, depois a que
+renova, depois a mais nova; sem nenhuma, olha a Play/Apple; só então `inativo`.
+Falha de leitura responde 500 e o Stripe repete. ⚠️ **Devolver o dinheiro não
+encerra a assinatura no Stripe** (segue `active`): a devolvida nunca entra no
+lugar de outra. Ao devolver, **cancelar a assinatura também**.
+
 **Colunas novas no Supabase (`users`):**
 - `stripe_customer_id`, `stripe_subscription_id`, `plano_intervalo`, `plano_valido_ate`
 - Migrations: `sql/018_stripe.sql`, `sql/021_wallet_padrao.sql`, `sql/022_transacoes_pendentes.sql`, `sql/023_cartao_metadata.sql`

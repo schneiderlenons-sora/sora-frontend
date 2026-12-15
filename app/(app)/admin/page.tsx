@@ -28,6 +28,7 @@ type User = {
   vitalicio?: boolean | null; vitalicio_em?: string | null; vitalicio_valor?: number | null;
   stripe_customer_id?: string | null; onboarding_completed?: boolean; welcomed_at?: string | null;
   mrr_excluir?: boolean | null; assinatura_cancelada?: boolean | null;
+  assinatura_loja?: 'site' | 'play' | 'apple';
   recuperacao_signup_em?: string | null; recuperacao_enviada_em?: string | null;
   // Pagamento recusado pelo gateway: quando (047) e por quê (102).
   recuperacao_pendente_em?: string | null; recuperacao_motivo?: string | null;
@@ -41,6 +42,7 @@ type User = {
   plataforma?: string | null;
   created_at: string;
 };
+type PorOrigem = { site: number; play: number; apple: number };
 type Overview = {
   total: number; ativos: number; inativo: number; basico: number; premium: number; platinum: number; kit?: number;
   vitalicios?: number; kitVitalicio?: number; premiumVitalicio?: number; premiumRecorrente?: number; receitaVitalicio?: number;
@@ -48,11 +50,13 @@ type Overview = {
   semPagamento?: number; recEnviadas?: number; recEnviadas2?: number; recRecuperados?: number;
   cancelados?: number; naoConcluido?: number; recuperados?: number;
   anuais?: number; recorrentesMensais?: number;
+  // Por loja (site = Stripe). `mrrTotal` inclui anuais ÷ 12, conexões e Drive.
+  mrrPorOrigem?: PorOrigem; anuaisPorOrigem?: PorOrigem; mrrCancelados?: number; mrrTotal?: number; mrrEstimado?: boolean;
   vitalicioComAssinatura?: number; vitalicioComAssinaturaEmails?: string[];
   // Open Finance avulso. CONTRATADAS (receita) x CONECTADAS (uso): os dois
   // divergirem é sinal de cliente pagando por algo que não está usando.
   ofUsuarios?: number; ofConexoesPagas?: number; ofMensais?: number; ofAnuais?: number;
-  ofMrr?: number; ofReceitaAnual?: number;
+  ofMrr?: number; ofReceitaAnual?: number; ofEncerrando?: number; ofAtrasadas?: number;
   driveClientes?: number; driveMrr?: number; driveAnuais?: number; driveReceitaAnual?: number;
   ofConectados?: number; ofGrupos?: number; ofComProblema?: number;
   ofGruposFranquia?: number; ofGruposPagando?: number; ofPagandoSemUsar?: number;
@@ -135,7 +139,7 @@ const MOTIVO_RECUSA: Record<string, string> = {
 };
 const textoMotivo = (m?: string | null) => (m ? MOTIVO_RECUSA[m] || m : null);
 
-function StatusBadge({ u }: { u: Pick<User, 'plano' | 'vitalicio' | 'plano_intervalo' | 'mrr_excluir' | 'assinatura_cancelada' | 'recuperacao_signup_em' | 'recuperacao_enviada_em' | 'recuperacao_pendente_em' | 'recuperacao_motivo' | 'vitalicio_intent' | 'of_conexoes_pagas' | 'of_assinatura_intervalo' | 'of_conectadas' | 'of_conectadas_ok'> }) {
+function StatusBadge({ u }: { u: Pick<User, 'plano' | 'vitalicio' | 'plano_intervalo' | 'mrr_excluir' | 'assinatura_cancelada' | 'assinatura_loja' | 'recuperacao_signup_em' | 'recuperacao_enviada_em' | 'recuperacao_pendente_em' | 'recuperacao_motivo' | 'vitalicio_intent' | 'of_conexoes_pagas' | 'of_assinatura_intervalo' | 'of_conectadas' | 'of_conectadas_ok'> }) {
   const m = metaStatus(u);
   const Icon = m.icon;
   const recuperado = u.plano !== 'inativo' && !!(u.recuperacao_signup_em || u.recuperacao_enviada_em);
@@ -161,6 +165,13 @@ function StatusBadge({ u }: { u: Pick<User, 'plano' | 'vitalicio' | 'plano_inter
               style={{ background: 'color-mix(in srgb, #10b981 16%, transparent)', color: '#10b981' }}
               title="Assinatura ativa que renova — não cancelou">
           <Repeat size={10} /> Recorrente
+        </span>
+      )}
+      {pago && (u.assinatura_loja === 'play' || u.assinatura_loja === 'apple') && (
+        <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold whitespace-nowrap"
+              style={{ background: 'color-mix(in srgb, #8b5cf6 16%, transparent)', color: '#8b5cf6' }}
+              title="Assinou pela loja do celular, não pelo site">
+          {u.assinatura_loja === 'play' ? 'Play Store' : 'App Store'}
         </span>
       )}
       {pago && anual && (
@@ -207,7 +218,7 @@ function StatusBadge({ u }: { u: Pick<User, 'plano' | 'vitalicio' | 'plano_inter
       {pago && u.assinatura_cancelada && (
         <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[10px] font-bold whitespace-nowrap"
               style={{ background: 'color-mix(in srgb, #f59e0b 16%, transparent)', color: '#d97706' }}
-              title="Cancelou na Stripe — ainda tem acesso até o fim do período, mas não renova">
+              title="Cancelou — ainda tem acesso até o fim do período, mas não renova">
           <XCircle size={10} /> Cancelou
         </span>
       )}
@@ -484,17 +495,24 @@ export default function AdminPage() {
             entrou ou saiu). Clicar num card que tem seta filtra a lista. */}
         <Grupo titulo="Receita">
           <Stat label="MRR mensal" value={ov ? money(ov.mrr) : '—'}
-                hint={ov
-                  ? `${ov.recorrentesMensais ?? 0} mensais${ov.anuais ? ` · ${ov.anuais} anuais fora` : ''}${ov.mrrExcluidos ? ` · ${ov.mrrExcluidos} excluídos` : ''}`
-                  : ''}
+                hint={ov ? `${qtd(ov.recorrentesMensais ?? 0, 'cliente')}: ${porLoja(ov.mrrPorOrigem)}` : ''}
+                hint2={ov?.mrrEstimado ? 'Stripe não respondeu: valor estimado'
+                  : ov?.mrrCancelados ? `${qtd(ov.mrrCancelados, 'cancelado')} fora (ainda com acesso)` : undefined}
                 onClick={() => { setTab('users'); setFilter('recorrentes'); }} destaque />
+          <Stat label="MRR com anuais" value={ov ? money(ov.mrrTotal ?? 0) : '—'}
+                hint="mensais + conexões + anuais ÷ 12"
+                hint2={ov ? (ov.anuais ? `${qtd(ov.anuais, 'plano anual', 'planos anuais')}: ${porLoja(ov.anuaisPorOrigem)}` : 'nenhum plano anual') : undefined}
+                onClick={() => { setTab('users'); setFilter('anuais'); }} destaque />
           <Stat label="Receita vitalícia" value={ov ? money(ov.receitaVitalicio ?? 0) : '—'}
                 hint={ov ? `${ov.vitalicios ?? 0} vital. · ${ov.kitVitalicio ?? 0} Kit · ${ov.premiumVitalicio ?? 0} Compl.` : ''}
                 onClick={() => { setTab('users'); setFilter('vitalicios'); }} destaque />
           <Stat label="Conexões pagas" value={ov ? money(ov.ofMrr ?? 0) : '—'}
                 hint={ov
-                  ? `${ov.ofConexoesPagas ?? 0} conexões · ${ov.ofUsuarios ?? 0} clientes${ov.ofAnuais ? ` · ${ov.ofAnuais} anuais (${money(ov.ofReceitaAnual ?? 0)}/ano) fora` : ''}`
+                  ? `${ov.ofMensais ?? 0} mensais${ov.ofAnuais ? ` · ${ov.ofAnuais} anuais fora` : ''}`
                   : ''}
+                hint2={ov && (ov.ofEncerrando || ov.ofAtrasadas)
+                  ? [ov.ofEncerrando ? `${ov.ofEncerrando} encerrando` : '', ov.ofAtrasadas ? `${qtd(ov.ofAtrasadas, 'atrasada')}` : ''].filter(Boolean).join(' · ')
+                  : undefined}
                 onClick={() => { setTab('users'); setFilter('open_finance'); }} destaque
                 alerta={!!ov && (ov.ofPagandoSemUsar ?? 0) > 0} />
           {!!ov?.driveClientes && (
@@ -865,7 +883,12 @@ export default function AdminPage() {
   );
 }
 
-function Stat({ label, value, hint, destaque, alerta, onClick }: { label: string; value: any; hint?: string; destaque?: boolean; alerta?: boolean; onClick?: () => void }) {
+const qtd = (n: number, um: string, varios = `${um}s`) => `${n} ${n === 1 ? um : varios}`;
+/** "13 site · 1 Play Store". A Play aparece sempre, mesmo zerada. */
+const porLoja = (o?: PorOrigem) =>
+  `${o?.site ?? 0} site · ${o?.play ?? 0} Play Store${o?.apple ? ` · ${o.apple} App Store` : ''}`;
+
+function Stat({ label, value, hint, hint2, destaque, alerta, onClick }: { label: string; value: any; hint?: string; hint2?: string; destaque?: boolean; alerta?: boolean; onClick?: () => void }) {
   return (
     <button onClick={onClick} disabled={!onClick}
             className={`relative text-left rounded-2xl border p-3.5 transition-all ${onClick ? 'hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer' : 'cursor-default'} ${alerta ? 'border-red-300 dark:border-red-900/60' : 'border-border'}`}
@@ -883,6 +906,7 @@ function Stat({ label, value, hint, destaque, alerta, onClick }: { label: string
           fora · 1 excluídos" no primeiro termo — o número aparecia sem o que
           o explica. No desktop cabe numa linha e o truncate volta. */}
       {hint && <p className="text-[10px] text-muted-foreground mt-0.5 leading-snug line-clamp-2 sm:line-clamp-none sm:truncate">{hint}</p>}
+      {hint2 && <p className="text-[10px] text-muted-foreground leading-snug line-clamp-2 sm:line-clamp-none sm:truncate">{hint2}</p>}
     </button>
   );
 }

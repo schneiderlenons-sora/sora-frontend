@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import { checkAdmin } from '@/lib/admin-server';
+import { situacaoDaAssinatura } from '@/lib/mrr';
+import { linhasDasLojas, subsVivasRecentes } from '@/lib/mrr-stripe';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,7 +19,7 @@ export async function GET(req: NextRequest) {
   // não dava pra ver (nem filtrar) quem tentou comprar e falhou.
   const BASE = 'id,name,email,phone,grupo_ativo,plano,plano_intervalo,plano_valido_ate,vitalicio,vitalicio_em,stripe_customer_id,onboarding_completed,welcomed_at,created_at,recuperacao_signup_em,recuperacao_enviada_em,recuperacao_pendente_em,vitalicio_intent';
   // Colunas da migration 074 (exclusão do MRR) — só somam se já existirem.
-  const COM_MRR = `${BASE},mrr_excluir,assinatura_cancelada`;
+  const COM_MRR = `${BASE},mrr_excluir,assinatura_cancelada,plano_fonte,stripe_subscription_id`;
   // Motivo da recusa é a migration 102 — pedido só quando ela já rodou.
   const COM_MOTIVO = `${COM_MRR},recuperacao_motivo`;
   // Conexão de banco avulsa (Open Finance): quantas ele paga e em que intervalo.
@@ -82,6 +84,8 @@ export async function GET(req: NextRequest) {
     donosOf = [...new Set((cx || []).map((c) => c.user_id).filter(Boolean))] as string[];
   }
 
+  const lendoAssinaturas = Promise.all([subsVivasRecentes(), linhasDasLojas(Date.now())]);
+
   // Degrada por migration: plataforma (161) → OF → 102 (motivo) → 074 (MRR) → base.
   let { data, error } = await build(COM_PLATAFORMA, true);
   if (error) ({ data, error } = await build(COM_OF, true));
@@ -89,6 +93,18 @@ export async function GET(req: NextRequest) {
   if (error) ({ data, error } = await build(COM_MRR, true));
   if (error) ({ data, error } = await build(BASE, false));
   if (error) return NextResponse.json({ erro: error.message }, { status: 500 });
+
+  // ── RENOVA OU CANCELOU? Pela loja, com a MESMA regra do cartão do MRR ──
+  // A marca do banco só é acertada quando chega um aviso novo do Stripe; sem
+  // isto a lista mostrava "Recorrente" em quem já tinha cancelado.
+  {
+    const [subs, lojas] = await lendoAssinaturas;
+    data = ((data || []) as any[]).map((u) => {
+      const a = u.vitalicio ? null : situacaoDaAssinatura(u, subs, lojas.play, lojas.apple);
+      return a ? { ...u, assinatura_cancelada: !a.renova, assinatura_loja: a.origem } : u;
+    }) as any;
+    if (filter === 'recorrentes') data = ((data || []) as any[]).filter((u) => !u.assinatura_cancelada) as any;
+  }
 
   // ── BANCOS CONECTADOS, por usuário ──────────────────────────────────────
   //

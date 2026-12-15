@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import Stripe from 'stripe';
 import { stripe } from '@/lib/stripe';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import { checkAdmin } from '@/lib/admin-server';
+import { fimDoPeriodo, paramsDesfazerCancelamento } from '@/lib/cancelamento-stripe';
 import { ehAddonConexao, gravarConexoesPagas, encerrarConexaoCancelada } from '@/lib/conexao-of-stripe';
 
 export const dynamic = 'force-dynamic';
@@ -30,13 +30,6 @@ export const dynamic = 'force-dynamic';
 // =============================================================================
 
 type Acao = 'cancelar' | 'cancelar_agora' | 'reativar' | 'sincronizar';
-
-function fimDoPeriodo(sub: Stripe.Subscription): string | null {
-  // ⚠️ Na API atual o fim do período mora no ITEM (no topo vem undefined).
-  const s = sub.items?.data?.[0]?.current_period_end
-    ?? (sub as unknown as { current_period_end?: number }).current_period_end;
-  return s ? new Date(s * 1000).toISOString() : null;
-}
 
 export async function POST(req: NextRequest) {
   const gate = await checkAdmin();
@@ -93,9 +86,9 @@ export async function POST(req: NextRequest) {
         mensagem: 'Cancelada agora. Não há reembolso automático: se for o caso, estorne no Stripe.' });
     }
 
-    const atualizada = await stripe.subscriptions.update(sub.id, {
-      cancel_at_period_end: acao === 'cancelar',
-    });
+    const atualizada = await stripe.subscriptions.update(sub.id, acao === 'cancelar'
+      ? { cancel_at_period_end: true }
+      : paramsDesfazerCancelamento(sub));
     // Grava a data do fim (aviso de 3 dias) e a quantidade, como o webhook faria.
     await gravarConexoesPagas(userId, atualizada);
     const ate = fimDoPeriodo(atualizada);

@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import Stripe from 'stripe';
-import { stripe, priceIdToPlano, priceIdToIntervalo } from '@/lib/stripe';
+import { stripe, priceIdToIntervalo } from '@/lib/stripe';
+import { assinaturaDoPlano, planoCancelado } from '@/lib/assinatura-vitalicio';
+import { assinaturasDoCliente, resumoDaAssinatura } from '@/lib/assinatura-vitalicio-stripe';
+import { estaCancelando } from '@/lib/cancelamento-stripe';
+import { planoDasAssinaturas } from '@/lib/play-billing';
+import { planoDasAssinaturasApple } from '@/lib/apple-billing';
 import { ehAddonConexao, gravarConexoesPagas, encerrarConexaoCancelada } from '@/lib/conexao-of-stripe';
 import { ehAssinaturaDoDrive } from '@/lib/espaco-drive';
 import { sincronizarEspacoDrive, encerrarDriveSemPlano } from '@/lib/espaco-drive-stripe';
@@ -126,6 +131,9 @@ async function handleCheckoutCompleted(session: Stripe.Checkout.Session) {
     stripe_customer_id: (session.customer as string) ?? null,
     vitalicio:          false,
   }).eq('id', userId);
+
+  // Quem tinha cancelado e voltou a assinar deixa de aparecer como cancelado.
+  await supabaseAdmin.from('users').update({ assinatura_cancelada: false }).eq('id', userId);
 
   // 2) Enriquece com validade + id da assinatura (best-effort — se falhar, o
   //    plano já está ativo; o /api/stripe/sync completa depois).
@@ -319,11 +327,15 @@ async function handleSubscriptionDeleted(sub: Stripe.Subscription) {
     return;
   }
 
-  await supabaseAdmin.from('users').update({
+  // ⚠️ O FIM DE UMA ASSINATURA NÃO É O FIM DO PLANO: a pessoa pode ter outra.
+  if (await outraAssinaturaSustenta(targetId, sub)) return;
+
+  const { error } = await supabaseAdmin.from('users').update({
     plano: 'inativo' as const,
     stripe_subscription_id: null,
     plano_valido_ate: null,
   }).eq('id', targetId);
+  if (error) throw new Error(`users: ${error.message}`);
 
   // Sem plano o Drive não abre: o espaço extra não pode seguir cobrando.
   await encerrarDriveSemPlano(sub.customer as string);
@@ -335,27 +347,86 @@ async function updateUserFromSub(userId: string, sub: Stripe.Subscription) {
     await supabaseAdmin.from('users').update({ stripe_subscription_id: sub.id }).eq('id', userId);
     return;
   }
-  const priceId   = sub.items.data[0]?.price.id;
-  const plano     = priceId ? priceIdToPlano(priceId) : null;
-  const intervalo = priceId ? priceIdToIntervalo(priceId) : null;
-  const periodEnd2 = sub.items.data[0]?.current_period_end;
-  const valido_ate = periodEnd2 ? new Date(periodEnd2 * 1000).toISOString() : null;
-  const isActive  = sub.status === 'active' || sub.status === 'trialing';
 
-  await supabaseAdmin.from('users').update({
-    plano:                   isActive && plano ? plano : 'inativo',
-    plano_intervalo:         intervalo,
-    plano_valido_ate:        valido_ate,
-    stripe_subscription_id:  sub.id,
+  if (await outraAssinaturaSustenta(userId, sub)) return;
+
+  // Nada em dia em lugar nenhum: pagamento pendente ou recusado.
+  const item = sub.items.data[0];
+  const { error } = await supabaseAdmin.from('users').update({
+    plano:                  'inativo',
+    plano_intervalo:        item?.price.id ? priceIdToIntervalo(item.price.id) : null,
+    plano_valido_ate:       item?.current_period_end ? new Date(item.current_period_end * 1000).toISOString() : null,
+    stripe_subscription_id: sub.id,
   }).eq('id', userId);
+  if (error) throw new Error(`users: ${error.message}`);
+  await marcarCancelada(userId, estaCancelando(sub));
+}
 
-  // Sinal de cancelamento (cancel_at_period_end): a pessoa segue com acesso até o
-  // fim do período pago, mas NÃO renova → sai do MRR. Update SEPARADO e tolerante:
-  // se a migration 074 não rodou, a coluna não existe — não pode derrubar a
-  // ativação do plano acima. Reativou? cancel_at_period_end volta a false aqui.
-  try {
-    await supabaseAdmin.from('users')
-      .update({ assinatura_cancelada: !!sub.cancel_at_period_end })
-      .eq('id', userId);
-  } catch { /* coluna pode não existir ainda (migration 074) */ }
+/**
+ * Cancelou, mas ainda tem acesso até o fim do período pago → sai do MRR. Update
+ * SEPARADO e tolerante: não pode derrubar a ativação do plano. Reativou, volta
+ * a `false` no evento seguinte.
+ */
+async function marcarCancelada(userId: string, cancelada: boolean) {
+  const { error } = await supabaseAdmin.from('users').update({ assinatura_cancelada: cancelada }).eq('id', userId);
+  if (error) console.error('[stripe/webhook] assinatura_cancelada:', error.message);
+}
+
+/**
+ * Grava o plano que a pessoa TEM AGORA, olhando todas as assinaturas dela, e
+ * devolve se alguma sustenta o plano.
+ *
+ * ⚠️ O EVENTO FALA DE UMA ASSINATURA, NÃO DA PESSOA. Quem troca de plano
+ * assinando de novo fica com duas: o fim da antiga (ou um cartão recusado nela,
+ * ou o próprio clique em cancelar) gravava o plano DELA por cima da que está em
+ * dia. Caso real (set/2026): comprou dois anuais no mesmo dia, um foi
+ * devolvido, e a conta ficou `inativo` com o outro pago até 2027.
+ *
+ * Falha ao ler o Stripe ou o banco SOBE: o webhook responde 500 e o Stripe
+ * repete. Melhor atrasar do que rebaixar quem pagou.
+ */
+async function outraAssinaturaSustenta(userId: string, doEvento: Stripe.Subscription): Promise<boolean> {
+  const { data: u, error } = await supabaseAdmin
+    .from('users').select('stripe_customer_id, plano_fonte').eq('id', userId).maybeSingle();
+  if (error) throw new Error(`users: ${error.message}`);
+  if (!u) return false;
+
+  const clientes = [...new Set([doEvento.customer as string, u.stripe_customer_id as string | null].filter(Boolean) as string[])];
+  const subs = (await Promise.all(clientes.map((c) => assinaturasDoCliente(c, doEvento.id)))).flat();
+  // O estado do Stripe AGORA vale mais que o do evento, que pode chegar atrasado.
+  if (!subs.some((s) => s.id === doEvento.id)) subs.push(resumoDaAssinatura(doEvento));
+
+  // A devolvida só vale se for a própria do evento (como sempre foi): ela não
+  // entra no lugar de outra que acabou.
+  const manda = assinaturaDoPlano(subs.filter((s) => !s.devolvida || s.id === doEvento.id));
+  if (manda?.plano) {
+    const item = manda.sub.items.data[0];
+    const { error: e } = await supabaseAdmin.from('users').update({
+      plano:                  manda.plano,
+      plano_intervalo:        (item?.price.id ? priceIdToIntervalo(item.price.id) : null) || manda.sub.metadata?.intervalo || null,
+      plano_valido_ate:       item?.current_period_end ? new Date(item.current_period_end * 1000).toISOString() : null,
+      stripe_subscription_id: manda.id,
+    }).eq('id', userId);
+    if (e) throw new Error(`users: ${e.message}`);
+    await marcarCancelada(userId, planoCancelado(subs));
+    return true;
+  }
+  if (manda) console.error(`[stripe/webhook] assinatura ${manda.id} com preço que não é de plano nenhum`);
+
+  // Assinou pela loja depois que o cartão do site falhou: o plano vem de lá.
+  const loja = u.plano_fonte === 'play' || u.plano_fonte === 'apple' ? await planoDaLoja(userId, u.plano_fonte) : null;
+  if (!loja) return false;
+  const { error: e } = await supabaseAdmin.from('users').update({
+    plano: loja.plano, plano_intervalo: loja.intervalo, plano_valido_ate: loja.validoAte, stripe_subscription_id: null,
+  }).eq('id', userId);
+  if (e) throw new Error(`users: ${e.message}`);
+  return true;
+}
+
+async function planoDaLoja(userId: string, fonte: 'play' | 'apple') {
+  const { data, error } = await supabaseAdmin
+    .from(fonte === 'play' ? 'play_assinaturas' : 'apple_assinaturas')
+    .select('plano, intervalo, estado, expira_em').eq('user_id', userId);
+  if (error) throw new Error(`${fonte}_assinaturas: ${error.message}`);
+  return fonte === 'play' ? planoDasAssinaturas(data || [], Date.now()) : planoDasAssinaturasApple(data || [], Date.now());
 }

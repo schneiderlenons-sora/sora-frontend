@@ -10,6 +10,7 @@
 import Stripe from 'stripe';
 import { stripe, ehPriceConexaoOf } from '@/lib/stripe';
 import { decidirEncerramentoConexao, quantidadePagaEmVigor } from '@/lib/conexao-of-encerramento';
+import { fimDoCancelamento } from '@/lib/cancelamento-stripe';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 
 // ── Add-on de conexão do Open Finance ───────────────────────────────────────
@@ -114,7 +115,7 @@ export async function gravarConexoesPagas(userId: string, sub: Stripe.Subscripti
   // ── QUANDO ESSA ASSINATURA ACABA (migration 183) ──────────────────────────
   //
   // ⚠️ É O ÚNICO MOMENTO EM QUE DÁ PRA AVISAR ANTES. Quando a pessoa cancela,
-  // o Stripe marca `cancel_at_period_end` e o período ainda corre — e manda
+  // o Stripe marca o cancelamento e o período ainda corre — e manda
   // isso neste evento. Guardando a data, o cron consegue dizer "sua conexão
   // com o banco termina em 3 dias" ENQUANTO ela ainda pode reativar sem
   // perder nada. Depois que o período acaba, qualquer aviso já é tarde.
@@ -127,13 +128,12 @@ export async function gravarConexoesPagas(userId: string, sub: Stripe.Subscripti
     // conexão). Lendo só o topo, `of_assinatura_fim` nunca era gravado e o aviso
     // "sua conexão termina em 3 dias" não saía pra ninguém. O topo fica como
     // segunda opção pra evento de endpoint em versão antiga da API.
-    const fim = sub.items?.data?.[0]?.current_period_end
-      ?? (sub as unknown as { current_period_end?: number }).current_period_end;
+    // ⚠️ E O CANCELAMENTO FEITO NO PORTAL VEM EM `cancel_at`, não em
+    // `cancel_at_period_end` (15/12/2026) — ver lib/cancelamento-stripe.
     await supabaseAdmin.from('users').update({
       // Só há fim conhecido quando ela JÁ cancelou. Reativando, volta a null e
       // o aviso some junto — senão avisaríamos quem voltou a pagar.
-      of_assinatura_fim: sub.cancel_at_period_end && fim
-        ? new Date(fim * 1000).toISOString() : null,
+      of_assinatura_fim: fimDoCancelamento(sub),
       of_fim_avisado_em: null,
     }).eq('id', userId);
   } catch { /* migration 183 pendente — segue sem aviso prévio */ }

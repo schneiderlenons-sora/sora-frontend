@@ -32,6 +32,10 @@ export type AssinaturaResumo = {
   addon: boolean;
   /** Já marcada pra cancelar no fim do período. */
   cancelaNoFim?: boolean | null;
+  /** Plano que ela dá (basico/premium/platinum), quando conhecido. */
+  plano?: string | null;
+  /** O último pagamento foi devolvido por inteiro (só conferido quando há mais de uma). */
+  devolvida?: boolean;
 };
 
 export type ContaVitalicio = { vitalicio?: boolean | null; vitalicio_em?: string | null };
@@ -41,12 +45,36 @@ const DA_DIREITO = new Set(['active', 'trialing']);
 /** Status em que o Stripe ainda cobra (ou tenta cobrar). */
 const AINDA_COBRA = new Set(['active', 'trialing', 'past_due', 'unpaid']);
 
+const ORDEM_PLANO: Record<string, number> = { basico: 1, premium: 2, platinum: 3 };
+
+function planosEmVigor<T extends AssinaturaResumo>(subs: readonly T[] | null | undefined): T[] {
+  return (subs || []).filter((s) => !s.addon && DA_DIREITO.has(s.status));
+}
+
 /**
- * A assinatura de PLANO que vale agora (ignora o add-on de conexão). As
- * listas do Stripe vêm da mais nova pra mais antiga: fica a mais nova.
+ * A assinatura de PLANO que vale agora (ignora o add-on de conexão).
+ *
+ * ⚠️ A PESSOA PODE TER DUAS: assinou a nova e cancelou a antiga, que ainda corre
+ * até o fim do período. Vale o plano MAIOR (ela pagou pelos dois; mesma regra da
+ * Play), depois a que renova, depois a mais nova (ordem em que o Stripe lista).
+ *
+ * ⚠️ DEVOLVER O DINHEIRO NÃO ENCERRA A ASSINATURA no Stripe: ela segue `active`
+ * até o fim do período (15/12/2026: 2 casos). Com outra em dia, a devolvida
+ * nunca ganha — seria dar de graça o plano que a pessoa desistiu de comprar.
  */
 export function assinaturaDoPlano<T extends AssinaturaResumo>(subs: readonly T[] | null | undefined): T | null {
-  return (subs || []).find((s) => !s.addon && DA_DIREITO.has(s.status)) || null;
+  return planosEmVigor(subs).sort((a, b) =>
+    Number(!!a.devolvida) - Number(!!b.devolvida)
+    || (ORDEM_PLANO[b.plano || ''] || 0) - (ORDEM_PLANO[a.plano || ''] || 0)
+    || Number(!!a.cancelaNoFim) - Number(!!b.cancelaNoFim))[0] || null;
+}
+
+/** Cancelou de verdade = NENHUMA assinatura de plano em vigor renova. */
+export function planoCancelado(subs: readonly AssinaturaResumo[] | null | undefined): boolean {
+  const todas = planosEmVigor(subs);
+  const pagas = todas.filter((s) => !s.devolvida);
+  const vivas = pagas.length ? pagas : todas;
+  return vivas.length > 0 && vivas.every((s) => !!s.cancelaNoFim);
 }
 
 /** Esta assinatura pode definir o plano desta conta? */

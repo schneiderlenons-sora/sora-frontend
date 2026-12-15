@@ -48,10 +48,31 @@ resposta, pagando conexão sem banco, banco parado) e métricas em 3 grupos
 ## Painel admin — MRR (correções jul/2026)
 
 `/admin` são **Route Handlers do Next** (`app/api/admin/*`), não o backend Express — usam `supabaseAdmin`. MRR calculado em `app/api/admin/overview/route.ts`.
+> ⚠️ A conta mudou em 15/12/2026: ver "MRR: cancelou hoje, sai hoje" logo abaixo.
 - **MRR mensal** = só pagantes de intervalo **mensal** (ou null). **Anual é pré-pago → fora do MRR mensal** (contava anual pelo preço mensal = inflava). Retorna `anuais`/`recorrentesMensais` pro breakdown.
 - **Colunas 074:** `mrr_excluir` (flag admin de cortesia) + `assinatura_cancelada` (webhook Stripe). Fora do MRR: vitalício, cancelado, mrr_excluir, e-mail admin, anual.
 - **Badges no card:** `Recorrente` (pagante ativo não-cancelado), `Anual` (azul), `Cancelou`, `Vitalício`. **Filtros:** Recorrentes · Anuais · Vitalícios (+ os antigos).
 - ⚠️ **Toggle dentro de `<label>` dispara 2×** (label reencaminha o clique pro button) → use `<button>` na linha inteira, nunca `<button>` aninhado em `<label>`.
+
+## MRR: cancelou hoje, sai hoje (15/12/2026)
+
+Pergunta do dono: "se cancelar hoje com plano até o dia 28, o MRR muda hoje?"
+Deveria, e não mudava: 9 cancelados (R$ 259,10) seguiam em R$ 687,70.
+
+- ⚠️ **O portal do Stripe cancela por `cancel_at`** e deixa
+  `cancel_at_period_end = false` (assinaturas `billing_mode: flexible`). Nunca
+  ler o campo cru: `lib/cancelamento-stripe.ts` (`estaCancelando`,
+  `fimDoCancelamento`, `paramsDesfazerCancelamento`). O mesmo erro calava o
+  aviso "sua conexão termina em 3 dias" (`of_assinatura_fim` nulo).
+- **A conta:** `lib/mrr.ts` (pura, `eval:mrr`) + `lib/mrr-stripe.ts` (busca). Lê
+  as assinaturas vivas do Stripe, `play_assinaturas` e `apple_assinaturas`; a
+  marca `assinatura_cancelada` é só o plano B se o Stripe não responder (o
+  cartão avisa "valor estimado"). A lista de clientes usa a MESMA
+  `situacaoDaAssinatura`.
+- **Cartões:** "MRR mensal" (clientes por loja: site · Play Store) e "MRR com
+  anuais" (mensais + conexões + Drive + anuais ÷ 12). O segundo é o que se
+  compara com o do Stripe, que ainda soma pagamento atrasado e não tem a Play.
+- Sem cobrança viva por trás do plano = fora da conta.
 
 ## Suporte dentro da Ajuda (out/2026)
 

@@ -1,6 +1,6 @@
 import { supabaseAdmin } from './supabase-admin';
 import { buscarAssinatura, reconhecerAssinatura, ErroPlay } from './google-play';
-import { lerAssinatura, planoDasAssinaturas, decidirPatchUsuario, type EstadoPlay } from './play-billing';
+import { lerAssinatura, linhaComDireito, planoDasAssinaturas, decidirPatchUsuario, type EstadoPlay } from './play-billing';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // SINCRONIZAR UMA COMPRA DA PLAY — fonte única.
@@ -51,7 +51,7 @@ async function gravar(token: string, userId: string, e: EstadoPlay) {
 /** Relê todas as assinaturas Play da pessoa e acerta `users`. */
 export async function recalcularPlanoPlay(userId: string): Promise<string | null> {
   const [{ data: linhas, error: eL }, { data: u, error: eU }] = await Promise.all([
-    supabaseAdmin.from('play_assinaturas').select('plano, intervalo, estado, expira_em').eq('user_id', userId),
+    supabaseAdmin.from('play_assinaturas').select('plano, intervalo, estado, expira_em, auto_renova').eq('user_id', userId),
     supabaseAdmin.from('users').select(COLUNAS_USER).eq('id', userId).maybeSingle(),
   ]);
   // Sem dado, não se afirma nada: rebaixar por leitura que falhou tiraria o
@@ -62,6 +62,15 @@ export async function recalcularPlanoPlay(userId: string): Promise<string | null
   if (patch) {
     const { error } = await supabaseAdmin.from('users').update(patch).eq('id', userId);
     if (error) throw new Error(`users: ${error.message}`);
+  }
+
+  // Marca de "cancelou, mas ainda tem acesso" (a lista do admin usa). Update
+  // SEPARADO: falha aqui não pode derrubar a ativação do plano acima.
+  const emVigor = (linhas || []).filter((l) => linhaComDireito(l, Date.now()));
+  if (emVigor.length && (patch?.plano_fonte ?? u.plano_fonte) === 'play') {
+    const { error } = await supabaseAdmin.from('users')
+      .update({ assinatura_cancelada: !emVigor.some((l) => l.auto_renova) }).eq('id', userId);
+    if (error) console.error('[play] assinatura_cancelada:', error.message);
   }
   return play?.plano ?? (patch?.plano ?? u.plano) ?? null;
 }
