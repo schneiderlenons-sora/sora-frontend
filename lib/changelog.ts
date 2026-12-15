@@ -262,4 +262,10 @@ export const CHANGELOG: NovidadeEntry[] = [
     titulo: 'Compras parceladas do cartão',
     descricao: 'Abra um cartão de crédito e veja cada compra parcelada: em que parcela está, quanto ainda falta e até quando vai. O gráfico mostra quanto de parcela cai em cada fatura que vem.',
   },
+  {
+    versao: '1.42',
+    data: '2026-12-15',
+    titulo: 'Gráfico novo no Bem-estar',
+    descricao: 'Humor, energia e sono agora aparecem separados e alinhados no mesmo calendário. Veja tudo junto ou um de cada vez, em 7 dias, 30 dias ou 3 meses, e toque em um dia para ver como ele foi.',
+  },
 ];

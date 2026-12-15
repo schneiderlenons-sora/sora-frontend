@@ -15,27 +15,10 @@ import EmocoesCorpo, { Cvv } from '@/components/grow/EmocoesCorpo';
 import { Opcoes } from '@/components/saude/diario/ui';
 import { chaveBemEstar, EMOCOES, NO_CORPO, type BemEstar } from '@/lib/bem-estar';
 import { useEhAndroid, useEhAppIos } from '@/lib/useOrigem';
-import dynamic from 'next/dynamic';
-
-// ⚠️ Skeletons com a MESMA ALTURA dos gráficos (h-64 e h-44): sem isso o
-// conteúdo salta quando o chunk do recharts termina de carregar.
-const GraficoHumor = dynamic(() => import('./GraficoHumor'), {
-  ssr: false,
-  loading: () => <div className="h-64 rounded-xl bg-muted/30 animate-pulse" />,
-});
-const GraficoSono = dynamic(() => import('./GraficoSono'), {
-  ssr: false,
-  loading: () => <div className="h-44 rounded-xl bg-muted/30 animate-pulse" />,
-});
-
-// Faixa ideal de sono (h) → cor de feedback
-const corSono = (h: number) => h < 6 ? '#ef4444' : h < 7 ? '#f59e0b' : h <= 9 ? '#22c55e' : '#6366f1';
-const labelSono = (h: number) => h < 6 ? 'Pouco' : h < 7 ? 'Ok' : h <= 9 ? 'Ideal' : 'Bastante';
+import TendenciaBem from '@/components/grow/TendenciaBem';
+import { DIAS_TENDENCIA, HUMOR_EMOJI, HUMOR_LABEL, juntar, doPeriodo, type RegistroBem } from '@/lib/tendencia-bem';
 
 const BRAND = 'hsl(var(--primary))';
-const HUMOR_COR = ['', '#ef4444', '#f97316', '#eab308', '#22c55e', 'hsl(var(--primary))']; // 1-5
-const HUMOR_EMOJI = ['', '😔', '😕', '😐', '🙂', '😄'];
-const HUMOR_LABEL = ['', 'Péssimo', 'Mal', 'Normal', 'Bem', 'Ótimo'];
 
 export default function BemEstarPage() {
   const { phone } = useAuth();
@@ -56,38 +39,25 @@ export default function BemEstarPage() {
   const { data: humorData, mutate: mHumor } = useApi(phone ? `bem:humor:${phone}` : null, () => api.grow.humor.listar(phone, 30));
   const registros: any[] = useMemo(() => (humorData as any) ?? [], [humorData]);
   const loading = humorData === undefined;
+  // Os meses de antes, só pra tendência (3 meses e a comparação). A lista de 30
+  // dias continua mandando no período dela: é nela que o toque aparece na hora.
+  const { data: antigos, mutate: mAntigos } = useApi(phone ? `bem:humor:${phone}:tendencia` : null, () => api.grow.humor.listar(phone, DIAS_TENDENCIA));
+  const todos: any[] = useMemo(() => juntar(registros, (antigos as RegistroBem[]) ?? [], somarDias(hoje, -30)), [registros, antigos, hoje]);
   // Emoções × sintomas (a conta é do backend). Nunca vai pro cache em disco.
   const ehAndroid = useEhAndroid(), ehIos = useEhAppIos();
   const { data: bem, mutate: mBem } = useApi<BemEstar>(phone ? chaveBemEstar(phone) : null, api.grow.humor.bemEstar);
-  const carregar = useCallback(() => { void mBem(); return mHumor(); }, [mHumor, mBem]);
+  const carregar = useCallback(() => { void mBem(); void mAntigos(); return mHumor(); }, [mHumor, mBem, mAntigos]);
 
   const registroAlvo = useMemo(() => registros.find(r => r.data === dataAlvo), [registros, dataAlvo]);
-  const abrirDia = (data: string) => setModal({ registro: registros.find(r => r.data === data) || null, data });
-  const humorMedio = useMemo(() => registros.length
-    ? (registros.reduce((s, r) => s + r.humor, 0) / registros.length).toFixed(1)
+  const abrirDia = (data: string) => setModal({ registro: todos.find(r => r.data === data) || null, data });
+  // ⚠️ 30 dias de verdade (a lista traz 31), pra bater com a média do gráfico.
+  const ultimos30: any[] = useMemo(() => doPeriodo(registros, hoje, 30), [registros, hoje]);
+  const humorMedio = useMemo(() => ultimos30.length
+    ? (ultimos30.reduce((s, r) => s + r.humor, 0) / ultimos30.length).toLocaleString('pt-BR', { maximumFractionDigits: 1 })
     : null,
-    [registros]
+    [ultimos30]
   );
-  const diasBons = useMemo(() => registros.filter(r => r.humor >= 4).length, [registros]);
-
-  const dadosGrafico = useMemo(() => {
-    return [...registros].sort((a, b) => a.data.localeCompare(b.data)).map(r => ({
-      dia: r.data?.slice(5).split('-').reverse().join('/'),
-      humor: r.humor,
-      energia: r.energia,
-    }));
-  }, [registros]);
-
-  // ── SONO (dado já salvo no check-in, agora com superfície) ──────
-  const sono = useMemo(() => {
-    const com = registros.filter(r => r.sono_horas != null);
-    const ord = [...com].sort((a, b) => a.data.localeCompare(b.data));
-    const ult7 = ord.slice(-7);
-    const media7 = ult7.length ? ult7.reduce((s, r) => s + Number(r.sono_horas), 0) / ult7.length : null;
-    const ultimo = ord[ord.length - 1] || null;
-    const barras = ord.slice(-14).map(r => ({ dia: r.data?.slice(5).split('-').reverse().join('/'), horas: Number(r.sono_horas) }));
-    return { temDados: com.length > 0, ultimo, media7, barras };
-  }, [registros]);
+  const diasBons = useMemo(() => ultimos30.filter(r => r.humor >= 4).length, [ultimos30]);
 
   // ── GRATIDÃO (mural — mais recentes primeiro) ──────────────────
   const gratidaoEntries = useMemo(() =>
@@ -173,19 +143,11 @@ export default function BemEstarPage() {
           <div className="grid grid-cols-3 gap-2.5 sm:gap-4 animate-fade-in" style={{ animationDelay: '120ms' }}>
             <StatBox icon={TrendingUp} label="Humor médio (30d)" value={humorMedio ? `${humorMedio}/5` : '—'} cor={BRAND} />
             <StatBox icon={Smile} label="Dias bons (30d)" value={String(diasBons)} cor="#22c55e" />
-            <StatBox icon={Heart} label="Check-ins" value={String(registros.length)} cor="#ec4899" />
+            <StatBox icon={Heart} label="Check-ins (30d)" value={String(ultimos30.length)} cor="#ec4899" />
           </div>
 
-          {/* SONO */}
-          {registros.length > 0 && <SonoCard sono={sono} onAdd={() => abrirDia(dataAlvo)} />}
-
-          {/* GRAFICO */}
-          {dadosGrafico.length > 0 && (
-            <div className="card rounded-3xl p-6 animate-fade-in" style={{ animationDelay: '180ms' }}>
-              <h2 className="text-lg font-bold text-foreground mb-4">Tendência — últimos 30 dias</h2>
-              <GraficoHumor data={dadosGrafico} cor={BRAND} />
-            </div>
-          )}
+          {/* TENDÊNCIA — humor, energia e sono, juntos ou um de cada vez */}
+          {todos.length > 0 && <TendenciaBem registros={todos} hoje={hoje} onAbrir={abrirDia} />}
 
           {/* HISTÓRICO — corrigir o dia ou o que foi registrado */}
           {registros.length > 0 && (
@@ -197,7 +159,7 @@ export default function BemEstarPage() {
           {/* MURAL DE GRATIDÃO */}
           {registros.length > 0 && <GratidaoMural entries={gratidaoEntries} onAdd={() => abrirDia(dataAlvo)} />}
 
-          {registros.length === 0 && (
+          {todos.length === 0 && (
             <div className="card rounded-3xl py-16 flex flex-col items-center text-center px-6">
               <div className="w-16 h-16 rounded-2xl flex items-center justify-center mb-4"
                    style={{ background: `color-mix(in srgb, ${BRAND} 13%, transparent)` }}>
@@ -218,7 +180,7 @@ export default function BemEstarPage() {
           phone={phone}
           registro={modal.registro}
           dataInicial={modal.data}
-          registros={registros}
+          registros={todos}
           hoje={hoje}
           bem={bem}
           semSaude={ehAndroid}
@@ -501,72 +463,6 @@ function StatBox({ icon: Icon, label, value, cor }: any) {
         <p className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider sm:tracking-widest text-muted-foreground leading-tight">{label}</p>
         <p className="text-lg sm:text-xl font-bold tabular tracking-tight mt-0.5" style={{ color: cor }}>{value}</p>
       </div>
-    </div>
-  );
-}
-
-// ═══════════════════════════════════════════════════════════════════
-// SONO — última noite + média 7d + barras com faixa ideal
-// ═══════════════════════════════════════════════════════════════════
-function SonoCard({ sono, onAdd }: { sono: any; onAdd: () => void }) {
-  const { temDados, ultimo, media7, barras } = sono;
-  const COR = '#6366f1';
-
-  return (
-    <div className="rounded-3xl border border-border/40 backdrop-blur-xl p-5 sm:p-6 animate-fade-in"
-         style={{ animationDelay: '160ms', background: 'hsl(var(--bg-card) / 0.5)' }}>
-      <div className="flex items-center gap-2.5 mb-4">
-        <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: `color-mix(in srgb, ${COR} 10%, transparent)` }}>
-          <Moon size={16} style={{ color: COR }} />
-        </div>
-        <div className="min-w-0">
-          <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Sono</p>
-          <p className="text-sm font-bold text-foreground">Suas horas de descanso</p>
-        </div>
-        <button onClick={onAdd} aria-label="Registrar horas de sono"
-          className="ml-auto w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 transition-all active:scale-90 hover:brightness-110 outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-offset-transparent"
-          style={{ background: `color-mix(in srgb, ${COR} 10%, transparent)`, color: COR }}>
-          <Plus size={18} />
-        </button>
-      </div>
-
-      {!temDados ? (
-        <div className="rounded-2xl border border-dashed border-border/60 py-9 px-6 text-center bg-muted/10">
-          <div className="text-3xl mb-2">😴</div>
-          <p className="text-sm text-muted-foreground max-w-xs mx-auto leading-relaxed">
-            Anote quantas horas você dormiu no check-in do dia pra acompanhar seu sono aqui.
-          </p>
-        </div>
-      ) : (
-        <div className="grid lg:grid-cols-[190px_1fr] gap-5 lg:gap-6 items-center">
-          {/* Resumo */}
-          <div className="flex lg:flex-col gap-5 lg:gap-3">
-            <div className="flex-1 lg:flex-none">
-              <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Última noite</p>
-              <p className="text-4xl font-bold tabular tracking-tight mt-0.5 leading-none" style={{ color: corSono(Number(ultimo.sono_horas)) }}>
-                {Number(ultimo.sono_horas).toFixed(1)}<span className="text-lg text-muted-foreground font-medium">h</span>
-              </p>
-              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider mt-2"
-                    style={{ background: `${corSono(Number(ultimo.sono_horas))}1A`, color: corSono(Number(ultimo.sono_horas)) }}>
-                {labelSono(Number(ultimo.sono_horas))}
-              </span>
-            </div>
-            <div className="flex-1 lg:flex-none lg:border-t lg:border-border/40 lg:pt-3">
-              <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Média 7 dias</p>
-              <p className="text-2xl font-bold tabular tracking-tight text-foreground mt-0.5 leading-none">
-                {media7 != null ? media7.toFixed(1) : '—'}<span className="text-sm text-muted-foreground font-medium">h</span>
-              </p>
-              <p className="text-[10px] text-muted-foreground mt-1.5 flex items-center gap-1">
-                <span className="inline-block w-2 h-2 rounded-sm" style={{ background: '#22c55e', opacity: 0.5 }} />
-                Faixa ideal: 7–9h
-              </p>
-            </div>
-          </div>
-
-          {/* Barras com zona ideal */}
-          <GraficoSono data={barras} />
-        </div>
-      )}
     </div>
   );
 }

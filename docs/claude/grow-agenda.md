@@ -581,6 +581,21 @@ ela `GET /grow/bem-estar` devolve `pronto:false` e o humor funciona como antes.
   não carrega pixel nem guarda humor no cache em disco.
 - WhatsApp: "não estou bem" gravava humor 4; agora grava 2.
 
+## Bem-estar: gráfico de tendência (15/12/2026, crítica da Tatiane)
+
+`components/grow/TendenciaBem.tsx` + `lib/tendencia-bem.ts` (`eval:tendencia-bem`).
+Trocou o gráfico de duas linhas e o cartão de sono (recharts saiu da página).
+- "Tudo" = três faixas no mesmo calendário, cada uma com um desenho (linha,
+  blocos, barras). ⚠️ Não sobrepor num eixo só: humor é 1 a 5 e sono é em horas.
+- ⚠️ O eixo é o calendário: dia sem registro fica vazio e a linha vira pontilhada.
+- 3 meses = média por semana. A comparação com o período anterior só aparece com
+  registros suficientes nos dois (4, 8 ou 20).
+- Duas buscas: `bem:humor:<phone>` (30 dias, manda no período dela e recebe o
+  toque otimista) e `…:tendencia` (182 dias, só nesta tela). Nenhuma vai pro disco.
+- ⚠️ `--muted-foreground` e `--card` NÃO existem no `globals.css`: `hsl(var(--…))`
+  com elas sai preto. Usar `--fg-muted` e `--bg-card`. Outros gráficos em recharts
+  ainda têm esse erro (datas e números do eixo somem no tema escuro).
+
 ## Nutrição "zerava" às 21h (relato do André, corrigido 08/12/2026)
 
 "Hoje" era `toISOString()` (UTC) na tela, em `routes/saude.js` e no zap: depois
