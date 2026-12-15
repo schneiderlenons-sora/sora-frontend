@@ -268,4 +268,10 @@ export const CHANGELOG: NovidadeEntry[] = [
     titulo: 'Gráfico novo no Bem-estar',
     descricao: 'Humor, energia e sono agora aparecem separados e alinhados no mesmo calendário. Veja tudo junto ou um de cada vez, em 7 dias, 30 dias ou 3 meses, e toque em um dia para ver como ele foi.',
   },
+  {
+    versao: '1.43',
+    data: '2026-12-15',
+    titulo: 'Conta paga sem contar duas vezes',
+    descricao: 'Com banco conectado, ao marcar uma conta fixa como paga a Sora confere se o lançamento já chegou e pergunta se é ele. Se chegar depois com outro valor, ele aparece em “Já chegou do banco” para você juntar os dois.',
+  },
 ];

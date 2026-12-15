@@ -23,7 +23,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Search, Loader2, X, Check, AlertCircle } from 'lucide-react';
-import { api } from '@/lib/api';
+import { api, type CobrancaProvavel } from '@/lib/api';
+import { LinhaCobranca } from '@/components/previstos/ConferirCobranca';
 import { useDinheiro } from '@/lib/moeda-base';
 import { fmtDataBR } from '@/lib/data-br';
 
@@ -40,7 +41,7 @@ type Candidata = {
 };
 
 export default function SeletorPagamento({
-  phone, titulo, valorPrevisto, tipo, competencia, onEscolher, onFechar, onSemLancamento, conta,
+  phone, titulo, valorPrevisto, tipo, competencia, onEscolher, onFechar, onSemLancamento, conta, recorrenciaId,
 }: {
   phone: string;
   /** Nome da conta fixa — o cabeçalho diz o que está sendo conciliado. */
@@ -56,10 +57,14 @@ export default function SeletorPagamento({
    * chegou). ⚠️ Sem ela o seletor era beco sem saída em conta do banco: o
    * "Já paguei" abre direto aqui e só havia "escolher" ou "fechar" — o "marcar
    * pago sem lançamento" de nov/2026 só existia em conta manual (relato do dono).
+   * Devolver `false` = a pessoa desistiu na pergunta "Foi este?": nada foi
+   * gravado e o seletor continua aberto.
    */
-  onSemLancamento?: () => Promise<void> | void;
+  onSemLancamento?: () => Promise<boolean | void> | boolean | void;
   /** Conta da conta fixa — só pra a explicação dizer onde fica registrada. */
   conta?: string | null;
+  /** Conta fixa: com ela o seletor destaca a cobrança que parece ser o pagamento. */
+  recorrenciaId?: string | null;
 }) {
   const fmt = useDinheiro();
   const [mes, setMes] = useState(competencia);
@@ -82,6 +87,19 @@ export default function SeletorPagamento({
     return () => { vivo = false; };
   }, [phone, mes, tipo]);
 
+  // "Parece que foi esta": a régua é do servidor (cobrancaDoPrevisto.js), que
+  // olha os meses vizinhos e o nome — a lista abaixo só ordena por valor.
+  // Falhou? Segue sem o destaque; a lista continua completa.
+  const [provaveis, setProvaveis] = useState<CobrancaProvavel[]>([]);
+  useEffect(() => {
+    if (!recorrenciaId) return;
+    let vivo = true;
+    api.previstos.cobrancas(phone, { recorrencia_id: recorrenciaId, competencia, valor: valorPrevisto })
+      .then((r) => { if (vivo) setProvaveis(r?.candidatas || []); })
+      .catch(() => {});
+    return () => { vivo = false; };
+  }, [phone, recorrenciaId, competencia, valorPrevisto]);
+
   const candidatas = useMemo(() => {
     const termo = busca.trim().toLowerCase();
     return (linhas || [])
@@ -90,6 +108,8 @@ export default function SeletorPagamento({
       .filter((t) => !t.recorrencia_id)
       // Transferência move dinheiro entre contas próprias — não paga conta.
       .filter((t) => !t.transferencia)
+      // Já está em destaque no topo (que some durante a busca).
+      .filter((t) => !!termo || !provaveis.some((p) => p.id === t.id))
       .filter((t) => !termo
         || `${t.observacao || ''} ${t.categoria || ''} ${t.carteira_nome || ''}`.toLowerCase().includes(termo))
       // ⚠️ Ordenado pela PROXIMIDADE DO VALOR, não pela data. O pagamento que
@@ -97,12 +117,15 @@ export default function SeletorPagamento({
       // 300 linhas por data ele fica no meio do supermercado.
       .sort((a, b) => Math.abs(Number(a.valor) - valorPrevisto) - Math.abs(Number(b.valor) - valorPrevisto))
       .slice(0, 40);
-  }, [linhas, busca, valorPrevisto]);
+  }, [linhas, busca, valorPrevisto, provaveis]);
 
   async function semLancamento() {
     if (!onSemLancamento) return;
     setSalvando('sem'); setErro('');
-    try { await onSemLancamento(); onFechar(); }
+    try {
+      if ((await onSemLancamento()) === false) { setSalvando(null); return; }
+      onFechar();
+    }
     catch (e: unknown) {
       setErro(e instanceof Error ? e.message : 'Não consegui registrar.');
       setSalvando(null);
@@ -181,6 +204,18 @@ export default function SeletorPagamento({
               <AlertCircle size={15} className="flex-shrink-0 mt-0.5" /> {erro}
             </p>
           )}
+          {provaveis.length > 0 && !busca.trim() && (
+            <div className="px-2 pt-1 pb-3 space-y-2">
+              <p className="text-xs font-semibold text-foreground">
+                {provaveis.length === 1 ? 'Parece que foi este' : 'Parece que foi um destes'}
+              </p>
+              {provaveis.map((c) => (
+                <LinhaCobranca key={c.id} c={c} onClick={() => escolher(c.id)} disabled={!!salvando}
+                  direita={salvando === c.id ? <Loader2 size={15} className="animate-spin text-muted-foreground flex-shrink-0" /> : undefined} />
+              ))}
+              <p className="text-xs text-muted-foreground pt-1">Outros lançamentos do mês</p>
+            </div>
+          )}
           {!linhas ? (
             <div className="py-10 flex justify-center"><Loader2 size={20} className="animate-spin text-muted-foreground" /></div>
           ) : candidatas.length === 0 ? (
@@ -232,13 +267,14 @@ export default function SeletorPagamento({
           <div className="p-4 border-t border-border space-y-2"
                style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 1rem)' }}>
             <button onClick={semLancamento} disabled={!!salvando}
-                    className="w-full h-11 rounded-xl border border-border text-sm font-bold text-foreground hover:bg-muted/40 inline-flex items-center justify-center gap-2 disabled:opacity-50">
+                    className="w-full min-h-11 px-3 py-2 rounded-xl border border-border text-sm font-bold text-foreground hover:bg-muted/40 inline-flex items-center justify-center gap-2 disabled:opacity-50">
               {salvando === 'sem' ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />}
-              {tipo === 'Recebimento' ? 'Marcar como recebida sem escolher lançamento' : 'Marcar como paga sem escolher lançamento'}
+              {tipo === 'Recebimento' ? 'Ainda não chegou, marcar como recebida' : 'Ainda não chegou, marcar como paga'}
             </button>
             <p className="text-[11px] text-muted-foreground leading-relaxed">
-              Fica registrada {conta ? <>em <b className="text-foreground">{conta}</b></> : 'na conta da conta fixa'} sem mexer no saldo, que vem do banco.
-              Se a cobrança chegar depois pelo extrato com o mesmo valor, ela aparece em “Já chegou do banco” pra você juntar as duas.
+              Use só se o lançamento não está na lista acima, senão o valor conta duas vezes.
+              Fica {tipo === 'Recebimento' ? 'registrado' : 'registrada'} {conta ? <>em <b className="text-foreground">{conta}</b></> : 'na conta da conta fixa'} sem mexer no saldo, que vem do banco.
+              Quando chegar pelo extrato, aparece em “Já chegou do banco”, na aba Transações, para você juntar os dois.
             </p>
           </div>
         )}

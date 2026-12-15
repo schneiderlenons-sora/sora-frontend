@@ -30,7 +30,10 @@ import { nomeCategoria } from '@/lib/categorias';
 import { useDinheiro } from '@/lib/moeda-base';
 import { useFmt } from '@/lib/valores-ocultos';
 
-export type ParConciliavel = { previsto: ParConciliavelTx; banco: ParConciliavelTx; lote?: boolean };
+export type ParConciliavel = { previsto: ParConciliavelTx; banco: ParConciliavelTx; lote?: boolean;
+  /** Conta fixa marcada como paga cuja cobrança chegou com outro valor ou outro
+   *  dia: parecida, não igual. A tela mostra os dois valores e não afirma. */
+  aproximado?: boolean };
 
 // "Não é a mesma" é escolha de QUEM ESTÁ VENDO, não dado da conta: guardado no
 // navegador. Pior caso (storage bloqueado) é a sugestão voltar — nunca some
@@ -58,7 +61,7 @@ function distanciaDias(a: string, b: string): string {
   const da = new Date(`${diaDe(a)}T12:00:00Z`).getTime();
   const db = new Date(`${diaDe(b)}T12:00:00Z`).getTime();
   const d = Math.round(Math.abs(da - db) / 86400000);
-  return d === 0 ? 'Mesmo dia' : `${d} dia de diferença`;
+  return d === 0 ? 'Mesmo dia' : `${d} ${d === 1 ? 'dia' : 'dias'} de diferença`;
 }
 
 // ⚠️ Texto verde: o `--primary` (verde da marca, 60% de luminosidade) dá ~2,3:1
@@ -66,6 +69,9 @@ function distanciaDias(a: string, b: string): string {
 // escuro; no escuro, o da marca (que ali contrasta bem). Ícone/fundo seguem
 // com a cor da marca: é só o TEXTO que precisa ser lido.
 const TEXTO_VERDE = 'text-emerald-700 dark:text-[hsl(var(--primary))]';
+
+/** Os dois lados têm valores diferentes? (par aproximado, ou conta em outra moeda) */
+const valorDifere = (p: ParConciliavel) => Math.abs(Number(p.previsto.valor) - Number(p.banco.valor)) > 0.005;
 
 const titulo = (t: ParConciliavelTx) => (t.observacao || '').trim() || nomeCategoria(t.categoria || '') || 'Sem descrição';
 
@@ -114,7 +120,7 @@ export function ConciliarSugestoes({ pares, onAbrir, onJuntarTodas }: {
             </span>
           </h3>
           <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
-            {n === 1 ? 'Este lançamento seu já tem' : 'Estes lançamentos seus já têm'} a cobrança igual no banco.
+            {n === 1 ? 'Este lançamento seu já tem' : 'Estes lançamentos seus já têm'} a cobrança {pares.some((p) => p.aproximado) ? 'correspondente' : 'igual'} no banco.
             Concilie para não contar em dobro.
           </p>
         </div>
@@ -154,6 +160,7 @@ export function ConciliarSugestoes({ pares, onAbrir, onJuntarTodas }: {
                 }`}>
                   {p.previsto.tipo === 'Gasto' ? '−' : '+'}{fmt(p.previsto.valor)}
                 </span>
+                {valorDifere(p) && <span className="text-[11px] text-muted-foreground tabular-nums">no banco, {fmt(p.banco.valor)}</span>}
                 <span className={`text-xs font-semibold inline-flex items-center gap-0.5 mt-0.5 ${TEXTO_VERDE}`}>
                   Conciliar <ChevronRight size={13} aria-hidden="true" />
                 </span>
@@ -290,7 +297,9 @@ export function ConciliarSheet({ par, onFechar, onConciliar, onDispensar }: {
                 Conciliar com o banco
               </h2>
               <p id="conciliar-folha-desc" className="text-sm text-muted-foreground mt-0.5">
-                É o mesmo lançamento chegando por dois caminhos.
+                {par.aproximado
+                  ? 'Você marcou esta conta como paga e o banco trouxe uma cobrança parecida. Confira se é a mesma.'
+                  : 'É o mesmo lançamento chegando por dois caminhos.'}
               </p>
             </div>
             <button
@@ -309,10 +318,17 @@ export function ConciliarSheet({ par, onFechar, onConciliar, onDispensar }: {
             <p className={`text-3xl font-bold tabular-nums tracking-tight ${
               gasto ? 'text-red-500 dark:text-red-400' : 'text-green-600 dark:text-green-400'
             }`}>
-              {gasto ? '−' : '+'}{fmt(previsto.valor)}
+              {gasto ? '−' : '+'}{fmt(banco.valor)}
             </p>
+            {valorDifere(par) && (
+              <p className="text-sm text-muted-foreground mt-1 tabular-nums">Você tinha marcado {fmt(previsto.valor)}</p>
+            )}
             <div className="mt-2 flex flex-wrap justify-center gap-1.5">
-              {['Mesmo valor', 'Mesma conta', distanciaDias(previsto.data, banco.data)].map((t) => (
+              {[
+                valorDifere(par) ? null : 'Mesmo valor',
+                previsto.carteira_nome && previsto.carteira_nome === banco.carteira_nome ? 'Mesma conta' : null,
+                distanciaDias(previsto.data, banco.data),
+              ].filter(Boolean).map((t) => (
                 <span key={t} className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-1 rounded-full bg-muted text-muted-foreground">
                   <CheckCircle2 size={11} style={{ color: 'hsl(var(--primary))' }} aria-hidden="true" /> {t}
                 </span>
@@ -331,7 +347,7 @@ export function ConciliarSheet({ par, onFechar, onConciliar, onDispensar }: {
                 : <><Clock size={11} aria-hidden="true" /> {gasto ? 'Pendente' : 'A receber'}</>}
               statusClasse="text-amber-700 dark:text-amber-400 bg-amber-500/12"
               titulo={titulo(previsto)}
-              detalhe={[categoria, previsto.carteira_nome, fmtDataBR(previsto.data)].filter(Boolean).join(' · ')}
+              detalhe={[valorDifere(par) ? fmt(previsto.valor) : null, categoria, previsto.carteira_nome, fmtDataBR(previsto.data)].filter(Boolean).join(' · ')}
               tracejado
             />
             <div className="flex justify-center -my-2 relative z-10" aria-hidden="true">
@@ -345,7 +361,7 @@ export function ConciliarSheet({ par, onFechar, onConciliar, onDispensar }: {
               status={<><Landmark size={11} aria-hidden="true" /> {gasto ? 'Pago' : 'Recebido'}</>}
               statusClasse="text-green-700 dark:text-green-400 bg-green-500/12"
               titulo={titulo(banco)}
-              detalhe={[banco.carteira_nome, fmtDataBR(banco.data)].filter(Boolean).join(' · ')}
+              detalhe={[valorDifere(par) ? fmt(banco.valor) : null, banco.carteira_nome, fmtDataBR(banco.data)].filter(Boolean).join(' · ')}
             />
           </div>
 
@@ -355,7 +371,8 @@ export function ConciliarSheet({ par, onFechar, onConciliar, onDispensar }: {
             <p className="mt-1.5 text-sm text-foreground">
               <span className="font-semibold">Um lançamento só</span>, {gasto ? 'pago' : 'recebido'}, com o
               nome <span className="font-semibold">“{titulo(previsto)}”</span>
-              {categoria ? <> e a categoria <span className="font-semibold">{categoria}</span></> : null}.
+              {categoria ? <> e a categoria <span className="font-semibold">{categoria}</span></> : null}
+              {valorDifere(par) ? <>, com o valor do banco (<span className="font-semibold tabular-nums">{fmt(banco.valor)}</span>)</> : null}.
             </p>
             <ul className="mt-2.5 space-y-1.5">
               {[

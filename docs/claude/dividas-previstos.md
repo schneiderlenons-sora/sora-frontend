@@ -813,3 +813,38 @@ migration nova).
 - Formulário: a parcela agora só se preenche sozinha enquanto a pessoa não a
   digitou (antes travava em total ÷ 3 no 1º dígito de "360").
 - Testes: `pagarDividaRota.eval.js` §9–10 (rota e PUT) e `saldoDivida.eval.js` §9.
+
+## "Foi este pagamento?" — marcar conta fixa como paga sem contar duas vezes (15/12/2026)
+
+Relato do dono: com Open Finance, marcar a conta fixa como paga ("sem escolher
+lançamento") criava um gasto novo ao lado da cobrança que o banco **já tinha
+trazido** com outro valor (Claude 110 × 113,85; Supabase 120 × 144,65). Saldo
+intacto, despesa do mês em dobro. "Já chegou do banco" não pegava (exige mesmo
+valor e ≤1 dia). Medido: 143 baixas manuais em grupos com banco, 51 com cobrança
+provável ao lado.
+
+- **Régua pura:** `sora-backend/src/services/cobrancaDoPrevisto.js`
+  (`eval:cobranca-previsto`). Nome em comum até 40% de diferença (5% se as
+  categorias se desmentem); sem nome, só valor igual ao centavo a ≤7 dias, ou
+  mesma categoria específica até 10%. Janela: 20 dias antes a 15 depois.
+  ⚠️ **Só pra PERGUNTAR; nunca usar em caminho automático.** Transferência e
+  fatura ficam de fora.
+- **Antes de criar:** `POST /previstos/quitar` com `conferir: true` responde 409
+  `cobranca_ja_chegou` + `candidatas`, sem gravar nem debitar. Sem `conferir` é a
+  baixa de sempre ("não foi este" e app antigo). Falha na consulta não trava.
+- ⚠️ **Na tela, toda baixa sem `transacao_id` passa por `useConferirCobranca`**
+  (`components/previstos/ConferirCobranca.tsx`), nunca direto por
+  `api.previstos.quitar`. Devolve `false` quando a pessoa fecha a pergunta: nada
+  foi gravado, a tela não pode mostrar "pago".
+- **Seletor:** "Parece que foi este" no topo (`GET /previstos/cobrancas`).
+- **Previsão pendente do mês não bloqueia mais o vínculo:** `vincularTransacao`
+  respondia "já quitada" sem amarrar nada. Agora amarra a cobrança e depois apaga
+  a pendente (só manual, `pago=false`, sem `of_tx_id`, não dividida).
+- **Cobrança que chega DEPOIS com outro valor:** `GET /conciliaveis` soma os
+  pares `aproximado: true` (`paresDeBaixa`), com os dois valores na tela.
+  ⚠️ Fora do "juntar todas"; baixa em conta MANUAL nunca entra (já debitou).
+  `/fundir` refaz a prova e passa o vínculo da conta fixa sempre.
+- `ContasDoMes` mandava `conta: null` e a baixa ficava sem conta, contra o texto
+  da tela: corrigido.
+- Os lançamentos em dobro antigos não foram mexidos; aparecem em "Já chegou do
+  banco" (últimos 92 dias) pra pessoa juntar.

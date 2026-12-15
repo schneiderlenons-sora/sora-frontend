@@ -86,7 +86,8 @@ export default function ContasDoMes({
   faturasBrutas: FaturaCartao[];
   carteirasBanco: string[];
   contasPagamento: { id: string; nome: string }[];
-  onAcaoFixa: (a: AcaoOcorrencia) => Promise<void>;
+  /** `false` = a pessoa desistiu na pergunta "Foi este?" (nada gravado). */
+  onAcaoFixa: (a: AcaoOcorrencia) => Promise<boolean | void>;
   ocupado: string | null;
   erro: string | null;
   onNovaConta: () => void;
@@ -213,7 +214,10 @@ export default function ContasDoMes({
   }
   async function quitarFixa(i: ItemConta, extra: Partial<AcaoOcorrencia>) {
     setTrabalhando(true);
-    try { await onAcaoFixa({ linha: linhaDe(i) as never, acao: 'quitar', ...extra }); setPagando(null); setVinculando(null); await recarregarAqui(); }
+    try {
+      if ((await onAcaoFixa({ linha: linhaDe(i) as never, acao: 'quitar', ...extra })) === false) return false;
+      setPagando(null); setVinculando(null); await recarregarAqui();
+    }
     finally { setTrabalhando(false); }
   }
   async function pular(i: ItemConta) {
@@ -370,8 +374,12 @@ export default function ContasDoMes({
         <SeletorPagamento phone={phone} titulo={vinculando.descricao} valorPrevisto={vinculando.valor}
           tipo={vinculando.tipo === 'receber' ? 'Recebimento' : 'Gasto'} competencia={vinculando.competencia || mes}
           conta={vinculando.carteira ?? undefined}
-          onEscolher={(txId) => quitarFixa(vinculando, { transacaoBanco: txId })}
-          onSemLancamento={() => quitarFixa(vinculando, { conta: null })}
+          recorrenciaId={vinculando.recorrenciaId}
+          onEscolher={async (txId) => { await quitarFixa(vinculando, { transacaoBanco: txId }); }}
+          // ⚠️ SEM `conta: null`: isso tirava a linha da conta, e aí a cobrança que
+          // chegasse depois nunca encontrava a baixa pra juntar. Este caminho só
+          // abre em conta do BANCO, onde nada é descontado do saldo.
+          onSemLancamento={() => quitarFixa(vinculando, { valor: vinculando.valor })}
           onFechar={() => setVinculando(null)} />
       )}
       {fatura && fatParaPagar && (

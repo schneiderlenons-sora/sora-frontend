@@ -16,6 +16,7 @@ import { useApi } from '@/lib/useApi';
 import { api, type FaturaCartao } from '@/lib/api';
 import { chave } from '@/lib/chaves-swr';
 import ExtratoFuturo, { type AcaoOcorrencia } from '@/components/previstos/ExtratoFuturo';
+import { useConferirCobranca } from '@/components/previstos/ConferirCobranca';
 import ContasDoMes, { CONTAS_MAX_MESES } from '@/components/previstos/ContasDoMes';
 import { faturaNaBase, saldoNaBase } from '@/lib/moeda';
 import { saldoInicialDaConta } from '@/lib/saldo-conta';
@@ -463,7 +464,9 @@ export default function PrevistosClient({ phoneInicial }: { phoneInicial?: strin
     [wallets],
   );
 
-  async function acaoExtrato(a: AcaoOcorrencia) {
+  // `false` = a pessoa fechou o "Foi este?" sem responder: nada foi gravado.
+  const { quitar: quitarConferindo, dialogo: dialogoConferir } = useConferirCobranca();
+  async function acaoExtrato(a: AcaoOcorrencia): Promise<boolean | void> {
     const { linha, acao } = a;
     if (!linha.recorrenciaId || !linha.competencia) return;
     setErroAcaoExtrato(null);
@@ -503,7 +506,7 @@ export default function PrevistosClient({ phoneInicial }: { phoneInicial?: strin
     try {
       setQuitandoRec(linha.recorrenciaId);
       if (acao === 'quitar') {
-        await api.previstos.quitar({
+        const feito = await quitarConferindo({
           ...base, data: a.data, valor: a.valor,
           // Conta escolhida na tela (ou nenhuma: `sem_conta`). Sem escolha, a
           // da previsão — o comportamento de antes.
@@ -511,7 +514,8 @@ export default function PrevistosClient({ phoneInicial }: { phoneInicial?: strin
             ? { sem_conta: true }
             : { carteira_nome: (a.conta ?? linha.carteira) ?? null }),
           ...(a.transacaoBanco ? { transacao_id: a.transacaoBanco } : {}),
-        });
+        }, { titulo: linha.descricao, valor: Number(a.valor) || linha.valor, receita: linha.tipo === 'Recebimento' });
+        if (!feito) return false;
         // ⚠️ A baixa agora DEBITA o saldo da conta manual e cria a linha paga:
         // o extrato precisa das duas coisas juntas. Com só uma, a linha paga
         // sairia "já no saldo" contra um saldo que ainda não a descontou.
@@ -1109,6 +1113,7 @@ export default function PrevistosClient({ phoneInicial }: { phoneInicial?: strin
         ))}
       </div>
       {/* ── Conteúdo ───────────────────────────────────────────────────── */}
+      {dialogoConferir}
       {aba === 'contas' ? (
         <ContasDoMes
           phone={phone}

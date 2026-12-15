@@ -75,6 +75,7 @@ type ModoLancamento = ModoLancamentoFixo;
 // de onde foi aberta — e ninguém reporta isso, só sente.
 import { MODOS } from '@/components/previstos/FormRecorrencia';
 import SeletorPagamento from '@/components/previstos/SeletorPagamento';
+import { useConferirCobranca } from '@/components/previstos/ConferirCobranca';
 import { podeDarBaixa, baixaPrecisaVincular } from '@/lib/baixa-previsto';
 import {
   mesAtualSP, posicaoDoMes, venceuNoMes, estadoDasOcorrencias, valorNoMes,
@@ -282,11 +283,13 @@ export default function GastosFixosSection({ phone, wallets, mesRef: mesRefProp 
 
   // `conta`: undefined = a da conta fixa (comportamento antigo); string = a
   // conta escolhida na confirmação; null = "não descontar de nenhuma conta".
-  const anteciparOcorrencia = useCallback(async (item: Recorrencia, transacaoId?: string, conta?: string | null) => {
+  // Devolve `false` quando a pessoa fechou o "Foi este?" sem responder.
+  const { quitar: quitarConferindo, dialogo: dialogoConferir } = useConferirCobranca();
+  const anteciparOcorrencia = useCallback(async (item: Recorrencia, transacaoId?: string, conta?: string | null): Promise<boolean> => {
     setOcupadoAntecipar(item.id);
     setErroAntecipar(null);
     try {
-      await api.previstos.quitar({
+      const feito = await quitarConferindo({
         recorrencia_id: item.id,
         competencia: mesRef,
         // ⚠️ Com `transacao_id` o backend AMARRA a cobrança existente e ignora
@@ -301,16 +304,19 @@ export default function GastosFixosSection({ phone, wallets, mesRef: mesRefProp 
               ? { sem_conta: true }
               : { carteira_nome: (conta ?? item.carteira) ?? null }),
           }),
-      });
+      }, { titulo: item.descricao || 'Conta fixa', valor: Number(item.valor) || 0, receita: item.tipo === 'Recebimento' });
+      if (!feito) return false;
       marcarPaga(item.id, Number(item.valor) || null);
       setAntecipando(null);
       // A baixa cria a transação e mexe no saldo: lista, saldos, resumo, o
       // Extrato e a aba Previstos precisam revalidar. ⚠️ `mutate` do
       // useSWRConfig, não o de 'swr' — aquele fala com o cache padrão.
       avisarPrevistos(item.id, true);
+      return true;
     } catch (e) {
       // `body.mensagem` é o texto pra pessoa; `message` às vezes é só o código.
       setErroAntecipar({ id: item.id, msg: (e as any)?.body?.mensagem || (e as Error)?.message || 'Não consegui registrar agora. Tente de novo.' });
+      return true; // com erro o seletor fecha como sempre: a mensagem fica na linha da conta
     } finally {
       setOcupadoAntecipar(null);
     }
@@ -318,7 +324,7 @@ export default function GastosFixosSection({ phone, wallets, mesRef: mesRefProp 
   // carregamento. Testado: marcar pago em OUTUBRO, com a aba aberta em
   // novembro, respondia "já quitada" (a de novembro) e não gravava nada —
   // enquanto a tela mostrava "pago".
-  }, [mesRef, avisarPrevistos, marcarPaga]);
+  }, [mesRef, avisarPrevistos, marcarPaga, quitarConferindo]);
 
   const carregar = useCallback(async () => {
     if (!phone) { setCarreg(false); return; }
@@ -849,7 +855,8 @@ export default function GastosFixosSection({ phone, wallets, mesRef: mesRefProp 
           valorPrevisto={Number(vinculando.valor) || 0}
           tipo={vinculando.tipo === 'Recebimento' ? 'Recebimento' : 'Gasto'}
           competencia={mesRef}
-          onEscolher={(txId) => anteciparOcorrencia(vinculando, txId)}
+          recorrenciaId={vinculando.id}
+          onEscolher={async (txId) => { await anteciparOcorrencia(vinculando, txId); }}
           // Sem lançamento: registra na conta da conta fixa (`conta` undefined).
           // Em conta do banco nada é descontado (o saldo vem de lá), e o quadro
           // "Já chegou do banco" junta com a cobrança quando ela chegar — por
@@ -861,6 +868,7 @@ export default function GastosFixosSection({ phone, wallets, mesRef: mesRefProp 
           onFechar={() => setVinculando(null)}
         />
       )}
+      {dialogoConferir}
 
       {/* Resumo do que está em aberto: só com a seção RECOLHIDA (aberta, a
           própria lista mostra). Tocar abre a lista, onde fica o "Paguei". */}

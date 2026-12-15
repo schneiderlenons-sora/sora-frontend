@@ -119,6 +119,12 @@ export type ParConciliavelTx = {
   pago?: boolean;
 };
 
+/** Cobrança do banco que parece pagar uma conta fixa (GET /previstos/cobrancas e o 409 do quitar). */
+export type CobrancaProvavel = {
+  id: string; data: string; valor: number; tipo: string; observacao: string | null;
+  categoria: string | null; carteira_nome: string | null; motivo: 'nome' | 'valor' | 'categoria';
+};
+
 /** Regra aprendida do caixa da empresa: descrição parecida → categoria (migration 192). */
 export type RegraNegocio = {
   id: string; termo: string; tipo: 'entrada' | 'saida' | null; categoria: string;
@@ -522,7 +528,7 @@ export const api = {
     // que o botão "Conciliar com o banco" oferece. Mesma régua do automático
     // (prova do Watson + 1-pra-1 sem disputa); quem junta é o `fundir`.
     conciliaveis: (phone: string) =>
-      req<{ pares: { previsto: ParConciliavelTx; banco: ParConciliavelTx; lote?: boolean }[] }>(`/api/transacoes/conciliaveis/${phone}`),
+      req<{ pares: { previsto: ParConciliavelTx; banco: ParConciliavelTx; lote?: boolean; aproximado?: boolean }[] }>(`/api/transacoes/conciliaveis/${phone}`),
     // Junta de uma vez os pares que o SERVIDOR considera seguros. Em passadas: repetir até `restantes` zerar.
     conciliarTodos: (dispensados: string[]) =>
       req<{ ok: boolean; juntadas: number; restantes: number }>('/api/transacoes/conciliar-todos', { method: 'POST', body: JSON.stringify({ dispensados }) }),
@@ -808,6 +814,12 @@ export const api = {
         `/api/previstos/ocorrencias/${phone}${qs ? '?' + qs : ''}`,
       );
     },
+    /** Cobranças do banco que parecem pagar esta ocorrência ("Parece que foi esta"). */
+    cobrancas: (phone: string, p: { recorrencia_id: string; competencia: string; valor?: number }) => {
+      const q = new URLSearchParams({ recorrencia_id: p.recorrencia_id, competencia: p.competencia });
+      if (p.valor) q.set('valor', String(p.valor));
+      return req<{ candidatas: CobrancaProvavel[] }>(`/api/previstos/cobrancas/${phone}?${q}`);
+    },
     quitar: (body: {
       recorrencia_id: string; competencia: string;
       data?: string; valor?: number; carteira_nome?: string | null;
@@ -815,6 +827,9 @@ export const api = {
       transacao_id?: string;
       /** Registra o pagamento SEM descontar de conta nenhuma (nov/2026). */
       sem_conta?: boolean;
+      /** Antes de criar, o servidor confere se a cobrança já chegou do banco (409
+       *  `cobranca_ja_chegou`). Use pelo hook `useConferirCobranca`. */
+      conferir?: boolean;
     }) => req<any>('/api/previstos/quitar', { method: 'POST', body: JSON.stringify(body) }),
     ajuste: (body: {
       recorrencia_id: string; competencia: string;

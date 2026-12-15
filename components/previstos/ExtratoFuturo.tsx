@@ -1083,6 +1083,7 @@ export default function ExtratoFuturo({
           valorPrevisto={conciliando.valor}
           tipo={conciliando.tipo}
           competencia={conciliando.competencia}
+          recorrenciaId={conciliando.recorrenciaId}
           onEscolher={(txId) => { const p = conciliando; setConciliando(null); onConciliar(p, txId); }}
           onFechar={() => setConciliando(null)}
         />
