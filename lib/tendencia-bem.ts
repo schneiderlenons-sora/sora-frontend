@@ -86,7 +86,8 @@ export function horas(v: number): string {
   return r ? `${h}h${String(r).padStart(2, '0')}` : `${h}h`;
 }
 const nota1 = (v: number) => v.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
-const nivel = (v: number) => Math.min(5, Math.max(1, Math.round(v)));
+/** ⚠️ Arredonda a partir do número QUE APARECE: 3,46 e 3,52 são "3,5" na tela e têm de ter a mesma palavra. */
+const nivel = (v: number) => Math.min(5, Math.max(1, Math.round(Math.round(v * 10) / 10)));
 
 /** "Bem" · "Alta" · "7h30" (o valor em palavras, sem número pra decifrar). */
 export function emPalavras(v: number, m: Metrica): string {
