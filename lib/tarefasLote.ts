@@ -5,7 +5,8 @@
 // =============================================================================
 
 export type TarefaLote = { id: string; titulo?: string | null; concluida?: boolean | null; data_vencimento?: string | null; hora?: string | null };
-export type Mudada = { id: string; de: string | null };
+/** `sub` = tarefa de um compromisso (outra tabela no servidor). */
+export type Mudada = { id: string; de: string | null; sub?: boolean };
 export type ResultadoLote = { data: string; mudadas: Mudada[]; iguais: number; ignoradas: number; faltaram: number };
 export type ResultadoDesfazer = { voltaram: string[]; mantidas: number };
 

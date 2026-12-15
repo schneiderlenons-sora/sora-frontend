@@ -674,6 +674,17 @@ Tarefa **e** compromisso têm subtarefas, cada uma com data, hora, observação 
 - **Arquivos:** ficam enquanto a tarefa está aberta e saem 90 dias depois de concluída (JOB 2A); os de subtarefa de compromisso, 90 dias após a última data dele; os guardados no Drive ficam. Contam na cota do Drive (caminho `tarefa-…`).
 - Regras simples de propósito: concluir a tarefa **não** marca as subtarefas, nem o contrário; compromisso que se repete tem **uma lista só** para todas as datas; não vai para o Google Agenda, nem para o aviso diário de tarefas, nem para o WhatsApp.
 
+## Tarefas do compromisso na lista geral (15/12/2026, sugestão da Tatiane)
+
+As subtarefas de um compromisso aparecem em **Tarefas** (Lista, Quadro, "Pra agora"), uma linha cada, com a etiqueta do compromisso. **Nada é copiado:** continuam em `subtarefas`, então o que muda num lugar vale no outro. **Sem migration.**
+
+- Frontend: `lib/tarefasEvento.ts` (`itensDeEvento` vira a linha no formato da lista; `eval:tarefas-evento` compara com `compromissoPeriodo.js`), `components/grow/TarefaDeEvento.tsx` (etiqueta e janela de editar, com o `EditarSub` do compromisso). Backend: `GET /subtarefas` devolve `eventos` (vazio no plano sem Agenda; se a leitura falhar, as subtarefas vêm mesmo assim).
+- **Dia:** com data, a dela. Sem data, o dia do compromisso (a próxima vez, se repete), e **nunca conta como atrasada**; depois que ele passa vai para "Sem prazo".
+- ⚠️ Na página, toda ação confere `ehDeEvento(t)` antes: o id é de `subtarefas`, não de `tarefas`. Não existe "Em progresso" para elas.
+- **Reagendar várias** aceita as duas: o pedido leva `{ ids, subtarefas }` e a resposta marca `sub: true`, que o "Desfazer" devolve para saber a tabela.
+- `/grow/agenda?abrir=<id do compromisso>` abre o compromisso (a janela usa no "Abrir").
+- Fora de propósito: lista de tarefas do WhatsApp, aviso diário de tarefas e resumo do painel (as com data já vão pela Agenda e pelo briefing).
+
 ## Reagendar várias tarefas de uma vez (12/12/2026, sugestão da Tatiane)
 
 Botão **"Selecionar"** (Lista e Quadro), "Selecionar todas" por grupo/coluna, barra "N selecionadas" → folha "Para quando?" (Hoje, Amanhã, Segunda, Em 7 dias ou outra data). Atalho **"Reagendar"** na faixa "Pra agora": já abre a folha com todas as atrasadas marcadas. Depois, aviso com **"Desfazer"** (12 s). **Sem migration.**

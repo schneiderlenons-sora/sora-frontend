@@ -9,11 +9,12 @@ import { useSWRConfig } from 'swr';
 import { api } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
 import type { DonoSub, Rascunho, Subtarefa } from '@/lib/subtarefas';
+import type { EventoSub } from '@/lib/tarefasEvento';
 
-type Dados = { liberado: boolean; itens: Subtarefa[]; anexos_tarefas: Record<string, number> };
+type Dados = { liberado: boolean; itens: Subtarefa[]; anexos_tarefas: Record<string, number>; eventos?: Record<string, EventoSub> };
 
 export function useSubtarefas(phone: string | null | undefined) {
-  const { data, mutate } = useApi<Dados>(phone ? `grow:subtarefas:${phone}` : null, () => api.grow.subtarefas.listar(phone!), { portao: false });
+  const { data, error, mutate } = useApi<Dados>(phone ? `grow:subtarefas:${phone}` : null, () => api.grow.subtarefas.listar(phone!), { portao: false });
   const { mutate: outras } = useSWRConfig();
   // Subtarefa com data aparece na Agenda.
   const agenda = useCallback(() => { void outras(`grow:feed:${phone}`); }, [outras, phone]);
@@ -41,14 +42,27 @@ export function useSubtarefas(phone: string | null | undefined) {
     agenda();
   }, [local, agenda]);
 
+  /** Reagendar várias: o servidor já gravou, aqui só a lista acompanha. Sem dia não há horário. */
+  const mudarDatas = useCallback(async (mudancas: { id: string; data: string | null }[]) => {
+    if (!mudancas.length) return;
+    const m = new Map(mudancas.map((x) => [x.id, x.data]));
+    await local((l) => l.map((x) => (m.has(x.id) ? { ...x, data: m.get(x.id) ?? null, hora: m.get(x.id) ? x.hora : null } : x)));
+    void mutate();
+    agenda();
+  }, [local, mutate, agenda]);
+
   const contarAnexos = useCallback((tipo: 'tarefa' | 'subtarefa', id: string, n: number) =>
     mutate((d) => (!d ? d : tipo === 'tarefa' ? { ...d, anexos_tarefas: { ...d.anexos_tarefas, [id]: n } }
       : { ...d, itens: d.itens.map((x) => (x.id === id ? { ...x, anexos: n } : x)) }), { revalidate: false }), [mutate]);
 
   return useMemo(() => ({
     liberado: !!data?.liberado, itens: data?.itens || [], anexosTarefas: data?.anexos_tarefas || {},
-    criar, editar, apagar, contarAnexos, recarregar: () => mutate(),
-  }), [data, criar, editar, apagar, contarAnexos, mutate]);
+    /** Os compromissos que têm subtarefa, para a lista de Tarefas. */
+    eventos: data?.eventos || {},
+    /** Já respondeu (mesmo que com erro). */
+    pronto: data !== undefined || !!error,
+    criar, editar, apagar, mudarDatas, contarAnexos, recarregar: () => mutate(),
+  }), [data, error, criar, editar, apagar, mudarDatas, contarAnexos, mutate]);
 }
 export type LojaSubtarefas = ReturnType<typeof useSubtarefas>;
 

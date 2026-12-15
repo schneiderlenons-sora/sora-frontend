@@ -1232,8 +1232,8 @@ export const api = {
       deletar: (id: string, phone: string) =>
         req(`/api/grow/tarefas/${id}`, { method: 'DELETE', body: JSON.stringify({ phone }) }),
       // Várias de uma vez: muda só o dia. `desfazer` devolve cada uma ao prazo anterior.
-      reagendar: (ids: string[], data: string) =>
-        req<ResultadoLote>('/api/grow/tarefas/reagendar', { method: 'POST', body: JSON.stringify({ ids, data }) }),
+      reagendar: (quais: { ids: string[]; subtarefas: string[] }, data: string) =>
+        req<ResultadoLote>('/api/grow/tarefas/reagendar', { method: 'POST', body: JSON.stringify({ ...quais, data }) }),
       desfazerReagendar: (para: string, itens: Mudada[]) =>
         req<ResultadoDesfazer>('/api/grow/tarefas/reagendar/desfazer', { method: 'POST', body: JSON.stringify({ para, itens }) }),
     },
@@ -1321,7 +1321,7 @@ export const api = {
     },
     // Subtarefas de tarefa e compromisso, e os arquivos da tarefa (migration 223).
     subtarefas: {
-      listar:  (phone: string) => req<{ liberado: boolean; itens: Subtarefa[]; anexos_tarefas: Record<string, number> }>(`/api/grow/subtarefas/${phone}`),
+      listar:  (phone: string) => req<{ liberado: boolean; itens: Subtarefa[]; anexos_tarefas: Record<string, number>; eventos?: Record<string, import('@/lib/tarefasEvento').EventoSub> }>(`/api/grow/subtarefas/${phone}`),
       criar:   (dono: DonoSub, itens: Rascunho[]) => req<Subtarefa[]>('/api/grow/subtarefas', { method: 'POST', body: JSON.stringify({ ...dono, itens }) }),
       editar:  (id: string, body: Partial<Rascunho>) => req<Subtarefa>(`/api/grow/subtarefas/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
       deletar: (id: string) => req<{ ok: boolean }>(`/api/grow/subtarefas/${id}`, { method: 'DELETE' }),

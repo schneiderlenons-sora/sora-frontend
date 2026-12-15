@@ -110,7 +110,7 @@ export default function Subtarefas({ loja, dono, rascunhos, nomeDono, dica, ocup
       </div>
       {erro && <p role="alert" className="mt-1.5 text-xs text-red-600 dark:text-red-400">{erro}</p>}
       <p className="mt-1.5 text-xs text-muted-foreground">
-        {linhas.length === 0 ? 'Divida em passos. Cada um pode ter data, observação e arquivos.'
+        {linhas.length === 0 ? `Divida em passos. Cada um pode ter data, observação e arquivos${nomeDono === 'compromisso' ? ', e aparece também em Tarefas' : ''}.`
           : dono ? `Toque numa subtarefa para pôr data, observação e arquivos. As mudanças aqui salvam sozinhas.${dica ? ` ${dica}` : ''}`
             : `Toque numa subtarefa para pôr data e observação.${dica ? ` ${dica}` : ''}`}
       </p>
@@ -144,7 +144,10 @@ function LinhaSub({ s, hoje, aberta, onAbrir, onMudar, onApagar, onAnexos, ocupa
 type Campos = { titulo: string; data: string; hora: string; observacao: string };
 const camposDe = (s: Valor): Campos => ({ titulo: s.titulo, data: (s.data || '').slice(0, 10), hora: s.hora || '', observacao: s.observacao || '' });
 
-function EditarSub({ s, onMudar, onApagar, onAnexos, ocupado, nomeDono }: {
+/** Também usada sozinha, na janela da tarefa de compromisso (TarefaDeEvento). */
+export function EditarSub({ s, onMudar, onApagar, onAnexos, ocupado, nomeDono, chamar = 'subtarefa' }: {
+  /** Na lista geral ela é uma tarefa como as outras. */
+  chamar?: 'subtarefa' | 'tarefa';
   s: Valor; onMudar: (p: Partial<Rascunho>) => Promise<unknown>; onApagar: () => Promise<unknown>; onAnexos?: (n: number) => void; ocupado?: boolean; nomeDono?: string;
 }) {
   const confirmar = useConfirmar();
@@ -185,7 +188,7 @@ function EditarSub({ s, onMudar, onApagar, onAnexos, ocupado, nomeDono }: {
 
   async function apagar() {
     const extra = s.anexos ? ' Os arquivos que não estão no Drive também serão excluídos.' : '';
-    if (!(await confirmar({ titulo: 'Excluir esta subtarefa?', mensagem: `“${s.titulo}” será excluída.${extra}`, confirmar: 'Excluir', perigo: true }))) return;
+    if (!(await confirmar({ titulo: `Excluir esta ${chamar}?`, mensagem: `“${s.titulo}” será excluída.${extra}`, confirmar: 'Excluir', perigo: true }))) return;
     setApagando(true);
     atual.current = salvo.current; // nada a gravar ao sair
     await onApagar();
@@ -224,7 +227,7 @@ function EditarSub({ s, onMudar, onApagar, onAnexos, ocupado, nomeDono }: {
         : <p className="text-xs text-muted-foreground">Para anexar arquivos, crie {nomeDono === 'compromisso' ? 'o compromisso' : 'a tarefa'} primeiro.</p>}
       <button type="button" onClick={() => void apagar()} disabled={apagando}
               className="min-h-11 inline-flex items-center gap-1.5 text-sm font-semibold text-red-600 dark:text-red-400 hover:underline disabled:opacity-50">
-        {apagando ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Trash2 size={14} aria-hidden />} Excluir subtarefa
+        {apagando ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Trash2 size={14} aria-hidden />} Excluir {chamar}
       </button>
     </div>
   );

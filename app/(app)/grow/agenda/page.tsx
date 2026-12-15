@@ -251,6 +251,15 @@ export default function AgendaPage() {
     if (e.editavel) { setEditando(e.raw); setDataPrefill(null); setModalOpen(true); }
     else router.push(e.deeplink); // read-only → vai pra área de origem
   }
+  // `?abrir=<id>`: a lista de Tarefas leva ao compromisso da tarefa.
+  useEffect(() => {
+    if (feedData === undefined || !phone) return;
+    const id = new URLSearchParams(window.location.search).get('abrir');
+    if (!id) return;
+    window.history.replaceState(null, '', window.location.pathname);
+    queueMicrotask(() => void abrirEvento({ raw: { subtarefa: true, compromisso_id: id } }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- só quando a agenda chega
+  }, [feedData, phone]);
   async function deletar(e: any) {
     if (!e.editavel) return;
     // Vários dias: excluir apaga o evento inteiro — e a pergunta diz isso.
@@ -270,6 +279,7 @@ export default function AgendaPage() {
           rollbackOnError: true, populateCache: false, revalidate: true,
         },
       );
+      if (e.source === 'compromisso') void subs.recarregar(); // as dele saem da lista de Tarefas
     } catch (err: any) { alert(err.message); }
   }
 
@@ -364,7 +374,7 @@ export default function AgendaPage() {
       {modalOpen && (
         <ModalCompromisso phone={phone!} loja={subs} item={editando} dataPrefill={dataPrefill}
           onClose={() => { setModalOpen(false); setEditando(null); setDataPrefill(null); }}
-          onSaved={() => { carregar(true); setModalOpen(false); setEditando(null); setDataPrefill(null); }} />
+          onSaved={() => { carregar(true); void subs.recarregar(); setModalOpen(false); setEditando(null); setDataPrefill(null); }} />
       )}
     </div>
   );

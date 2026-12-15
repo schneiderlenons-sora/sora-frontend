@@ -274,4 +274,10 @@ export const CHANGELOG: NovidadeEntry[] = [
     titulo: 'Conta paga sem contar duas vezes',
     descricao: 'Com banco conectado, ao marcar uma conta fixa como paga a Sora confere se o lançamento já chegou e pergunta se é ele. Se chegar depois com outro valor, ele aparece em “Já chegou do banco” para você juntar os dois.',
   },
+  {
+    versao: '1.44',
+    data: '2026-12-15',
+    titulo: 'Tarefas dos compromissos na lista geral',
+    descricao: 'As tarefas que você cria dentro de um compromisso agora aparecem também em Tarefas, com o nome do compromisso em cada uma. Dá pra concluir, editar, buscar e reagendar por ali, e o que muda num lugar vale no outro.',
+  },
 ];

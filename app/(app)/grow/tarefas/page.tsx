@@ -29,7 +29,7 @@ import {
   CalendarClock, Repeat, LayoutGrid, List as ListIcon, Flame,
   Plane, ShoppingCart, Briefcase, HeartPulse, GraduationCap,
   Home as HomeIcon, Phone, Wallet, CircleDashed, ArrowRight, Circle, Search, Clock,
-  ListChecks, ChevronDown, Paperclip, SquareCheck,
+  ListChecks, ChevronDown, Paperclip, SquareCheck, CalendarDays,
 } from 'lucide-react';
 import GrowHero from '@/components/grow/GrowHero';
 import { casaBusca, compararHora, comHora } from '@/lib/tarefas';
@@ -39,11 +39,15 @@ import { useConfirmar } from '@/contexts/ConfirmContext';
 import { progressoDe, resumoDe, subtarefasDe, type Subtarefa } from '@/lib/subtarefas';
 import { useHoje } from '@/lib/useHoje';
 import { useRascunhosSub, useSubtarefas, type LojaSubtarefas } from '@/lib/useSubtarefas';
+import { EtiquetaEvento, ModalTarefaDeEvento } from '@/components/grow/TarefaDeEvento';
+import { ehDeEvento, itensDeEvento, quandoEvento, separarIds } from '@/lib/tarefasEvento';
 import { BotaoMarcar, FolhaData, Rodape, type Aviso } from '@/components/grow/ReagendarTarefas';
 import { alternarTodas, aplicarDesfazer, aplicarLote, diaDe, ehAtrasada, nTarefas, textoDoDesfazer, textoDoResultado, type Mudada } from '@/lib/tarefasLote';
 
 const BRAND = 'hsl(var(--primary))';
 const VISAO_KEY = 'sora-grow-tarefas-visao';
+/** Valor de `filtroCat` que mostra só as tarefas criadas dentro de um compromisso. */
+const DE_COMPROMISSO = '__compromisso';
 
 const PRIORIDADES = [
   { v: 'urgente', l: 'Urgente', cor: '#ef4444', desc: 'Faça agora' },
@@ -52,6 +56,8 @@ const PRIORIDADES = [
   { v: 'baixa',   l: 'Baixa',   cor: '#22c55e', desc: 'Quando der' },
 ];
 const priDe = (v: string) => PRIORIDADES.find(p => p.v === v) || PRIORIDADES[2];
+/** Cor da faixa lateral: a prioridade, ou a cor do compromisso dono da tarefa. */
+const corDe = (t: any): string => ehDeEvento(t) ? t.evento.cor || '#7c3aed' : priDe(t.prioridade).cor;
 /** Peso pra ordenar: urgente primeiro. */
 const PESO_PRI: Record<string, number> = { urgente: 0, alta: 1, media: 2, baixa: 3 };
 
@@ -142,18 +148,26 @@ export default function TarefasPage() {
 
   const tarefas: any[]  = (tData as any) ?? [];
   const projetos: any[] = (pData as any) ?? [];
-  const loading = tData === undefined;
   const subs = useSubtarefas(phone);
+  // As tarefas criadas dentro de um compromisso entram na mesma lista. Elas
+  // seguem sendo subtarefas dele: marcar, editar e excluir vai em `subs`.
+  const hoje = hojeISO();
+  const deEvento = useMemo(() => itensDeEvento(subs.itens, subs.eventos, hoje), [subs.itens, subs.eventos, hoje]);
+  const todas: any[] = useMemo(() => [...((tData as any) ?? []), ...deEvento], [tData, deEvento]);
+  const [subAberta, setSubAberta] = useState<string | null>(null);
+  const itemAberto = deEvento.find(x => x.id === subAberta) || null;
+  // Sem tarefa própria, espera as de compromisso antes de dizer "nenhuma tarefa".
+  const loading = tData === undefined || (tarefas.length === 0 && !subs.pronto);
   const confirmar = useConfirmar();
 
   const carregar = useCallback(() => Promise.all([mT(), mP()]), [mT, mP]);
 
-  const tarefasFiltradas = useMemo(() => tarefas.filter(t =>
+  const tarefasFiltradas = useMemo(() => todas.filter(t =>
     (!filtroProjeto || t.projeto_id === filtroProjeto) &&
-    (!filtroCat || t.categoria === filtroCat) &&
+    (!filtroCat || (filtroCat === DE_COMPROMISSO ? ehDeEvento(t) : t.categoria === filtroCat)) &&
     // A busca também acha pelo nome de uma subtarefa.
     casaBusca(busca ? { ...t, tags: [...(t.tags || []), ...subtarefasDe(subs.itens, { tarefa_id: t.id }).map(s => s.titulo)] } : t, busca),
-  ), [tarefas, filtroProjeto, filtroCat, busca, subs.itens]);
+  ), [todas, filtroProjeto, filtroCat, busca, subs.itens]);
 
   // ── Faixa "Hoje": atrasadas + vencendo hoje, nunca concluídas ─────────
   // Ordena por atraso (mais velha primeiro) e depois por prioridade: o que
@@ -235,7 +249,13 @@ export default function TarefasPage() {
   const patchLocal = (id: string, patch: any) => (cur: any) =>
     (cur || []).map((x: any) => x.id === id ? { ...x, ...patch } : x);
 
+  async function marcarDeEvento(t: any, concluida: boolean) {
+    try { await subs.editar(t.sub, { concluida }); }
+    catch (e: any) { alert(e?.message || 'Não consegui marcar agora. Tente de novo.'); }
+  }
+
   async function moverTarefa(t: any, novaCol: string) {
+    if (ehDeEvento(t)) return marcarDeEvento(t, novaCol === 'concluida');
     const patch = { status_kanban: novaCol, concluida: novaCol === 'concluida' };
     try {
       await mT(async () => { await api.grow.tarefas.editar(t.id, patch); return undefined; },
@@ -246,6 +266,7 @@ export default function TarefasPage() {
   /** Concluir/reabrir direto no card — o caminho curto pro gesto mais comum. */
   async function alternarConcluida(t: any) {
     const concluida = !t.concluida;
+    if (ehDeEvento(t)) return marcarDeEvento(t, concluida);
     const patch = { concluida, status_kanban: concluida ? 'concluida' : 'a_fazer' };
     try {
       await mT(async () => { await api.grow.tarefas.editar(t.id, patch); return undefined; },
@@ -255,6 +276,12 @@ export default function TarefasPage() {
 
   async function deletarTarefa(t: any) {
     if (!phone) return;
+    if (ehDeEvento(t)) {
+      const arquivos = t.sub.anexos ? ' Os arquivos que não estão no Drive também serão excluídos.' : '';
+      if (!(await confirmar({ titulo: 'Excluir esta tarefa?', mensagem: `“${t.titulo}” sai da lista e do compromisso “${t.evento.titulo}”.${arquivos}`, confirmar: 'Excluir', perigo: true }))) return;
+      try { await subs.apagar(t.id); } catch (e: any) { alert(e?.message || 'Não consegui excluir agora. Tente de novo.'); }
+      return;
+    }
     const n = subtarefasDe(subs.itens, { tarefa_id: t.id }).length;
     const leva = [n ? (n === 1 ? 'a subtarefa dela' : `as ${n} subtarefas dela`) : '', subs.anexosTarefas[t.id] || subtarefasDe(subs.itens, { tarefa_id: t.id }).some(s => s.anexos) ? 'os arquivos que não estão no Drive' : ''].filter(Boolean).join(' e ');
     if (!(await confirmar({ titulo: 'Excluir esta tarefa?', mensagem: `“${t.titulo}” será excluída${leva ? `, com ${leva}` : ''}.`, confirmar: 'Excluir', perigo: true }))) return;
@@ -288,7 +315,7 @@ export default function TarefasPage() {
   const [marcadas, setMarcadas] = useState<ReadonlySet<string> | null>(null);
   const [folha, setFolha] = useState<any[] | null>(null);
   const [aviso, setAviso] = useState<(Aviso & { some?: number }) | null>(null);
-  const selecionadas = useMemo(() => marcadas ? tarefas.filter(t => !t.concluida && marcadas.has(t.id)) : [], [tarefas, marcadas]);
+  const selecionadas = useMemo(() => marcadas ? todas.filter(t => !t.concluida && marcadas.has(t.id)) : [], [todas, marcadas]);
   const selecionando = marcadas !== null;
   const sairDaSelecao = useCallback(() => { setMarcadas(null); setFolha(null); }, []);
   const alternarMarca = useCallback((t: any) => setMarcadas(m => alternarTodas(m || new Set(), [t.id])), []);
@@ -314,8 +341,9 @@ export default function TarefasPage() {
   }, [aviso]);
 
   async function confirmarReagendar(data: string) {
-    const r = await api.grow.tarefas.reagendar(selecionadas.map(t => t.id), data);
+    const r = await api.grow.tarefas.reagendar(separarIds(selecionadas), data);
     void mT((cur: any) => cur && aplicarLote(cur, r), { revalidate: true });
+    void subs.mudarDatas(r.mudadas.filter(m => m.sub).map(m => ({ id: m.id, data: r.data })));
     if (r.faltaram) { // só acima de 100: a parte que falhou continua marcada
       const foram = new Set(r.mudadas.map(m => m.id));
       setMarcadas(m => new Set([...(m || [])].filter(id => !foram.has(id))));
@@ -333,13 +361,14 @@ export default function TarefasPage() {
     try {
       const r = await api.grow.tarefas.desfazerReagendar(para, mudadas);
       void mT((cur: any) => cur && aplicarDesfazer(cur, mudadas, r), { revalidate: true });
+      void subs.mudarDatas(mudadas.filter(m => m.sub && r.voltaram.includes(m.id)).map(m => ({ id: m.id, data: m.de })));
       setAviso({ texto: textoDoDesfazer(r), some: 6000 });
     } catch (e: any) {
       setAviso({ texto: e?.message || 'Não consegui desfazer agora.', erro: true, acao: { rotulo: 'Tentar de novo', fazer: () => void desfazerReagendar(para, mudadas) } });
     }
   }
 
-  const abrirEdicao = (t: any) => { setEditando(t); setNovaOpen(true); };
+  const abrirEdicao = (t: any) => { if (ehDeEvento(t)) { setSubAberta(t.id); return; } setEditando(t); setNovaOpen(true); };
   // `?abrir=<id>`: a subtarefa na Agenda leva direto à tarefa dela.
   useEffect(() => {
     if (tData === undefined) return;
@@ -380,7 +409,7 @@ export default function TarefasPage() {
       {/* ══ BUSCA ═══════════════════════════════════════════════════════
           Só aparece quando há o que procurar. Procura em tudo (inclusive nas
           concluídas) e soma com os filtros de projeto e categoria. */}
-      {!loading && tarefas.length > 0 && (
+      {!loading && todas.length > 0 && (
         <div role="search" className="relative">
           <Search size={16} aria-hidden className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
           <input
@@ -400,7 +429,7 @@ export default function TarefasPage() {
       )}
 
       {/* ══ FILTROS ═════════════════════════════════════════════════════ */}
-      {(projetos.length > 0 || catsEmUso.length > 0) && (
+      {(projetos.length > 0 || catsEmUso.length > 0 || deEvento.length > 0) && (
         <div className="space-y-2.5 animate-fade-in" style={{ animationDelay: '60ms' }}>
           {projetos.length > 0 && (
             <div className="flex flex-wrap gap-2">
@@ -419,8 +448,14 @@ export default function TarefasPage() {
               })}
             </div>
           )}
-          {catsEmUso.length > 0 && (
+          {(catsEmUso.length > 0 || deEvento.length > 0) && (
             <div className="flex flex-wrap gap-2">
+              {deEvento.length > 0 && (
+                <PillFiltro ativo={filtroCat === DE_COMPROMISSO} cor={BRAND}
+                            onClick={() => setFiltroCat(filtroCat === DE_COMPROMISSO ? null : DE_COMPROMISSO)}>
+                  <CalendarDays size={12} aria-hidden /> De compromissos
+                </PillFiltro>
+              )}
               {catsEmUso.map(c => {
                 const Icone = c.icon;
                 return (
@@ -575,10 +610,16 @@ export default function TarefasPage() {
       )}
       {folha && (
         <FolhaData itens={folha} marcadas={marcadas || new Set()} hoje={hojeISO()}
-                   prazoDe={t => { if (!t.data_vencimento) return null; const p = rotuloPrazo(t.data_vencimento); return { txt: comHora(p.txt, t.hora), cor: TOM_COR[p.tom] }; }}
+                   prazoDe={t => {
+                     if (ehDeEvento(t)) {
+                       const p = t.diaDoEvento ? null : rotuloPrazo(t.data_vencimento!);
+                       return { txt: `${p ? comHora(p.txt, t.hora) : 'sem data'}, de ${t.evento.titulo} (${quandoEvento(t.evento, hoje)})`, cor: p ? TOM_COR[p.tom] : 'hsl(var(--muted-foreground))' };
+                     }
+                     if (!t.data_vencimento) return null; const p = rotuloPrazo(t.data_vencimento); return { txt: comHora(p.txt, t.hora), cor: TOM_COR[p.tom] }; }}
                    temSubtarefaComData={selecionadas.some(t => subtarefasDe(subs.itens, { tarefa_id: t.id }).some(x => !x.concluida && x.data))}
                    onAlternar={alternarMarca} onConfirmar={confirmarReagendar} onFechar={() => setFolha(null)} />
       )}
+      {itemAberto && <ModalTarefaDeEvento item={itemAberto} loja={subs} hoje={hoje} onFechar={() => setSubAberta(null)} />}
     </div>
   );
 }
@@ -635,8 +676,8 @@ function FaixaHoje({ itens, onConcluir, onAbrir, marcadas, onMarcar, onReagendar
                 <button onClick={selecionando ? undefined : () => onAbrir(t)} tabIndex={selecionando ? -1 : undefined} className="flex-1 min-w-0 text-left py-1.5">
                   <p className="text-sm font-medium text-foreground truncate">{t.titulo}</p>
                   <p className="text-[11px] flex items-center gap-1.5 mt-0.5" style={{ color: TOM_COR[pz.tom] }}>
-                    <CalendarClock size={10} /> {comHora(pz.txt, t.hora)}
-                    <span className="text-muted-foreground">· {pri.l}</span>
+                    <CalendarClock size={10} className="flex-shrink-0" /> <span className="flex-shrink-0">{ehDeEvento(t) && t.diaDoEvento ? 'compromisso hoje' : comHora(pz.txt, t.hora)}</span>
+                    <span className="text-muted-foreground truncate">· {ehDeEvento(t) ? t.evento.titulo : pri.l}</span>
                   </p>
                 </button>
                 <ArrowRight size={13} className="text-muted-foreground/50 flex-shrink-0" aria-hidden />
@@ -693,12 +734,14 @@ function CardTarefa({ t, i, modo, colunaAtual, loja, onConcluir, onAbrir, onDele
   const selecionando = !!marcadas;
   const podeMarcar = selecionando && !t.concluida;
   const marcada = podeMarcar && marcadas.has(t.id);
-  const pri = priDe(t.prioridade);
+  const cor = corDe(t);
+  const evento = ehDeEvento(t) ? t.evento : null;
   const cat = catDe(t.categoria);
-  const pz = t.data_vencimento ? rotuloPrazo(t.data_vencimento) : null;
+  // O dia que veio do compromisso já está na etiqueta dele: não vira prazo da tarefa.
+  const pz = t.data_vencimento && !t.diaDoEvento ? rotuloPrazo(t.data_vencimento) : null;
   const atrasada = !t.concluida && pz?.tom === 'atraso';
   const IconeCat = cat?.icon;
-  const arquivos = (loja as LojaSubtarefas).anexosTarefas[t.id] || 0;
+  const arquivos = (evento ? t.sub.anexos : (loja as LojaSubtarefas).anexosTarefas[t.id]) || 0;
 
   return (
     <div
@@ -715,9 +758,9 @@ function CardTarefa({ t, i, modo, colunaAtual, loja, onConcluir, onAbrir, onDele
       }}
     >
       <div aria-hidden className="absolute inset-0 pointer-events-none"
-           style={{ background: `radial-gradient(circle at top right, color-mix(in srgb, ${atrasada ? '#ef4444' : pri.cor} 14%, transparent) 0%, transparent 70%)` }} />
+           style={{ background: `radial-gradient(circle at top right, color-mix(in srgb, ${atrasada ? '#ef4444' : cor} 14%, transparent) 0%, transparent 70%)` }} />
       {/* Faixa de prioridade na lateral: legível de longe sem depender de ler. */}
-      <span aria-hidden className="absolute left-0 top-0 bottom-0 w-1" style={{ background: pri.cor }} />
+      <span aria-hidden className="absolute left-0 top-0 bottom-0 w-1" style={{ background: cor }} />
 
       {/* O apagado vai aqui dentro: a animação de entrada prende a opacidade do cartão. */}
       <div className={`relative flex items-start gap-1 pl-1 pr-2 py-1 ${selecionando && !podeMarcar ? 'opacity-50' : ''}`}>
@@ -735,7 +778,7 @@ function CardTarefa({ t, i, modo, colunaAtual, loja, onConcluir, onAbrir, onDele
               React IMPRIME como texto. Era o "0" solto que aparecia embaixo do
               título das tarefas sem nenhum chip (as com tag não mostravam,
               porque aí o length era 1 e virava true). */}
-          {!!(pz || cat || t.projetos || t.recorrente || t.tags?.length || arquivos) && (
+          {!!(pz || cat || t.projetos || t.recorrente || t.tags?.length || arquivos || evento) && (
             <div className="flex items-center gap-1.5 gap-y-1 mt-1.5 flex-wrap">
               {pz && !t.concluida && (
                 <span className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded-md"
@@ -765,7 +808,8 @@ function CardTarefa({ t, i, modo, colunaAtual, loja, onConcluir, onAbrir, onDele
                   <Paperclip size={9} /> {arquivos} {arquivos === 1 ? 'arquivo' : 'arquivos'}
                 </span>
               )}
-              {t.tags?.map((tag: string, k: number) => (
+              {evento && <EtiquetaEvento evento={evento} hoje={hojeISO()} />}
+              {!evento && t.tags?.map((tag: string, k: number) => (
                 <span key={k} className="text-[10px] text-muted-foreground inline-flex items-center gap-0.5">
                   <Tag size={8} /> {tag}
                 </span>
@@ -793,7 +837,7 @@ function CardTarefa({ t, i, modo, colunaAtual, loja, onConcluir, onAbrir, onDele
           uma ação sem contexto visível. */}
       {modo === 'quadro' && (
         <div className="relative flex items-center gap-1 px-3 pb-2 pl-12">
-          {COLUNAS.filter(c => c.v !== colunaAtual).map(c => (
+          {COLUNAS.filter(c => c.v !== colunaAtual && !(evento && c.v === 'em_progresso')).map(c => (
             <button key={c.v} onClick={(e) => { e.stopPropagation(); onMover(t, c.v); }}
                     className="text-[10px] font-semibold px-2 py-1 rounded-lg bg-muted/50 hover:bg-primary/10
                                text-muted-foreground hover:text-primary transition-colors inline-flex items-center gap-1">
