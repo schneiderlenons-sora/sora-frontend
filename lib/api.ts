@@ -644,6 +644,13 @@ export const api = {
       }>(`/api/wallets/fatura/status/${phone}?${q}`);
     },
     /**
+     * Compras parceladas EM ABERTO do cartão (pedido do Heraldo, 14/12/2026):
+     * quanto falta de cada uma e quanto cai em cada fatura que vem. Os valores
+     * estão na MOEDA DO CARTÃO. Fonte: services/comprasParceladas.js.
+     */
+    comprasParceladas: (phone: string, cartao_id: string) =>
+      req<ComprasParceladasResp>(`/api/wallets/compras-parceladas/${phone}?${new URLSearchParams({ cartao_id })}`),
+    /**
      * Faturas de TODOS os cartões numa chamada, pelo CICLO REAL de fechamento
      * (fonte única compartilhada com o WhatsApp e os crons). `offset` navega
      * entre faturas: 0 = atual (próxima a vencer), -1 = anterior, +1 = próxima.
@@ -2035,3 +2042,35 @@ export type NovaRegra = {
   /** Aplica no histórico que já existe (default: sim). */
   aplicar_agora?: boolean;
 };
+
+/** Uma compra parcelada em aberto (GET /api/wallets/compras-parceladas). */
+export interface CompraParcelada {
+  id: string;
+  nome: string;
+  parcelas_total: number | null;
+  valor_parcela: number;
+  proxima: { num: number | null; competencia: string; valor: number } | null;
+  /** Parcelas já pagas antes da próxima (null quando o banco não numera). */
+  pagas: number | null;
+  /** Quantas das N já saíram do caminho (pagas + antecipadas); null se não dá pra saber. */
+  feitas: number | null;
+  restantes: number;
+  restante: number;
+  antecipadas: number;
+  /** Competência (mês do vencimento) da última parcela conhecida. */
+  termina: string;
+  /** A última parcela da compra é conhecida (senão faltam parcelas que ninguém informou). */
+  completa: boolean;
+  /** Parcelas depois da última conhecida: o banco ainda não as informou e elas NÃO estão em `restante`. */
+  sem_data: number;
+  /** Toda a compra só existe na previsão do banco (of_parcelas_previstas). */
+  prevista: boolean;
+  parcelas: { id: string | null; num: number | null; competencia: string; valor: number; prevista: boolean; antecipada: boolean }[];
+}
+export interface ComprasParceladasResp {
+  cartao_id: string;
+  inicio: string;
+  compras: CompraParcelada[];
+  porCompetencia: { competencia: string; total: number; parcelas: number }[];
+  total: number;
+}

@@ -760,3 +760,42 @@ Quatro queixas (Mercado Pago e PicPay). O que era e o que mudou:
 - **"PicPay sem sincronizar desde 10/12".** O sync rodava (Polp: último em
   14/12 às 21h18). O PicPay é que não tinha mandado nada depois de 10/12 — ele
   lança a compra com 1–3 dias de atraso, e houve fim de semana. Não é nosso.
+
+## Compras parceladas do cartão (15/12/2026) — pedido do Heraldo, sem migration
+
+Seção no detalhe do cartão: quanto falta de cada compra e quanto de parcela cai
+em cada fatura. `services/comprasParceladas.js` (servidor),
+`components/cartoes/ComprasParceladas.tsx`, rota
+`GET /api/wallets/compras-parceladas/:phone?cartao_id=`.
+
+- ⚠️ **Não tem regra própria de "em que fatura cai".** Usa `linhasDoCiclo`
+  (`faturaRollover.js`), a MESMA escolha da soma da fatura. Medido em 556
+  cartões: mês a mês a lista é igual ao que a fatura soma; nada some nem dobra.
+- ⚠️ **`parcela_grupo` não identifica a compra sozinho.** O Itaú manda cada
+  parcela com a SUA data, então cada uma ganha um grupo: uma compra em 12x virava
+  12 (2.191 → 1.651 compras depois de `juntarPedacos`). E compras IGUAIS no mesmo
+  dia dividem o grupo: viram vagas separadas.
+- A 1ª fatura da conta é a atual, ou a seguinte se ela já está quitada.
+- `sem_data` = parcelas que o "N de M" diz existirem e ninguém informou. Vão
+  avisadas em texto, **fora** do total.
+- Anuidade do banco fica fora da lista (é tarifa), mas segue na soma da fatura.
+
+### Três erros das faturas que vêm, achados na medição
+
+1. **Ciclo ABERTO empurrava linha pra fora** (`separarEmpurradas`): parcela sem
+   `of_bill_post_date` sumia da fatura dela e não entrava em nenhuma. 27 faturas
+   de 10 cartões; nenhuma já fechada.
+2. **Anuidade tratada como compra em 12x** (`services/anuidade.js`): o banco cobra
+   uma por mês, com a data do mês. A 8/12 de setembro ia pra abril, e cada cobrança
+   era projetada como um 12x novo (413 linhas de `of_parcelas_previstas`). O sync
+   devolve a data certa ao que ainda está na janela de 90 dias; o mais antigo
+   precisa de correção à parte. ⚠️ "Oab anuidade" e anuidade digitada NÃO entram.
+3. **Limite usado como valor da fatura** (`simuladoEhOLimiteUsado`): logo depois do
+   fechamento, sem compra nova, a trava não agia. Agora também age quando há
+   parcela de fatura SEGUINTE cabendo no usado (caso: 529,15 + 6.631,55 =
+   7.160,70, o "valor" que aparecia).
+
+**Pendente (15/12):** 6 cartões com a sincronização parada têm 104 parcelas
+previstas que repetem transações (a lista ignora; a FATURA ainda soma).
+
+Evals: `eval:compras-parceladas`, `eval:anuidade-fatura-aberta`.

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { X, Calendar, CalendarClock, ChevronRight, ChevronLeft, ExternalLink, Loader2, Zap, CreditCard, Trash2, AlertTriangle } from 'lucide-react';
 import { api, type ParcelaPrevista } from '@/lib/api';
 import { getCategoriaTheme, nomeCategoria } from '@/lib/categorias';
@@ -17,6 +17,7 @@ import { cartaoForaDaBase } from '@/lib/moeda';
 import { useTemaCategoria } from '@/contexts/CategoriasUserContext';
 import PagamentosDaFatura from '@/components/cartoes/PagamentosDaFatura';
 import DivisoesDaFatura from '@/components/divisao/DivisoesDaFatura';
+import ComprasParceladas from '@/components/cartoes/ComprasParceladas';
 
 const BRAND = 'hsl(var(--primary))';
 // 'YYYY-MM-DD' → 'DD/MM' (rótulo do período da fatura).
@@ -110,6 +111,23 @@ export default function DetalhesCartaoModal({ phone, cartao, offsetInicial = 0, 
   // servidor, e sem isto o modal seguiria mostrando o número antigo — a mesma
   // mentira que o recurso existe pra corrigir.
   const [versao, setVersao] = useState(0);
+  const rolagemRef = useRef<HTMLDivElement>(null);
+  // Abre a fatura de uma competência (tocada nas Compras parceladas) e volta
+  // pro topo, onde o valor dela aparece. Só até 12 faturas à frente, o mesmo
+  // limite da navegação.
+  const abrirFatura = useCallback((comp: string) => {
+    const atual = competenciaAtual(cartao);
+    let alvo = atual;
+    for (let d = 0; d <= 12; d++) {
+      if (alvo === comp) {
+        setOffsetMes(d);
+        rolagemRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+      alvo = competenciaVizinha(cartao, alvo, 1);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cartao?.id, cartao?.dia_fechamento, cartao?.dia_vencimento]);
   const recarregarFatura = useCallback(() => {
     setVersao((v) => v + 1);
     onRefresh?.();
@@ -167,6 +185,8 @@ export default function DetalhesCartaoModal({ phone, cartao, offsetInicial = 0, 
       });
       setTxs(prev => prev.map(t => ({ ...t, pago: true })));
       setEscolhendoConta(false);
+      // Relê as compras parceladas: as antecipadas saem do "falta pagar".
+      setVersao((v) => v + 1);
       onRefresh?.();
       alert(`✅ Fatura antecipada: ${fmtBase(r.debitado)} debitado de ${contaNome}.`);
     } catch (e: any) {
@@ -422,7 +442,7 @@ export default function DetalhesCartaoModal({ phone, cartao, offsetInicial = 0, 
         </div>
 
         {/* Conteúdo rolável */}
-        <div className="flex-1 min-h-0 overflow-y-auto p-5 space-y-4">
+        <div ref={rolagemRef} className="flex-1 min-h-0 overflow-y-auto p-5 space-y-4">
 
           {/* Navegação entre faturas (passadas e futuras com parcelas) */}
           <div className="flex items-center justify-between bg-muted/40 rounded-xl p-1">
@@ -612,6 +632,19 @@ export default function DetalhesCartaoModal({ phone, cartao, offsetInicial = 0, 
               contas={contas}
               restante={valorFatura}
               onMudou={recarregarFatura}
+            />
+          )}
+
+          {/* Compras parceladas em aberto do cartão (pedido do Heraldo, 14/12):
+              quanto falta de cada uma e quanto cai em cada fatura. É do CARTÃO,
+              não desta fatura — some quando não há parcela em aberto. */}
+          {phone && cartao?.id && (
+            <ComprasParceladas
+              phone={phone}
+              cartao={{ id: cartao.id, moeda: cartao.moeda }}
+              competenciaVista={mesRef}
+              recarga={versao}
+              onAbrirFatura={abrirFatura}
             />
           )}
 

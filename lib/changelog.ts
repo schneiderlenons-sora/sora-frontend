@@ -256,4 +256,10 @@ export const CHANGELOG: NovidadeEntry[] = [
     titulo: 'Módulos e aulas nos cursos e concursos',
     descricao: 'Em Estudos, divida o curso em módulos e aulas (ou o concurso em disciplinas e tópicos), com a duração de cada uma. Dá pra criar várias de uma vez ou colar a lista pronta. Conforme você marca, a Sora mostra o progresso, quanto tempo falta e qual é a próxima aula.',
   },
+  {
+    versao: '1.41',
+    data: '2026-12-15',
+    titulo: 'Compras parceladas do cartão',
+    descricao: 'Abra um cartão de crédito e veja cada compra parcelada: em que parcela está, quanto ainda falta e até quando vai. O gráfico mostra quanto de parcela cai em cada fatura que vem.',
+  },
 ];
