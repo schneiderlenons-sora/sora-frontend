@@ -321,7 +321,8 @@ corrigida. As duas correções seguintes foram MEDIDAS com dado vivo de todos os
 - ⚠️ **Pagamento de fatura com categoria ≠ "Fatura" ABATE a soma do ciclo**
   (`valorNaFatura`: Recebimento + transferência + categoria ≠ Fatura = crédito).
   Medido: 19 linhas, R$ 31,5 mil, 5 grupos (regra de categoria do cliente,
-  "Outros", e o "PAGTO.BOLETO" da Caixa virando Reembolso). Não corrigido.
+  "Outros", e o "PAGTO.BOLETO" da Caixa virando Reembolso). **Corrigido em 14/12/2026**
+  (ver "Relato do Breno de 14/12/2026", no fim deste arquivo).
 - ⚠️ **Nubank tem uma 2ª linha "OUTROS"** (R$ 86,44, teto = usado) fora do
   `LIMITE_CREDITO_TOTAL`; a fatura do banco = 917,42 − 330,62 (unbilled).
 - ⚠️ **`of_bill_forecast` da fatura ABERTA acerta os 3 do Breno ao centavo, mas
@@ -707,3 +708,55 @@ essa saída; o cartão ficava congelado pra sempre: **66 cartões em 31 grupos**
 - Parcelas previstas do sync não entram mais no cartão solto (a fatura importada
   traz a mesma parcela como lançamento).
 - Reconectar o banco depois cria OUTRO cartão (igual à conta); a confirmação avisa.
+
+## Relato do Breno de 14/12/2026 — estorno "fora" da fatura, edição desfeita, MP no limite usado
+
+Quatro queixas (Mercado Pago e PicPay). O que era e o que mudou:
+
+- **"A soma dos lançamentos abaixo é R$ 0,00" com R$ 370,92 de compras.** O
+  pagamento da fatura (R$ 1.240,34) tinha a categoria que o cliente criou
+  ("Pagamento Cartão de Credito") e `valorNaFatura` o contava como ESTORNO.
+  Agora o pagamento também é reconhecido pela DESCRIÇÃO do banco
+  (`ehPagamentoDeFatura` / `ehPagamentoPelaDescricao` em `valorFatura.js`, com o
+  `RE_PAGAMENTO` que morava em `marcaDoBanco.js`; porte em `lib/valor-fatura.ts`,
+  `npm run eval:valor-fatura` nos dois repos — o do painel compara 12 mil casos
+  com o servidor). ⚠️ **Na soma, a descrição só vale em linha COM `of_tx_id`**:
+  é a mesma que `registrarPagamentosDoOF` passa a registrar em
+  `pagamentos_fatura` (sai da soma E entra como pago). Sem isso, medido: um
+  cartão MANUAL com "PAGTO.BOLETO" importado de OFX ia de R$ 1.828 pra
+  R$ 9.875 em aberto. ⚠️ Quem busca linha pra somar fatura precisa pedir
+  `observacao` e `of_tx_id`.
+  - **Medido antes de subir** (valor de TELA, `statusFatura` + `valorExibido`;
+    9 cartões com 47 linhas assim, 7 grupos, 72 faturas jul/26–fev/27): 13
+    mudam. 10 são faturas PUBLICADAS pelo banco que apareciam em aberto e
+    passam a quitadas (Caixa ×4, BB ×2, Santander, PicPay ×2) — 34 pagamentos,
+    R$ 125 mil, entram em `pagamentos_fatura` no sync seguinte. Santander SX de
+    nov: R$ 4.054,36 (o limite usado) → R$ 901,48 (a trava
+    `simuladoEhOLimiteUsado` voltou a funcionar: a soma do ciclo deixou de ser
+    zerada pelo pagamento). Efeito colateral aceito: o mesmo Santander em
+    ago/2026 vai de R$ 0 pra R$ 1.269,78 em aberto (fatura velha, sem
+    publicação; o pagamento caiu na competência de jul pela data).
+- **Estorno rotulado "Transferência".** Ele já abatia a soma; a lista é que não
+  dizia. Na aba Transações, crédito em cartão que desconta da fatura aparece
+  verde com "Abate a fatura" (`abateFatura` na `TransactionRow`, mesma regra
+  da soma), e o resumo da fatura diz "já descontados R$ X de estornos e créditos".
+- **"Editei a data e o Open Finance desfez".** `reconciliarParcelas` regrava a
+  data de toda parcela 2ª em diante. Agora mudar a DATA de uma linha do banco
+  (painel ou WhatsApp) liga `data_travada` (`services/dataTravada.js`, usado no
+  PUT de `/api/transacoes/:id` e no `alterarTx`), que a reconciliação já
+  respeitava. `npm run eval:data-travada`.
+- **MP com a fatura de jan = R$ 618,34 (o limite usado, com fev–mai).** A
+  marcação do emissor (`of_bill_forecast`) era gravada uma vez e nunca mais:
+  uma corrida de R$ 31,00 nasceu marcada pra dez e o banco a passou pra jan, e
+  o MP remarcou as parcelas de uma compra. Com isso "aberta + depois" não batia
+  com o `used_amount` e a fatura conferida (`marcaDoBanco`) não valia.
+  `backfillBillForecast` agora ACOMPANHA o banco (atualiza quando muda). Medido
+  nos 86 cartões com conexão viva (marcação gravada × a da API, mesma regra):
+  só 2 mudam, os dois Mercado Pago que mostravam o limite usado — o do relato
+  618,34 → **322,79** (o que o cliente montou à mão conferindo com o app) e
+  outro 1.539,54 → 1.500,04. Nenhuma conferência existente se perde (3 → 5).
+  ⚠️ O cliente tinha apagado as 5 parcelas (27,26) de uma compra CANCELADA que
+  o MP segue listando; sem isso a soma não bateria com o limite.
+- **"PicPay sem sincronizar desde 10/12".** O sync rodava (Polp: último em
+  14/12 às 21h18). O PicPay é que não tinha mandado nada depois de 10/12 — ele
+  lança a compra com 1–3 dias de atraso, e houve fim de semana. Não é nosso.

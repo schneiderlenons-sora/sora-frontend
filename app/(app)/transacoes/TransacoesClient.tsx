@@ -44,7 +44,7 @@ import { contaDebitoDoFiltro, saldoInicialDaConta, saldoPrevistoDaConta } from '
 import { ymHojeSP, somarMeses } from '@/lib/previstos';
 import { hojeSP, competenciaAtual, competenciaVizinha, cicloPorCompetencia, labelCompetencia } from '@/lib/ciclo-fatura';
 import { carregarLancamentosDaFatura } from '@/lib/fatura-lista-busca';
-import { somarFatura } from '@/lib/valor-fatura';
+import { somarFatura, valorNaFatura } from '@/lib/valor-fatura';
 import {
   faturasDoMes, linhaPassa, montarListaComFaturas, totaisDasFaturas, deslocamentosDoMes,
   type LinhaFatura, type ItemLista,
@@ -55,7 +55,7 @@ import {
   TrendingUp, TrendingDown, Wallet, Clock, MoreVertical,
   Edit2, Trash2, Eye, EyeOff, ArrowUpRight, ArrowDownRight, ArrowLeftRight,
   CheckCircle2, AlertCircle, FileText, Sparkles, Calendar,
-  ChevronLeft, ChevronRight, SplitSquareHorizontal, Merge, Wrench, CreditCard, Building2, Users } from 'lucide-react';
+  ChevronLeft, ChevronRight, SplitSquareHorizontal, Merge, Wrench, CreditCard, Building2, Users, Undo2 } from 'lucide-react';
 import { useValores } from '@/lib/valores-ocultos';
 import BotaoOlhoValores from '@/components/ui/BotaoOlhoValores';
 import { csvTransacoes } from '@/lib/csv-transacoes';
@@ -1094,6 +1094,12 @@ export default function TransacoesClient({ phoneInicial, initialData }: { phoneI
         ═══════════════════════════════════════════════════════ */}
         {porFatura && cicloFatura && (() => {
           const listados = somarFatura(txs);
+          // Estornos e créditos já descontados da soma: dizer quanto evita a
+          // pessoa achar que eles ficaram de fora (relato do Breno, 14/12/2026).
+          const creditos = Math.round(txs.reduce((s2: number, t: any) => {
+            const v = valorNaFatura(t);
+            return v < 0 ? s2 - v : s2;
+          }, 0) * 100) / 100;
           const valorFatura = typeof fatStatus?.fatura === 'number' ? fatStatus.fatura : null;
           const pago = typeof fatStatus?.pago === 'number' ? fatStatus.pago : 0;
           const restante = typeof fatStatus?.restante === 'number' ? fatStatus.restante : null;
@@ -1134,7 +1140,8 @@ export default function TransacoesClient({ phoneInicial, initialData }: { phoneI
                 // inclui parcelas que só o banco conhece e saldo de fatura
                 // anterior. Dizer isso evita a pessoa achar que falta lançamento.
                 <p className="text-xs text-muted-foreground mt-3 leading-relaxed">
-                  A soma dos lançamentos abaixo é {ocultar ? '••••' : fmt(listados)}. O valor da fatura pode ser diferente
+                  A soma dos lançamentos abaixo é {ocultar ? '••••' : fmt(listados)}
+                  {creditos > 0.005 && !ocultar ? `, já descontados ${fmt(creditos)} de estornos e créditos` : ''}. O valor da fatura pode ser diferente
                   porque também inclui parcelas que o banco já conhece e saldo de fatura anterior.
                 </p>
               )}
@@ -1661,6 +1668,7 @@ export default function TransacoesClient({ phoneInicial, initialData }: { phoneI
                         tx={tx}
                         situacao={situacaoDe(tx)}
                         hoje={hojeLista}
+                        ehCartao={carteiraDaLinha(tx.carteira_nome || tx.wallet_nome)?.tipo === 'Crédito'}
                         onConciliar={parPorPrevisto.has(tx.id) ? () => setParAberto(parPorPrevisto.get(tx.id)!) : undefined}
                         index={i}
                         ocultar={ocultar}
@@ -1947,7 +1955,7 @@ function StatCard({
 function TransactionRow({
   tx, index, ocultar, compartilhado, avatar, selecionado, onToggleSelect,
   menuOpen, onToggleMenu, onCloseMenu, onDeletar, onEditar, onRatear, onJuntar, arquivada, onArquivar,
-  onConciliar, situacao, hoje, onDividirPessoa,
+  onConciliar, situacao, hoje, onDividirPessoa, ehCartao,
 }: any) {
   const fmt = useDinheiro();
   const temaCategoria = useTemaCategoria();
@@ -1959,6 +1967,12 @@ function TransactionRow({
   // na Sora já significa exatamente isto: não é consumo nem ganho.
   const isIgnorada = !!tx.ignorar_em;
   const isTransfer = isIgnorada || tx.transferencia === true || tx.tipo === 'Transferência';
+  // Estorno, cashback ou crédito do banco no CARTÃO: tecnicamente é
+  // transferência (não é receita), mas DESCONTA da fatura. Rotulado só como
+  // "Transferência" parecia não contar — relato do Breno (14/12/2026), que via
+  // os dois reembolsos do Mercado Pago "fora" da fatura. A regra de quem
+  // desconta é a mesma da soma (lib/valor-fatura).
+  const abateFatura = !!ehCartao && valorNaFatura(tx) < 0;
   const isGasto = tx.tipo === 'Gasto';
   const theme   = temaCategoria(tx.categoria || '');
   const nome    = nomeCategoria(tx.categoria);
@@ -2113,7 +2127,19 @@ function TransactionRow({
 
       {/* Valor + status */}
       <div className="flex flex-col items-end justify-center">
-        {isTransfer ? (
+        {abateFatura ? (
+          <>
+            <p className="text-sm font-bold tabular whitespace-nowrap text-green-600 dark:text-green-400">
+              {ocultar ? '••••' : `+${fmt(tx.valor)}`}
+            </p>
+            <span
+              className="inline-flex items-center gap-1 text-[10px] font-medium text-green-700 dark:text-green-400 whitespace-nowrap"
+              title="Estorno ou crédito do banco: desconta da fatura do cartão e não entra como receita."
+            >
+              <Undo2 size={9} aria-hidden /> Abate a fatura
+            </span>
+          </>
+        ) : isTransfer ? (
           <>
             <p className="text-sm font-bold tabular whitespace-nowrap text-foreground">
               {ocultar ? '••••' : fmt(tx.valor)}

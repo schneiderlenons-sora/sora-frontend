@@ -28,6 +28,10 @@ export type TxFatura = {
   transferencia?: boolean | null;
   /** "Nao considerar" do usuario (migration 146). 'tudo' sai tambem da fatura. */
   ignorar_em?: string | null;
+  /** Descrição do banco: reconhece o pagamento gravado com outra categoria. */
+  observacao?: string | null;
+  /** A linha veio do Open Finance (só nela a descrição decide o pagamento). */
+  of_tx_id?: string | null;
 };
 
 const cent = (v: number) => Math.round((Number(v) || 0) * 100) / 100;
@@ -45,6 +49,26 @@ export function ehPagamentoFaturaCat(categoria?: string | null): boolean {
     .replace(/[^\p{L}\p{N}\s]/gu, ' ')                     // tira emoji e pontuação
     .toLowerCase().replace(/\s+/g, ' ').trim();
   return limpo === 'fatura' || limpo === 'fatura cartao';
+}
+
+// Pagamento da fatura reconhecido pela DESCRIÇÃO do banco, quando a linha foi
+// gravada com outra categoria (regra do cliente, "Outros"). RELATO (Breno,
+// 14/12/2026): o pagamento com a categoria "Pagamento Cartão de Credito" era
+// contado como estorno e a soma da fatura saía R$ 0,00. ESPELHA valorFatura.js.
+// ⚠️ FRASES INTEIRAS: "PAGAMENTO CASHBACK TAG" é cashback e continua abatendo.
+const RE_PAGAMENTO = /pagamento\s+(da\s+|de\s+)?fatura|pagamento\s+recebido|obrigado\s+pelo\s+pagamento|pagamento\s+(com\s+saldo|on\s*-?\s*line|debito\s+automatico)|\bpagto\b|\bpgto\b/i;
+
+const semAcento = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036F]/g, '');
+
+/** É pagamento da fatura pela DESCRIÇÃO (sem olhar a categoria)? */
+export function ehPagamentoPelaDescricao(t?: TxFatura | null): boolean {
+  return !!t && t.tipo === 'Recebimento' && RE_PAGAMENTO.test(semAcento(String(t.observacao || '')));
+}
+
+/** É pagamento da fatura, pela categoria OU pela descrição? */
+export function ehPagamentoDeFatura(t?: TxFatura | null): boolean {
+  if (!t || t.tipo !== 'Recebimento') return false;
+  return ehPagamentoFaturaCat(t.categoria) || ehPagamentoPelaDescricao(t);
 }
 
 /**
@@ -80,6 +104,10 @@ export function valorNaFatura(t?: TxFatura | null): number {
   if (t.transferencia !== true) return 0;
 
   if (ehPagamentoFaturaCat(t.categoria)) return 0;
+  // ⚠️ Pela DESCRIÇÃO só na linha que veio do banco: é a mesma que o sync
+  // registra como pago. Em cartão manual ela sumiria da conta sem entrar como
+  // pagamento (ver valorFatura.js).
+  if (t.of_tx_id && ehPagamentoPelaDescricao(t)) return 0;
   return -v;
 }
 
