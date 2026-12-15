@@ -795,7 +795,12 @@ em cada fatura. `services/comprasParceladas.js` (servidor),
    parcela de fatura SEGUINTE cabendo no usado (caso: 529,15 + 6.631,55 =
    7.160,70, o "valor" que aparecia).
 
-**Pendente (15/12):** 6 cartões com a sincronização parada têm 104 parcelas
-previstas que repetem transações (a lista ignora; a FATURA ainda soma).
+**Limpeza dos dados antigos (15/12, aprovada pelo dono):** 29 anuidades
+lançadas no mês errado (fora da janela de 90 dias do sync) foram para a data da
+cobrança, e 104 previsões que repetiam transações foram apagadas. 67 faturas
+mudaram em 16 cartões; as abertas e futuras só diminuíram. Cópia do que havia
+antes: `Sora/backup-limpeza-2026-12-15/antes.json` (fora dos repositórios).
+⚠️ Anuidades dentro dos 90 dias o próprio sync corrige; as de cartão com a
+conexão parada só mudam quando o cliente reconectar.
 
 Evals: `eval:compras-parceladas`, `eval:anuidade-fatura-aberta`.
