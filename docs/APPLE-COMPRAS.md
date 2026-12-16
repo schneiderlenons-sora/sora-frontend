@@ -12,7 +12,13 @@ User-Agent traz `SoraCompras/<n>` com n ≥ 2 (`uaIosVende` em `lib/app-ios.ts`)
 ✅ **DESTRAVADO em 16/12/2026.** O dono tirou o CNPJ de pessoa física, o
 Formulário fiscal do Brasil está **Ativo** e, no site do App Store Connect, as 6
 assinaturas estão em "Preparar para envio", prontas para "Adicionar para revisão".
-⚠️ A API segue dizendo `MISSING_METADATA`: é rótulo antigo, vale o site. O plugin
+⚠️ **Mas a API segue em `MISSING_METADATA` e o TestFlight da 1.3.0 (10) recebe a
+lista VAZIA** (16/12, ~50 min depois do formulário). O "Preparar para envio" do site
+aparece mesmo com algo faltando: vale a API (o pronto é `READY_TO_SUBMIT`).
+Conferidos e em ordem: acordo, banco, impostos, permissão de compra no App ID,
+perfil, preço, Brasil, nomes (assinatura e grupo) e captura (reenviada na Premium
+mensal, sem efeito). Faltam: esperar 24 h, a região da conta Apple do aparelho
+(só vende no Brasil) e, se persistir, o suporte da Apple. O plugin
 voltou ao projeto com `SoraCompras/2`, versão **1.3.0** (leva também os widgets das
 fases 3 e 4). Falta: build no Codemagic → TestFlight → ver os preços e comprar em
 sandbox → só então enviar, com as 6 assinaturas, capturas novas (2.3.3), notas e
