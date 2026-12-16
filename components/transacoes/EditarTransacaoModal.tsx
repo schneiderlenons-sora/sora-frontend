@@ -4,6 +4,9 @@ import { useEffect, useState } from 'react';
 import { X, Loader2, Check, AlertCircle } from 'lucide-react';
 import { api } from '@/lib/api';
 import { nomeCategoria } from '@/lib/categorias';
+import { situacaoDaTransacao, competenciaDaData } from '@/lib/situacao-transacao';
+import { nomeDoMes } from '@/lib/resumo-importacao';
+import { hojeSP } from '@/lib/ciclo-fatura';
 import SeletorCategoria, { type CatItem } from '@/components/transacoes/SeletorCategoria';
 import RegraForm from '@/components/agentes/RegraForm';
 import { useSimboloMoeda } from '@/lib/moeda-base';
@@ -89,6 +92,16 @@ export default function EditarTransacaoModal({ tx, phone, wallets, onClose, onSa
   const podeMarcarTransf = mostraMarcaTransferencia(tx, tipoCarteira);
   const mudouTransf = podeMarcarTransf && marcaTransf !== eraTransferencia;
   const avisoTransf = mudouTransf ? erroMarcaTransferencia({ quer: marcaTransf, categoriaFinal: categoria || 'Outros' }) : null;
+
+  // Compra no cartão não é paga nem pendente: quem se paga é a FATURA. O botão
+  // "Pago" ali só confundia (relato do Cleiton, dez/2026). Segue pra previsão
+  // que espera confirmação e pra parcela antecipada, onde ele quer dizer algo.
+  const cartaoEscolhido = wallets.find((w) => w.nome === carteira && w.tipo === 'Crédito') as any;
+  const situacaoCartao = cartaoEscolhido
+    ? situacaoDaTransacao({ ...tx, tipo, data, transferencia: marcaTransf }, cartaoEscolhido, hojeSP()) : null;
+  const vaiNaFatura = situacaoCartao?.tipo === 'na_fatura';
+  const competenciaFatura = vaiNaFatura && data
+    ? (cartaoEscolhido.dia_fechamento ? (situacaoCartao.competencia || competenciaDaData(cartaoEscolhido, data)) : '') : '';
 
   // Carrega o catálogo de categorias do grupo pro seletor.
   useEffect(() => {
@@ -338,10 +351,18 @@ export default function EditarTransacaoModal({ tx, phone, wallets, onClose, onSa
           </div>
 
           {/* Pago */}
+          {vaiNaFatura ? (
+            <p className="p-3 rounded-xl bg-muted/40 text-sm text-foreground leading-relaxed">
+              {competenciaFatura
+                ? <>Entra na <b>fatura de {nomeDoMes(competenciaFatura, hojeSP())}</b>. Quem fica paga é a fatura, não cada compra.</>
+                : 'Entra na fatura do cartão. Quem fica paga é a fatura, não cada compra.'}
+            </p>
+          ) : (
           <label className="flex items-center justify-between gap-3 p-3 rounded-xl bg-muted/40">
             <span className="text-sm font-medium text-foreground">Pago</span>
             <input type="checkbox" checked={pago} onChange={e => setPago(e.target.checked)} className="w-5 h-5 accent-primary" />
           </label>
+          )}
 
           {erro && (
             <div className="flex items-start gap-2 p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60">

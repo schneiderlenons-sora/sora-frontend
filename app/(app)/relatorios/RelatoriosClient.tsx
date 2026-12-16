@@ -9,6 +9,7 @@ import { api, type FaturaCartao } from '@/lib/api';
 import { chave } from '@/lib/chaves-swr';
 import { useApi } from '@/lib/useApi';
 import { getCategoriaTheme, nomeCategoria, citrico } from '@/lib/categorias';
+import { somarPorCategoria } from '@/lib/por-categoria';
 import AvatarMembro from '@/components/ui/AvatarMembro';
 import CategoriaIcon from '@/components/ui/CategoriaIcon';
 import ValorAuto from '@/components/ui/ValorAuto';
@@ -519,12 +520,8 @@ export default function RelatoriosClient({ phoneInicial, initialData }: { phoneI
     const base = serverCats
       ? serverCats.map(c => ({ cat: c.categoria || 'Outros', val: c.total || 0 }))
       : (() => {
-          const grupos: Record<string, number> = {};
-          txs.filter(t => t.tipo === 'Recebimento').forEach(t => {
-            const cat = t.categoria || 'Outros';
-            grupos[cat] = (grupos[cat] || 0) + (t.valor || 0);
-          });
-          return Object.entries(grupos).map(([cat, val]) => ({ cat, val }));
+          return somarPorCategoria(txs.filter(t => t.tipo === 'Recebimento'), { padrao: 'Outros' })
+            .map(({ categoria, total }) => ({ cat: categoria, val: total }));
         })();
     // Mesma regra do donut de despesas: o que passa das 7 vira "Outras", nunca
     // some — senão o TOTAL do miolo mente sobre a receita do mês.

@@ -1,6 +1,7 @@
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import { limitesDoMes, INICIO_HERANCA } from './limite-heranca';
 import { ehPagamentoFatura, ehPagamentoFaturaLegado, ehAjusteSaldo } from './categorizar';
+import { somarPorCategoria } from './por-categoria';
 import { proximoVencimento, hojeSP } from './vencimento-divida';
 import { usaValorPago, saldoDaDivida, proximaParcela } from './saldo-divida';
 import { normalizarMoeda, casasDaMoeda } from './moeda';
@@ -86,8 +87,9 @@ export async function resumoDireto(grupoId: string, mes: string, criadoPorId?: s
   }
 
   let receitas = 0, gastos = 0;
-  const porCategoria: Record<string, number> = {};
-  const porCategoriaRec: Record<string, number> = {};
+  // Pelo NOME da categoria, não pelo texto cru (lib/por-categoria.ts).
+  const linhasGasto: any[] = [];
+  const linhasReceita: any[] = [];
   const porMembro: Record<string, { gastos: number; receitas: number }> = {};
   const bumpMembro = (id: string | null, campo: 'gastos' | 'receitas', v: number) => {
     if (!id) return;
@@ -98,11 +100,11 @@ export async function resumoDireto(grupoId: string, mes: string, criadoPorId?: s
     if (ehTransferencia(r)) return;
     if (r.tipo === 'Gasto') {
       gastos += r.valor;
-      porCategoria[r.categoria] = (porCategoria[r.categoria] || 0) + r.valor;
+      linhasGasto.push(r);
       bumpMembro(r.criado_por, 'gastos', r.valor);
     } else {
       receitas += r.valor;
-      porCategoriaRec[r.categoria || 'Outros'] = (porCategoriaRec[r.categoria || 'Outros'] || 0) + r.valor;
+      linhasReceita.push(r);
       bumpMembro(r.criado_por, 'receitas', r.valor);
     }
   });
@@ -117,12 +119,8 @@ export async function resumoDireto(grupoId: string, mes: string, criadoPorId?: s
   return {
     receitas, gastos,
     saldo: receitas - gastos,
-    por_categoria: Object.entries(porCategoria)
-      .map(([categoria, total]) => ({ categoria, total }))
-      .sort((a, b) => b.total - a.total),
-    por_categoria_receitas: Object.entries(porCategoriaRec)
-      .map(([categoria, total]) => ({ categoria, total }))
-      .sort((a, b) => b.total - a.total),
+    por_categoria: somarPorCategoria(linhasGasto),
+    por_categoria_receitas: somarPorCategoria(linhasReceita, { padrao: 'Outros' }),
     por_membro: Object.entries(porMembro)
       .map(([user_id, v]) => ({
         user_id,

@@ -19,18 +19,22 @@
 // LEITURA: esta função decide o que a tela mostra e o que entra nas somas de
 // pendentes, sem tocar no dado.
 //
-// A regra (só pra parcela de cartão: carteira Crédito, Gasto, não
-// transferência, parcela_total > 1):
-//   · paga                         → 'pago' (inclusive antecipada)
-//   · o dia dela já chegou          → 'pago' — já foi cobrada, igual à 1ª
-//                                    parcela (mesma definição de
-//                                    `parcelaJaCobrada` no backend)
-//   · o dia ainda não chegou        → 'na_fatura', com a competência da fatura
-//                                    em que ela cai (o mesmo ciclo da visão
-//                                    "Por fatura")
-// Todo o resto segue exatamente como antes: `pago` → 'pago', senão 'pendente'.
-// Compra de cartão SEM parcela fica de fora de propósito: ali "pendente" pode
-// ser previsão de conta fixa no cartão esperando o valor real.
+// DEZ/2026 (relato do Cleiton): a regra de novembro cobria só a PARCELA futura.
+// A compra comum e a 1ª parcela nascem com `pago = true` (é como o painel, o
+// WhatsApp e a importação gravam) e apareciam como "Pago" com a fatura ainda
+// aberta. Ele passou a marcar uma por uma como "Pendente", e aí o quadro "a
+// pagar" somava as compras ao lado da fatura. Medido: ~14.600 compras de cartão
+// como "Pago" e 444 de 38 grupos como "Pendente" desde set/2026.
+//
+// A regra, pra COMPRA NO CARTÃO (carteira Crédito, Gasto, não transferência):
+//   · parcela paga com data futura  → 'pago' (ANTECIPADA: saiu da conta)
+//   · previsão que ainda espera     → 'pendente' (conta fixa no cartão ou
+//     confirmação                     lançamento avulso marcado pro futuro)
+//   · todo o resto                  → 'na_fatura', com a competência da fatura
+//                                     em que cai (o mesmo ciclo da visão "Por
+//                                     fatura"; 12.881 de 12.881 iguais na base)
+// Fora do cartão segue como sempre: `pago` → 'pago', senão 'pendente'.
+// ⚠️ 'na_fatura' não afirma que a fatura foi paga: quem diz isso é a fatura.
 //
 // Rodar: npm run eval:situacao-transacao
 // =============================================================================
@@ -40,6 +44,7 @@ import { diaDe } from './data-br';
 export type Situacao =
   | { tipo: 'pago' }
   | { tipo: 'pendente' }
+  /** competencia '' = cartão sem dia de fechamento: não dá pra dizer qual. */
   | { tipo: 'na_fatura'; competencia: string };
 
 type CartaoCiclo = {
@@ -55,6 +60,9 @@ type TxSituacao = {
   parcela_num?: number | null;
   data?: string | null;
   of_bill_post_date?: string | null;
+  recorrente?: boolean | null;
+  recorrencia_id?: string | null;
+  observacao?: string | null;
 };
 
 /**
@@ -78,23 +86,40 @@ export function competenciaDaData(cartao: CartaoCiclo, dia: string): string {
  * (ou null quando ela é de conta). `hoje` = 'YYYY-MM-DD' em São Paulo.
  */
 export function situacaoDaTransacao(t: TxSituacao | null | undefined, cartao: CartaoCiclo | false, hoje: string): Situacao {
-  if (t?.pago) return { tipo: 'pago' };
-  const ehParcelaDeCartao = !!cartao
-    && t?.tipo === 'Gasto'
-    && !t?.transferencia
-    && Number(t?.parcela_total) > 1;
-  if (!ehParcelaDeCartao) return { tipo: 'pendente' };
+  const antigo: Situacao = { tipo: t?.pago ? 'pago' : 'pendente' };
+  if (!cartao || t?.tipo !== 'Gasto' || t?.transferencia) return antigo;
   const dia = diaDe(t?.data);
-  if (!dia) return { tipo: 'pendente' };
-  if (dia <= hoje) return { tipo: 'pago' };
-  const diaFatura = dataDaFatura(t) || dia;
-  return { tipo: 'na_fatura', competencia: competenciaDaData(cartao as CartaoCiclo, diaFatura) };
+  if (!dia) return antigo;
+  const futura = dia > hoje;
+  const ehParcela = Number(t?.parcela_total) > 1;
+  if (t?.pago) {
+    if (futura && ehParcela) return { tipo: 'pago' };        // antecipada
+  } else if (!ehParcela && (futura || t?.recorrente || t?.recorrencia_id || /^\[Previsto\]/.test(t?.observacao || ''))) {
+    return { tipo: 'pendente' };                             // espera confirmação
+  }
+  // Parcela futura em cartão sem fechamento: o mês dela, como sempre foi.
+  if (!cartao.dia_fechamento && !(futura && ehParcela)) return { tipo: 'na_fatura', competencia: '' };
+  return { tipo: 'na_fatura', competencia: competenciaDaData(cartao, dataDaFatura(t) || dia) };
+}
+
+/**
+ * Dá pra ANTECIPAR (pagar agora, debitando de uma conta)? Só parcela que ainda
+ * não foi cobrada — espelho de `parcelaJaCobrada` (backend), a regra do
+ * WhatsApp. O botão do painel contava qualquer linha com `pago = false`,
+ * inclusive compra comum marcada à mão: debitaria a conta por algo que a fatura
+ * também cobra.
+ */
+export function parcelaAntecipavel(t: TxSituacao | null | undefined, hoje: string): boolean {
+  const dia = diaDe(t?.data);
+  return t?.pago === false && t?.tipo === 'Gasto' && !!dia && dia > hoje
+    && (Number(t?.parcela_total) > 1 || /\(\d+\/\d+\)\s*$/.test(t?.observacao || ''));
 }
 
 const MESES_CURTOS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
-/** "Fatura de dez" (mesmo ano de hoje) · "Fatura de jan/27" (outro ano). */
+/** "Fatura de dez" (mesmo ano de hoje) · "Fatura de jan/27" (outro ano) · "Na fatura" (sem ciclo). */
 export function rotuloNaFatura(competencia: string, hoje: string): string {
+  if (!competencia) return 'Na fatura';
   const [Y, M] = competencia.split('-').map(Number);
   const mes = MESES_CURTOS[(M - 1) % 12] || competencia;
   const ano = String(hoje).slice(0, 4) === String(Y) ? '' : `/${String(Y).slice(-2)}`;

@@ -29,7 +29,7 @@ import { temMarcaConhecida } from '@/components/ui/IconeMarca';
 // payload antigo no cache do SWR, onde `saldo` ja e BRL.
 import { saldoNaBase } from '@/lib/moeda';
 import { fmtDataBR, diaDoMes } from '@/lib/data-br';
-import { situacaoDaTransacao, mapaDeCartoes, cartaoDaTransacao } from '@/lib/situacao-transacao';
+import { situacaoDaTransacao, mapaDeCartoes, cartaoDaTransacao, rotuloNaFatura } from '@/lib/situacao-transacao';
 import { hojeSP } from '@/lib/ciclo-fatura';
 import {
   TrendingUp, TrendingDown, Plus, ArrowUpRight, ArrowDownRight,
@@ -274,7 +274,7 @@ export default function DashboardClient({ phoneInicial, initialData }: { phoneIn
   const txsMes:    any[] = data?.txsMes?.transacoes ?? [];
   const categorias: any[] = data?.categorias ?? [];
   const mapaCartoes = useMemo(() => mapaDeCartoes(wallets), [wallets]);
-  const situacaoRecente = (tx: any) => situacaoDaTransacao(tx, cartaoDaTransacao(mapaCartoes, tx), hojeSP()).tipo;
+  const situacaoRecente = (tx: any) => situacaoDaTransacao(tx, cartaoDaTransacao(mapaCartoes, tx), hojeSP());
 
   // Revalida o dashboard (ex.: após criar uma transação no modal).
   const revalidar = useCallback(() => { revalidarDados(); }, [revalidarDados]);
@@ -895,15 +895,15 @@ export default function DashboardClient({ phoneInicial, initialData }: { phoneIn
                           {isGasto ? '-' : '+'}{fmt(tx.valor)}
                         </p>
                         {/* Mesma regra da aba Transações (lib/situacao-transacao):
-                            parcela de cartão cujo dia chegou foi cobrada — não é
-                            pendente. Os Recentes não trazem lançamento futuro. */}
-                        <span className={`text-[10px] font-medium ${
-                          situacaoRecente(tx) === 'pago'
-                            ? 'text-green-600 dark:text-green-400'
-                            : 'text-yellow-600 dark:text-yellow-400'
-                        }`}>
-                          {situacaoRecente(tx) === 'pago' ? 'Pago' : 'Pendente'}
-                        </span>
+                            compra no cartão não é paga nem pendente, vai na
+                            fatura. Os Recentes não trazem lançamento futuro. */}
+                        {(() => {
+                          const s = situacaoRecente(tx);
+                          const [cor, texto] = s.tipo === 'pago' ? ['text-green-600 dark:text-green-400', 'Pago']
+                            : s.tipo === 'na_fatura' ? ['text-sky-700 dark:text-sky-400', rotuloNaFatura(s.competencia, hojeSP())]
+                            : ['text-yellow-600 dark:text-yellow-400', 'Pendente'];
+                          return <span className={`text-[10px] font-medium whitespace-nowrap ${cor}`}>{texto}</span>;
+                        })()}
                       </div>
                     </div>
                   );

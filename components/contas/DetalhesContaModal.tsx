@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { X, ChevronRight, ChevronLeft, ExternalLink, Loader2, ArrowDownRight, ArrowUpRight, Trash2 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { getCategoriaTheme, nomeCategoria } from '@/lib/categorias';
+import { somarPorCategoria } from '@/lib/por-categoria';
 import { bancoLogo } from '@/components/cartoes/AdicionarCartaoModal';
 import { fmtDataBR } from '@/lib/data-br';
 import { extratoDaConta } from '@/lib/transferencia-conta';
@@ -60,12 +61,8 @@ export default function DetalhesContaModal({ phone, conta, onClose, onExcluir }:
   const saldoMes = entradas - saidas;
 
   const porCategoria = useMemo(() => {
-    const acc: Record<string, number> = {};
-    txs.filter(t => t.tipo === 'Gasto').forEach(t => {
-      const cat = t.categoria || '📦 Outros';
-      acc[cat] = (acc[cat] || 0) + (t.valor || 0);
-    });
-    return Object.entries(acc).sort((a, b) => b[1] - a[1]).map(([cat, total]) => ({ cat, total }));
+    return somarPorCategoria(txs.filter(t => t.tipo === 'Gasto'), { padrao: '📦 Outros' })
+      .map(({ categoria, total }) => ({ cat: categoria, total }));
   }, [txs]);
   const maiorCategoria = porCategoria[0]?.total || 1;
   const topCategorias  = porCategoria.slice(0, 5);

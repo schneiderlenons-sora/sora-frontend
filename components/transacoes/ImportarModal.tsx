@@ -81,7 +81,9 @@ const fmtData = (d: string) =>
   new Date(d + 'T12:00:00').toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }).replace('.', '');
 
 /** O que a importação fez — a tela de Transações monta o aviso a partir disto. */
-export type ResultadoImportacao = { inserted: number; duplicados: number; movidas: number; conta: string };
+export type ResultadoImportacao = { inserted: number; duplicados: number; movidas: number; conta: string;
+  /** As linhas que entraram e a carteira, pra dizer em que mês/fatura ficaram. */
+  linhas: { data: string }[]; walletId: string };
 
 interface Props {
   phone:   string;
@@ -348,7 +350,7 @@ export default function ImportarModal({ phone, wallets, formato, onClose, onSucc
         ...(somarSaldo && perguntaSaldo ? { somar_saldo: true } : {}),
         carteira_destino: walletNome,
       });
-      onSuccess({ inserted: r.inserted || 0, duplicados: r.duplicados || 0, movidas: r.movidas || 0, conta: walletNome });
+      onSuccess({ inserted: r.inserted || 0, duplicados: r.duplicados || 0, movidas: r.movidas || 0, conta: walletNome, linhas: escolhidas.map(t => ({ data: t.data })), walletId });
       onClose();
     } catch (e: any) {
       setErro(e.message || 'Erro ao importar.');

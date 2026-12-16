@@ -4,6 +4,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { X, Calendar, CalendarClock, ChevronRight, ChevronLeft, ExternalLink, Loader2, Zap, CreditCard, Trash2, AlertTriangle } from 'lucide-react';
 import { api, type ParcelaPrevista } from '@/lib/api';
 import { getCategoriaTheme, nomeCategoria } from '@/lib/categorias';
+import { somarPorCategoria } from '@/lib/por-categoria';
+import { parcelaAntecipavel } from '@/lib/situacao-transacao';
+import { hojeSP } from '@/lib/ciclo-fatura';
 import { bancoLogo, loadCartaoMeta, labelVencimento } from './AdicionarCartaoModal';
 import { competenciaAtual, competenciaVizinha, cicloPorCompetencia } from '@/lib/ciclo-fatura';
 import { carregarLancamentosDaFatura } from '@/lib/fatura-lista-busca';
@@ -174,16 +177,19 @@ export default function DetalhesCartaoModal({ phone, cartao, offsetInicial = 0, 
       .catch(() => setContas([]));
   }, [phone]);
 
-  // Antecipar: paga as parcelas em aberto da fatura debitando da conta escolhida
+  // Antecipar: paga as parcelas ainda não cobradas debitando da conta escolhida
+  // (regra em lib/situacao-transacao.ts; compra comum não se antecipa).
+  const antecipaveis = useMemo(() => txs.filter(t => parcelaAntecipavel(t, hojeSP())), [txs]);
   async function anteciparFatura(contaNome: string) {
-    const emAberto = txs.filter(t => t.pago === false);
+    const emAberto = antecipaveis;
     if (emAberto.length === 0) return;
     setAntecipando(true);
     try {
       const r = await api.transacoes.anteciparCartao({
         phone, ids: emAberto.map(t => t.id), conta_nome: contaNome,
       });
-      setTxs(prev => prev.map(t => ({ ...t, pago: true })));
+      const pagas = new Set(emAberto.map(t => t.id));
+      setTxs(prev => prev.map(t => (pagas.has(t.id) ? { ...t, pago: true } : t)));
       setEscolhendoConta(false);
       // Relê as compras parceladas: as antecipadas saem do "falta pagar".
       setVersao((v) => v + 1);
@@ -311,14 +317,9 @@ export default function DetalhesCartaoModal({ phone, cartao, offsetInicial = 0, 
   // barra negativa ("Reembolso: −R$ 40") e quebraria a leitura do ranking.
   // O abatimento aparece no TOTAL da fatura, que é onde importa.
   const porCategoria = useMemo(() => {
-    const acc: Record<string, number> = {};
-    txs.filter(t => t.tipo === 'Gasto').forEach(t => {
-      const cat = t.categoria || '📦 Outros';
-      acc[cat] = (acc[cat] || 0) + ((t.valor_moeda ?? t.valor) || 0);   // moeda do cartão
-    });
-    return Object.entries(acc)
-      .sort((a, b) => b[1] - a[1])
-      .map(([cat, total]) => ({ cat, total }));
+    return somarPorCategoria(txs.filter(t => t.tipo === 'Gasto'), {
+      padrao: '📦 Outros', valor: (t: any) => (t.valor_moeda ?? t.valor) || 0,   // moeda do cartão
+    }).map(({ categoria, total }) => ({ cat: categoria, total }));
   }, [txs]);
 
   const maiorCategoria = porCategoria[0]?.total || 1;
@@ -473,21 +474,21 @@ export default function DetalhesCartaoModal({ phone, cartao, offsetInicial = 0, 
           {/* ⚠️ Cartão em outra moeda que a do grupo: o backend recusa a
               antecipação (debitaria uma conta misturando moedas). Explica em
               vez de oferecer um botão que falharia. */}
-          {antecipacaoTravada && txs.some(t => t.pago === false) && (
+          {antecipacaoTravada && antecipaveis.length > 0 && (
             <p className="text-xs text-muted-foreground text-center leading-relaxed px-2">
               {cartao?.of_conta_id
                 ? 'As parcelas deste cartão são pagas pelo próprio banco.'
                 : 'Antecipar pela Sora ainda não está disponível pra cartão em outra moeda.'}
             </p>
           )}
-          {!antecipacaoTravada && txs.some(t => t.pago === false) && !escolhendoConta && (
+          {!antecipacaoTravada && antecipaveis.length > 0 && !escolhendoConta && (
             <button
               onClick={() => setEscolhendoConta(true)}
               disabled={antecipando}
               className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-primary/10 text-primary font-semibold text-sm hover:bg-primary/15 transition-all disabled:opacity-60"
             >
               {antecipando ? <Loader2 size={15} className="animate-spin" /> : <Zap size={15} />}
-              Antecipar {txs.filter(t => t.pago === false).length} parcela(s) desta fatura
+              Antecipar {antecipaveis.length} {antecipaveis.length === 1 ? 'parcela' : 'parcelas'} desta fatura
             </button>
           )}
 

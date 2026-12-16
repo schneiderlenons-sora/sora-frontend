@@ -18,7 +18,7 @@
 // custaria mais do que buscar uma categoria quando alguém pede.
 //
 // ⚠️ A LISTA TEM DE SOMAR O TOTAL DA LINHA. O total vem de `por_categoria` do
-// resumo, que agrupa pela categoria EXATA e tira transferência, pagamento de
+// resumo, que agrupa pelo nome da categoria e tira transferência, pagamento de
 // fatura, ajuste de saldo e "não considerar". O filtro abaixo é a mesma regra
 // (`ehTransferencia` do backend) — divergir faria a lista não fechar com o
 // número ao lado dela, que é justamente o que a pessoa está conferindo.

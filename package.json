@@ -57,6 +57,8 @@
     "eval:receber": "npx tsx lib/receber.eval.mjs",
     "eval:categoria-divida": "npx tsx lib/categoria-divida.eval.mjs",
     "eval:situacao-transacao": "npx tsx lib/situacao-transacao.eval.mjs",
+    "eval:por-categoria": "npx tsx lib/por-categoria.eval.mjs",
+    "eval:resumo-importacao": "npx tsx lib/resumo-importacao.eval.mjs",
     "eval:categorias-negocio": "npx tsx lib/categorias-negocio.eval.mjs",
     "eval:peso": "npx tsx lib/peso.eval.mjs",
     "eval:saude-diario": "npx tsx lib/saude-diario.eval.mjs",

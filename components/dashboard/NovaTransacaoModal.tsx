@@ -352,6 +352,9 @@ export default function NovaTransacaoModal({ phone, wallets: walletsTodas, onClo
       const valorNum = valorDasUnidades(parseInt(valor, 10), moedaConta);
       // Estorno entra como crédito na fatura, não como despesa nem receita.
       const tipoFinal = estorno ? 'Recebimento' : tipo;
+      // O emoji vai junto, mas quem GRAVA é o servidor, que o tira
+      // (services/porCategoria.categoriaParaGravar): com ele, "🛍️ Compras" e o
+      // "Compras" do WhatsApp viravam duas categorias.
       const catFull = estorno ? '↩️ Reembolso' : `${catEmoji} ${categoria}`;
       const optimisticRow = {
         id: `tmp-${Date.now()}`,

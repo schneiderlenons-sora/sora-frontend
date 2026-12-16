@@ -32,6 +32,9 @@ import { api } from '@/lib/api';
 import { chave } from '@/lib/chaves-swr';
 import { useApi } from '@/lib/useApi';
 import { getCategoriaTheme, nomeCategoria } from '@/lib/categorias';
+import { chaveCategoria, opcoesDeCategoria } from '@/lib/por-categoria';
+import { destinoDaImportacao, nomeDoMes } from '@/lib/resumo-importacao';
+import { BuscaOutrosMeses } from '@/components/transacoes/BuscaOutrosMeses';
 import CategoriaIcon from '@/components/ui/CategoriaIcon';
 import { temMarcaConhecida } from '@/components/ui/IconeMarca';
 // Conta em moeda estrangeira (migration 144): `saldo_brl` vem pronto do
@@ -84,7 +87,7 @@ const fmtData = (d: string) => fmtDataBR(d, { day: '2-digit', month: 'short' });
 const cardDaTx = (t: any): string | null => t?.of_card || t?.pluggy_card || null;
 
 type Tipo   = 'todos' | 'Gasto' | 'Recebimento';
-type Status = 'todos' | 'pago' | 'pendente';
+type Status = 'todos' | 'pago' | 'pendente' | 'na_fatura';
 // Valores especiais do filtro de conta (nunca colidem com nome de carteira).
 const FILTRO_SO_CONTAS = '__so_contas__';
 const FILTRO_SO_CARTOES = '__so_cartoes__';
@@ -141,7 +144,8 @@ export default function TransacoesClient({ phoneInicial, initialData }: { phoneI
     return () => { window.removeEventListener('resize', fechar); window.removeEventListener('scroll', fechar); };
   }, [importMenuOpen]);
   const [importarFormato, setImportarFormato] = useState<'ofx' | 'csv' | 'pdf' | null>(null);
-  const [importToast, setImportToast] = useState<string>('');
+  // `ir` = leva até onde a importação foi parar (mês ou fatura).
+  const [importToast, setImportToast] = useState<{ texto: string; ir?: { rotulo: string; acao: () => void } } | null>(null);
   const [rowMenuOpen, setRowMenuOpen] = useState<string | null>(null);
   const [editTx, setEditTx] = useState<any | null>(null);
   const [selecionados, setSelecionados] = useState<Set<string>>(new Set());
@@ -328,6 +332,22 @@ export default function TransacoesClient({ phoneInicial, initialData }: { phoneI
     setVisao(v);
   }
 
+  // Leva pra fatura `comp` ('YYYY-MM' do vencimento) de um cartão.
+  function verFatura(cartao: any, comp: string) {
+    const [ya, ma] = competenciaAtual(cartao).split('-').map(Number);
+    const [yb, mb] = comp.split('-').map(Number);
+    setCartaoFaturaId(cartao.id);
+    setOffsetFatura((yb * 12 + mb) - (ya * 12 + ma));
+    entrarNaVisao('fatura');
+  }
+  // Leva pro mês `ym` da visão por mês.
+  function verMes(ym: string) {
+    const [y, m] = ym.split('-').map(Number);
+    const d = new Date();
+    setMesIndex(Math.min(MAX_MES_FUTURO, (y * 12 + m) - (d.getFullYear() * 12 + d.getMonth() + 1)));
+    entrarNaVisao('mes');
+  }
+
   // ── Conciliar previsto manual × cobrança IGUAL do banco ────────────────────
   // ⚠️ `useSWR` direto, não `useApi`: é sugestão secundária, e o `useApi`
   // registraria no LoadingGate — a baleia cobriria a aba inteira esperando um
@@ -431,8 +451,8 @@ export default function TransacoesClient({ phoneInicial, initialData }: { phoneI
       total: Math.max(0, (cur.total || 1) - 1),
     } : cur, { revalidate: true });
     mR();
-    setImportToast(`✓ Conciliado: “${(p.previsto.observacao || '').trim() || 'lançamento'}” agora é um só, pago pelo banco.`);
-    setTimeout(() => setImportToast(''), 5000);
+    setImportToast({ texto: `✓ Conciliado: “${(p.previsto.observacao || '').trim() || 'lançamento'}” agora é um só, pago pelo banco.` });
+    setTimeout(() => setImportToast(null), 5000);
   }
 
   // Revalida tudo (usado após criar/importar transação).
@@ -461,7 +481,7 @@ export default function TransacoesClient({ phoneInicial, initialData }: { phoneI
       const q = busca.toLowerCase();
       const matchBusca  = !q || t.observacao?.toLowerCase().includes(q) || t.categoria?.toLowerCase().includes(q);
       const matchTipo   = tipo === 'todos' || t.tipo === tipo;
-      const matchCat    = catFiltro === 'todas' || t.categoria === catFiltro;
+      const matchCat    = catFiltro === 'todas' || chaveCategoria(t.categoria) === catFiltro;
       const nomeConta   = t.carteira_nome || t.wallet_nome;
       const matchConta  = contaId === 'todas'
         || (contaId === FILTRO_SO_CONTAS ? !nomesCartao.has(nomeConta)
@@ -665,10 +685,18 @@ export default function TransacoesClient({ phoneInicial, initialData }: { phoneI
 
   // ── Categorias únicas para filtro (ordem alfabética, igual ao
   //    seletor de categoria da edição de transação) ──────────────
-  const categorias = useMemo(() =>
-    Array.from(new Set(txs.map(t => t.categoria).filter(Boolean)))
-      .sort((a, b) => nomeCategoria(a).localeCompare(nomeCategoria(b), 'pt-BR')),
-    [txs]);
+  // ⚠️ Pela CHAVE: "🛍️ Compras" e "Compras" são a mesma opção.
+  const categorias = useMemo(() => opcoesDeCategoria(txs), [txs]);
+
+  const idsDoMes = useMemo(() => new Set<string>(txs.map((t) => t.id)), [txs]);
+  // Cartão escolhido no filtro de conta + o ciclo da fatura que leva o nome do
+  // mês na tela. Só quando o período da fatura NÃO é o próprio mês.
+  const cartaoDoFiltro = useMemo(() => {
+    const cartao: any = cartoesCredito.find((c) => c.nome === contaId);
+    if (!cartao?.dia_fechamento) return null;
+    const ciclo = cicloPorCompetencia(cartao, mesRef);
+    return ciclo.porCiclo && ciclo.ini.slice(0, 7) !== mesRef ? { cartao, ciclo } : null;
+  }, [cartoesCredito, contaId, mesRef]);
 
   // ── Membros que aparecem nas transações (pro filtro "por membro") ──
   const membros = useMemo(() => {
@@ -1379,6 +1407,8 @@ export default function TransacoesClient({ phoneInicial, initialData }: { phoneI
                 <option value="todos">Status</option>
                 <option value="pago">Pagos</option>
                 <option value="pendente">Pendentes</option>
+                {/* Compra no cartão não é paga nem pendente: está numa fatura. */}
+                {nomesCartao.size > 0 && <option value="na_fatura">Na fatura do cartão</option>}
               </select>
 
               <select
@@ -1388,7 +1418,7 @@ export default function TransacoesClient({ phoneInicial, initialData }: { phoneI
               >
                 <option value="todas">Categorias</option>
                 {categorias.map(c => (
-                  <option key={c} value={c}>{nomeCategoria(c)}</option>
+                  <option key={c.chave} value={c.chave}>{c.nome}</option>
                 ))}
               </select>
 
@@ -1588,6 +1618,29 @@ export default function TransacoesClient({ phoneInicial, initialData }: { phoneI
             </div>
           )}
 
+          {/* Filtrou UM cartão na visão por mês: aqui é a data da compra, e a
+              fatura reúne outro período. Sem isto, "a lista dá 2.558 e a
+              fatura 5.060" parece erro de conta (Cleiton, dez/2026). */}
+          {!porFatura && !modoFaturas && cartaoDoFiltro && (
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-5 py-2.5 border-b border-border/60 bg-muted/30 text-xs text-muted-foreground">
+              <span className="flex items-start sm:items-center gap-2 min-w-0 flex-1 basis-60">
+                <CreditCard size={14} className="flex-shrink-0 mt-0.5 sm:mt-0" aria-hidden="true" />
+                <span>
+                  Aqui estão as compras feitas em {nomeDoMes(mesRef, hojeLista)}. A fatura de {nomeDoMes(mesRef, hojeLista)} reúne
+                  as de {ddmm(cartaoDoFiltro.ciclo.ini)} a {ddmm(cartaoDoFiltro.ciclo.ultimo || cartaoDoFiltro.ciclo.fim)}, por isso os valores são diferentes.
+                </span>
+              </span>
+              <button type="button" onClick={() => verFatura(cartaoDoFiltro.cartao, mesRef)}
+                className="min-h-11 sm:min-h-0 font-semibold text-foreground underline underline-offset-2 hover:opacity-80">
+                Ver a fatura
+              </button>
+            </div>
+          )}
+          {!porFatura && !verArquivadas && busca && (
+            <BuscaOutrosMeses phone={phone} busca={busca} mesAberto={mesRef} hoje={hojeLista} idsNaTela={idsDoMes}
+              conta={[FILTRO_SO_CONTAS, FILTRO_SO_CARTOES, 'todas'].includes(contaId) ? null : contaId} onIr={verMes} />
+          )}
+
           {carregandoFatura ? (
             // ⚠️ Carregando NÃO é "nenhuma transação": dizer que a fatura está
             // vazia enquanto ela chega faria a pessoa achar que perdeu dados.
@@ -1755,7 +1808,7 @@ export default function TransacoesClient({ phoneInicial, initialData }: { phoneI
           ehCartao={carteiraDaLinha(dividirTx.carteira_nome || dividirTx.wallet_nome)?.tipo === 'Crédito'}
           contas={wallets.filter((w) => w.tipo !== 'Crédito')}
           onClose={() => setDividirTx(null)}
-          onSalvo={(msg) => { mLista(); mDivididos(); setImportToast(msg); setTimeout(() => setImportToast(''), 4000); }}
+          onSalvo={(msg) => { mLista(); mDivididos(); setImportToast({ texto: msg }); setTimeout(() => setImportToast(null), 4000); }}
           onMudou={() => { mLista(); mW(); mR(); mDivididos(); }}
         />
       )}
@@ -1813,10 +1866,25 @@ export default function TransacoesClient({ phoneInicial, initialData }: { phoneI
             if (r.inserted) partes.push(s(r.inserted, 'transação importada', 'transações importadas'));
             if (r.movidas) partes.push(`${s(r.movidas, 'movida', 'movidas')} para ${r.conta}`);
             if (r.duplicados && !r.movidas) partes.push(`${s(r.duplicados, 'já existia e foi pulada', 'já existiam e foram puladas')}`);
-            setImportToast(partes.length
-              ? `✓ ${partes.join(' · ')}.`
-              : 'Nada novo neste arquivo: tudo já estava importado.');
-            setTimeout(() => setImportToast(''), 7000);
+            // ⚠️ Diz ONDE ficaram. A linha entra com a data da compra, então a
+            // fatura de dezembro traz compras de novembro que não aparecem no
+            // mês aberto, e quem não as via digitava tudo de novo (Cleiton,
+            // dez/2026). A lib decide mês × fatura.
+            const carteira = wallets.find((w) => w.id === r.walletId);
+            const destino = r.inserted === r.linhas.length ? destinoDaImportacao(r.linhas, carteira, hojeLista) : null;
+            const alvo = destino?.partes[0]?.ym;
+            const aqui = !!destino && destino.por === 'mes' && destino.partes.length === 1 && alvo === mesRef && !porFatura;
+            const texto = partes.length
+              ? `✓ ${partes.join(' · ')}.${destino && !aqui ? (destino.partes.length > 1 ? ` São ${destino.texto}.` : ` ${r.inserted === 1 ? 'Ficou' : 'Ficaram'} ${destino.texto.replace(/^\d+ /, '')}.`) : ''}`
+              : 'Nada novo neste arquivo: tudo já estava importado.';
+            const ir = destino && alvo && !aqui ? {
+              rotulo: destino.por === 'fatura' ? `Ver a fatura de ${nomeDoMes(alvo, hojeLista)}` : `Ver ${nomeDoMes(alvo, hojeLista)}`,
+              acao: () => (destino.por === 'fatura' ? verFatura(carteira, alvo) : verMes(alvo)),
+            } : undefined;
+            const aviso = { texto, ir };
+            setImportToast(aviso);
+            // Com botão fica mais tempo na tela: a pessoa precisa ler e tocar.
+            setTimeout(() => setImportToast((t) => (t === aviso ? null : t)), ir ? 20000 : 7000);
             carregar();
           }}
         />
@@ -1898,7 +1966,13 @@ export default function TransacoesClient({ phoneInicial, initialData }: { phoneI
       {importToast && (
         <div role="status" aria-live="polite"
              className="fixed bottom-[calc(env(safe-area-inset-bottom,0px)+5.5rem)] md:bottom-6 left-1/2 -translate-x-1/2 z-[60] w-[calc(100%-2rem)] max-w-md text-center px-4 py-3 rounded-2xl bg-green-600 text-white text-sm font-semibold shadow-2xl animate-fade-in">
-          {importToast}
+          {importToast.texto}
+          {importToast.ir && (
+            <button type="button" onClick={() => { importToast.ir?.acao(); setImportToast(null); }}
+              className="block mx-auto mt-1 min-h-11 px-4 font-bold underline underline-offset-4">
+              {importToast.ir.rotulo}
+            </button>
+          )}
         </div>
       )}
     </>
