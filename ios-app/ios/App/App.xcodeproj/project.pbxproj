@@ -16,6 +16,7 @@
 		504EC3121FED79650016851F /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 504EC3101FED79650016851F /* LaunchScreen.storyboard */; };
 		50B271D11FEDC1A000F3C39B /* public in Resources */ = {isa = PBXBuildFile; fileRef = 50B271D01FEDC1A000F3C39B /* public */; };
 		9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9582B6822FE993A50072D4E8 /* SceneDelegate.swift */; };
+		C0A1B2C3D4E5F60718293A02 /* SoraComprasPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A1B2C3D4E5F60718293A01 /* SoraComprasPlugin.swift */; };
 		C0A1B2C3D4E5F60718293A04 /* SoraViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A1B2C3D4E5F60718293A03 /* SoraViewController.swift */; };
 		5A1D9E770000000000000011 /* SoraWidgetsBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1D9E770000000000000001 /* SoraWidgetsBundle.swift */; };
 		5A1D9E770000000000000012 /* LancarWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1D9E770000000000000002 /* LancarWidget.swift */; };
@@ -67,6 +68,7 @@
 		504EC3131FED79650016851F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		50B271D01FEDC1A000F3C39B /* public */ = {isa = PBXFileReference; lastKnownFileType = folder; path = public; sourceTree = "<group>"; };
 		9582B6822FE993A50072D4E8 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
+		C0A1B2C3D4E5F60718293A01 /* SoraComprasPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SoraComprasPlugin.swift; sourceTree = "<group>"; };
 		C0A1B2C3D4E5F60718293A03 /* SoraViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SoraViewController.swift; sourceTree = "<group>"; };
 		958DCC722DB07C7200EA8C5F /* debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = debug.xcconfig; path = ../debug.xcconfig; sourceTree = SOURCE_ROOT; };
 		5A1D9E770000000000000004 /* SoraWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = SoraWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -126,6 +128,7 @@
 			isa = PBXGroup;
 			children = (
 				9582B6822FE993A50072D4E8 /* SceneDelegate.swift */,
+				C0A1B2C3D4E5F60718293A01 /* SoraComprasPlugin.swift */,
 				C0A1B2C3D4E5F60718293A03 /* SoraViewController.swift */,
 				5A1D9E77000000000000000A /* SoraWidgetPlugin.swift */,
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
@@ -272,6 +275,7 @@
 			files = (
 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,
 				9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */,
+				C0A1B2C3D4E5F60718293A02 /* SoraComprasPlugin.swift in Sources */,
 				C0A1B2C3D4E5F60718293A04 /* SoraViewController.swift in Sources */,
 				5A1D9E770000000000000015 /* AbrirLancamentoIntent.swift in Sources */,
 				5A1D9E770000000000000016 /* ChaveWidget.swift in Sources */,
@@ -449,7 +453,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.2.0;
+				MARKETING_VERSION = 1.3.0;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-weak_framework",
@@ -478,7 +482,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.2.0;
+				MARKETING_VERSION = 1.3.0;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-weak_framework",
@@ -506,7 +510,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.2.0;
+				MARKETING_VERSION = 1.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.forsora.app.widgets;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -531,7 +535,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.2.0;
+				MARKETING_VERSION = 1.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.forsora.app.widgets;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;

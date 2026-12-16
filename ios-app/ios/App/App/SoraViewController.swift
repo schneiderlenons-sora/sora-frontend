@@ -6,13 +6,13 @@ import Capacitor
 // Capacitor — precisa ser registrado aqui (doc do Capacitor: "custom native
 // iOS code"). O SceneDelegate e o Main.storyboard apontam pra esta classe.
 //
-// ⚠️ SEM PLUGIN DE COMPRA (dez/2026). A Apple recusou a 1.2.0 pela regra 5.6
-// ("funções escondidas durante a revisão"): o build trazia o StoreKit pronto,
-// o site o chamava a cada abertura e as notas diziam "sem compras no app".
-// O plugin (SoraComprasPlugin.swift, commit 694f04e) só volta no build que for
-// à revisão JUNTO com as assinaturas anexadas — ver docs/APPLE-COMPRAS.md.
+// ⚠️ O plugin de COMPRA (StoreKit) só existe no build que VENDE: ele e a marca
+// `SoraCompras/2` (capacitor.config.json) entram juntos, e o build vai à revisão
+// COM as 6 assinaturas anexadas. Sem isso a Apple recusa pela 5.6, como fez com
+// a 1.2.0 — ver docs/APPLE-COMPRAS.md.
 class SoraViewController: CAPBridgeViewController {
     override open func capacitorDidLoad() {
+        bridge?.registerPluginInstance(SoraComprasPlugin())
         bridge?.registerPluginInstance(SoraWidgetPlugin())
     }
 }

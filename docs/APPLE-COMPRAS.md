@@ -9,7 +9,16 @@ Connect.
 O código está pronto e **desligado**: o site só vende pela Apple quando o
 User-Agent traz `SoraCompras/<n>` com n ≥ 2 (`uaIosVende` em `lib/app-ios.ts`).
 
-⚠️ **TRAVADO em 25/11/2026 pelo CNPJ.** A Apple exige CNPJ no Formulário fiscal
+✅ **DESTRAVADO em 16/12/2026.** O dono tirou o CNPJ de pessoa física, o
+Formulário fiscal do Brasil está **Ativo** e, no site do App Store Connect, as 6
+assinaturas estão em "Preparar para envio", prontas para "Adicionar para revisão".
+⚠️ A API segue dizendo `MISSING_METADATA`: é rótulo antigo, vale o site. O plugin
+voltou ao projeto com `SoraCompras/2`, versão **1.3.0** (leva também os widgets das
+fases 3 e 4). Falta: build no Codemagic → TestFlight → ver os preços e comprar em
+sandbox → só então enviar, com as 6 assinaturas, capturas novas (2.3.3), notas e
+textos da aba Widgets atualizados.
+
+Histórico: **TRAVADO em 25/11/2026 pelo CNPJ.** A Apple exige CNPJ no Formulário fiscal
 do Brasil e, sem ele, o StoreKit devolve as assinaturas vazias ("a App Store não
 devolveu nenhum plano", conferido no TestFlight). O build **1.1.0 (5)** saiu com
 `SoraCompras/1` e **não vende**: aba fora do plano mostra só o cadeado e o aviso
@@ -27,11 +36,7 @@ devolveu nenhum plano", conferido no TestFlight). O build **1.1.0 (5)** saiu com
   abrir empresa. Natureza 413-8, categoria "Profissional liberal/autônomo" ou
   "Demais pessoas físicas". ⚠️ Quem se inscreve como contribuinte entra no IBS/CBS
   pelo regime regular (2027), e a baixa só chega no 1º trimestre de 2027:
-  confirmar com contador. Não testado: se o formulário da Apple aceita esse CNPJ.
-- ⚠️ As 6 assinaturas estão em `MISSING_METADATA` com nome, preço, captura, nota
-  e território (BRA) completos (API, 16/12). O formulário fiscal é a única
-  pendência conhecida, mas a causa não está provada: depois de preenchê-lo,
-  conferir se viram `READY_TO_SUBMIT` antes de gerar build.
+  confirmar com contador. ✅ O formulário da Apple aceitou esse CNPJ (16/12).
 - **Pagamento fora da Apple no Brasil** (acordo com o CADE, iOS 26.5): permitido,
   mas só **ao lado** da compra da Apple na mesma tela, nunca no lugar dela, com
   relatório mensal e comissão. Não dispensa o StoreKit.
