@@ -308,5 +308,9 @@ faz no servidor e **só anda de `inativo` para `gratis`**.
 - Enfeites em `components/landing/Natal.tsx` (`GorroNatal`, `EnfeiteNatal`),
   usados no `Hero` (/, /sora, /oferta, /es; a /financas só tem o gorro): somem na mesma data. ⚠️ O gorro
   fica no celular de TRÁS: no da frente ele corta no menu e cobre o texto.
+- **Início do painel no celular/apps:** gorrinho na última letra de "Bom dia,
+  Nome" (`components/dashboard/GorroSaudacao.tsx`, imagem de 4 KB em
+  `public/natal/`). Some na mesma data. ⚠️ Fica fora do `<h1>` (o `truncate`
+  cortaria) e sobe mais em letra alta (l, d, i, maiúscula, acento).
 - ⚠️ O Premium é mensal: o anúncio diz "no 1º mês", nunca "vitalício".
 - Artes: `C:\Users\jenif\sora-video\src\Natal.tsx` (`sh natal.sh`).

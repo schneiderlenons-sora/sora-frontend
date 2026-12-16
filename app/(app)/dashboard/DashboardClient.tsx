@@ -9,6 +9,7 @@ import { useVisivel } from '@/lib/useVisivel';
 import { useAuth } from '@/contexts/AuthContext';
 import KitUpsellBanner from '@/components/kit/KitUpsellBanner';
 import HeroVideoBg from '@/components/dashboard/HeroVideoBg';
+import GorroSaudacao from '@/components/dashboard/GorroSaudacao';
 import { ALTURA_ESPACADOR } from '@/lib/dashboard-hero';
 import NovaTransacaoModal from '@/components/dashboard/NovaTransacaoModal';
 import ResumoCards from '@/components/dashboard/ResumoCards';
@@ -462,9 +463,12 @@ export default function DashboardClient({ phoneInicial, initialData }: { phoneIn
             contraste. Logo abaixo o card (opaco) encosta no fim do gradiente. */}
         <div className="md:hidden">
           <div aria-hidden style={{ height: ALTURA_ESPACADOR }} />
-          <h1 className="hero-video-title text-[28px] leading-tight font-bold tracking-tight truncate text-zinc-900 dark:text-white">
-            {saudacaoCurta}
-          </h1>
+          <div className="relative w-fit max-w-full">
+            <h1 className="hero-video-title text-[28px] leading-tight font-bold tracking-tight truncate text-zinc-900 dark:text-white">
+              {saudacaoCurta}
+            </h1>
+            <GorroSaudacao texto={saudacaoCurta} />
+          </div>
         </div>
 
         {/* ⚠️ NO DESKTOP NÃO HÁ ESPAÇADOR — decisão do usuário, com a tela na
