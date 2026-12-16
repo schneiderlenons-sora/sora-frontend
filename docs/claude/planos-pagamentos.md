@@ -311,6 +311,8 @@ faz no servidor e **só anda de `inativo` para `gratis`**.
 - **Início do painel no celular/apps:** gorrinho na última letra de "Bom dia,
   Nome" (`components/dashboard/GorroSaudacao.tsx`, imagem de 4 KB em
   `public/natal/`). Some na mesma data. ⚠️ Fica fora do `<h1>` (o `truncate`
-  cortaria) e sobe mais em letra alta (l, d, i, maiúscula, acento).
+  cortaria) e sobe mais em letra alta (l, d, i, maiúscula, acento, "!").
+  No computador/iPad vai no FIM da frase ("…finanças"): junto do nome o pompom
+  cobria o "!".
 - ⚠️ O Premium é mensal: o anúncio diz "no 1º mês", nunca "vitalício".
 - Artes: `C:\Users\jenif\sora-video\src\Natal.tsx` (`sh natal.sh`).

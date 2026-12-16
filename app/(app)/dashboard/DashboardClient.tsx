@@ -522,7 +522,13 @@ export default function DashboardClient({ phoneInicial, initialData }: { phoneIn
                     (igual ao painel de referência). Aqui ela só aparece do
                     md pra cima, onde não existe vídeo. */}
                 <p className="hidden md:block text-2xl sm:text-3xl font-bold leading-snug mb-2" style={{ color: BRAND }}>
-                  {saudacao}
+                  {/* A última palavra vai num span próprio: é nela que o gorro
+                      de Natal se prende, mesmo se a frase quebrar em duas. */}
+                  {saudacao.slice(0, saudacao.lastIndexOf(' ') + 1)}
+                  <span className="relative inline-block">
+                    {saudacao.slice(saudacao.lastIndexOf(' ') + 1)}
+                    <GorroSaudacao texto={saudacao} />
+                  </span>
                 </p>
                 <p className="text-muted-foreground text-sm leading-relaxed max-w-lg">
                   {temDados

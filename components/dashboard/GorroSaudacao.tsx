@@ -3,11 +3,11 @@
 import { useNatal } from '@/components/landing/Natal';
 
 // Letras altas (a haste sobe acima das outras): o gorro precisa subir junto.
-// Maiúscula e letra com acento também contam como altas.
-const ALTA = /[bdfhkltij\p{Lu}áéíóúâêôãõà0-9]$/u;
+// Maiúscula, letra com acento e "!" também contam como altas.
+const ALTA = /[bdfhkltij\p{Lu}áéíóúâêôãõà0-9!]$/u;
 
 /**
- * Gorrinho de Natal na última letra da saudação do celular. Some sozinho depois
+ * Gorrinho de Natal na última letra da saudação (celular e desktop). Some sozinho depois
  * de 25/12 (`lib/natal.ts`). O pai precisa ser `relative` e ter a largura do
  * texto (`w-fit`); é `absolute`, então não muda nada de lugar.
  * ⚠️ Fica FORA do <h1>: lá dentro o `truncate` cortaria o gorro.
