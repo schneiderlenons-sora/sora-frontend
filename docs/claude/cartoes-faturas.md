@@ -481,6 +481,8 @@ faturas, que já têm a própria conta. Medido: 2.276 manuais + 1.511 do banco e
   `parcela_total > 1`): dia chegou → "Pago" (igual à 1ª); dia não chegou →
   "Fatura de jan/27" (ciclo que CONTÉM o dia, o mesmo da visão "Por fatura").
   Compra de cartão SEM parcela não muda (pode ser previsão de conta fixa).
+  ⚠️ **SUBSTITUÍDO em 16/12/2026:** agora vale pra TODA compra de cartão; ver
+  "Compra no cartão nunca é Paga: está numa fatura".
 - Usada na linha, no filtro de status, no quadro Pendentes e no CSV da aba
   Transações, e nos "Recentes" do dashboard. Relatórios já tirava cartão.
 - ⚠️ Achado do eval, NÃO corrigido: no cálculo canônico do ciclo
@@ -804,3 +806,36 @@ antes: `Sora/backup-limpeza-2026-12-15/antes.json` (fora dos repositórios).
 conexão parada só mudam quando o cliente reconectar.
 
 Evals: `eval:compras-parceladas`, `eval:anuidade-fatura-aberta`.
+
+## Compra no cartão nunca é "Paga": está numa fatura (Cleiton, 16/12/2026)
+
+Três relatos do mesmo cliente. Origem e correção de cada um (sem migration,
+nenhum dado alterado: só leitura e gravação nova).
+
+**1. "Importei a fatura e não apareceram todas; lá dá 2.558, na fatura 5.060."**
+As linhas entraram, com a data da COMPRA; a lista mostra o mês aberto e a fatura
+reúne outro período. Sem achar, ele digitou tudo de novo e a fatura dobrou.
+- O aviso de importação diz em que fatura/mês ficou e leva até lá
+  (`lib/resumo-importacao.ts`, `eval:resumo-importacao`).
+- Filtrou UM cartão em "Por mês": faixa com o período da fatura + "Ver a fatura".
+- Busca: "“termo” também aparece em: novembro (1)" (`BuscaOutrosMeses.tsx`,
+  `GET /transacoes/:phone?busca=`, todos os meses).
+
+**2. "Lancei no cartão com a fatura aberta e saiu Pago."** Toda compra é gravada
+`pago: true`, e a regra de nov/2026 só valia pra parcela.
+- `lib/situacao-transacao.ts`: compra de cartão → "Fatura de dez". Exceções:
+  parcela futura com `pago = true` (antecipada) = "Pago"; `pago = false` sem
+  parcela que seja futura, recorrente ou `[Previsto]` = "Pendente". Cartão sem
+  fechamento = "Na fatura", sem inventar mês.
+- ⚠️ O `pago` da linha continua sem mudar, e `valorFatura` o ignora.
+- Editar: o "Pago" vira "Entra na fatura de X. Quem fica paga é a fatura".
+- ⚠️ "Antecipar" contava qualquer `pago = false`, até compra comum marcada à
+  mão: debitaria a conta por algo que a fatura também cobra. Agora só
+  `parcelaAntecipavel`.
+- Conferido na base: rótulo × lista "Por fatura", 12.881 de 12.881 iguais.
+
+**3. Categoria em dobro:** ver "Mesma categoria com e sem emoji" em
+transacoes-categorias.md.
+
+⚠️ Testar a aba Transações no navegador com `textContent`: as linhas têm
+`content-visibility: auto` e `innerText` não devolve as que estão fora da tela.

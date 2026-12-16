@@ -396,3 +396,19 @@ unique constraint "uq_transacoes_of_tx"`.
 - ⚠️ Migration 215 (`transacoes.fora_do_saldo`): importado que não somou. Excluir, editar ou dividir não mexe no saldo. Antes, excluir estornava o que nunca tinha somado.
 - CSV: `lib/csv-transacoes.ts` é o único (Transações e Configurações): ";" e vírgula nos centavos. ⚠️ Configurações lê em páginas de 1.000 com `estavel: 1`; pedir 5.000 trazia só 1.000.
 - `eval:saldo-importacao` (backend) e `eval:csv-transacoes`.
+
+## Mesma categoria com e sem emoji (Cleiton, 16/12/2026) — sem migration
+
+`transacoes.categoria` é texto livre. "Nova transação" gravava "🛍️ Compras";
+WhatsApp, importação e banco gravam "Compras". Medido: 92 de 278 grupos, 3.839
+linhas com as duas grafias. Nos relatórios eram duas linhas, e a aba Categorias
+e os limites de Relatórios liam só uma delas (mostravam MENOS do que se gastou).
+- Agrupar/comparar SEMPRE pela chave: `services/porCategoria.js` (backend) e
+  `lib/por-categoria.ts` (porte fiel; `eval:por-categoria` nos dois).
+- `POST /transacoes` e `/parcelado` gravam sem emoji (`categoriaParaGravar`).
+  As linhas antigas não foram alteradas: a leitura já soma junto.
+- ⚠️ **"🔄 Transferências" é exceção e fica com emoji:** sem ele a linha SAI dos
+  totais. Por isso quem limpa é só o servidor, não o formulário.
+- ⚠️ Não bloquear nome repetido ao criar categoria: nomes iguais sob pais
+  diferentes são permitidos (migration 087, 48 grupos usam).
+- A baixa da conta fixa do dia (`jaLancadoHoje`) reconhece a outra grafia.
