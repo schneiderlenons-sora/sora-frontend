@@ -295,3 +295,18 @@ direto pelo Supabase, então a tentação é fazer igual). `POST /api/plano-grat
 faz no servidor e **só anda de `inativo` para `gratis`**.
 
 ---
+
+## Natal 2026: cupom NATALSORA e landing enfeitada (15/12/2026)
+
+- **Cupom `NATALSORA`, 20%**, criado no Stripe (LIVE) com as regras do SORA10:
+  `once` (só a 1ª cobrança) e só 1ª compra. Expira em 25/12/2026 às 23h59 (São
+  Paulo) e vale só nos produtos dos planos da Sora. Premium: R$ 29,90 → R$ 23,92.
+- No vitalício/Kit (Mercado Pago) ele está em `lib/cupons.ts`, com `VALIDADE`:
+  passou da data, vale 0% no servidor também.
+- `lib/natal.ts` tem a data única (`FIM_NATAL`). O `CupomFlutuante` (todas as
+  landings) mostra NATALSORA até lá e **volta sozinho ao SORA10**.
+- Enfeites em `components/landing/Natal.tsx` (`GorroNatal`, `EnfeiteNatal`),
+  usados no `Hero` (/, /sora, /oferta, /es; a /financas só tem o gorro): somem na mesma data. ⚠️ O gorro
+  fica no celular de TRÁS: no da frente ele corta no menu e cobre o texto.
+- ⚠️ O Premium é mensal: o anúncio diz "no 1º mês", nunca "vitalício".
+- Artes: `C:\Users\jenif\sora-video\src\Natal.tsx` (`sh natal.sh`).

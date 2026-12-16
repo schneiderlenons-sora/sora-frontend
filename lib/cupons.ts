@@ -9,6 +9,8 @@
 // código; o cliente nunca define o desconto. Cupom inválido = 0% (cobra cheio).
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { CUPOM_NATAL, FIM_NATAL } from './natal';
+
 // ⚠️ ESTE É O CATÁLOGO INTEIRO **DO VITALÍCIO**. Código que não está aqui vale
 // 0% e o checkout cobra CHEIO, dizendo "cupom inválido" — foi o que aconteceu
 // com o SORA20, que era divulgado mas nunca tinha sido cadastrado. Divulgou
@@ -34,6 +36,7 @@
 // Ou seja: SORA20, SORA35 e SORA100 falham na assinatura. Antes de anunciar um
 // cupom, decida em QUAL fluxo ele vale — e, se for nos dois, cadastre no Stripe
 // também, escolhendo a duração (once = só a 1ª cobrança; forever = todas).
+//   NATALSORA          20%           NATALSORA     once, 1ª compra, até 25/12/2026
 export const CUPONS_VITALICIO: Record<string, number> = {
   SORA10: 10,
   SORA15: 15,
@@ -47,12 +50,20 @@ export const CUPONS_VITALICIO: Record<string, number> = {
   // acesso grátis é decidido por `pct === 100`, não pelo nome. Então um cupom
   // de 50% segue o fluxo normal do Mercado Pago, cobrando metade.
   CONVIDADO50: 50,
+
+  // Natal 2026. Vence sozinho (ver VALIDADE), junto com o código no Stripe.
+  [CUPOM_NATAL]: 20,
 };
+
+// Último instante em que o cupom vale. Sem entrada aqui = sem vencimento.
+const VALIDADE: Record<string, number> = { [CUPOM_NATAL]: FIM_NATAL };
 
 // % de desconto de um código (0 se inválido/ausente).
 export function pctCupom(codigo?: string | null): number {
   if (!codigo) return 0;
-  return CUPONS_VITALICIO[codigo.trim().toUpperCase()] ?? 0;
+  const c = codigo.trim().toUpperCase();
+  if (VALIDADE[c] && Date.now() > VALIDADE[c]) return 0;
+  return CUPONS_VITALICIO[c] ?? 0;
 }
 
 // Aplica o cupom a um valor. Retorna o valor final (>= 0, 2 casas), o % de
