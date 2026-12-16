@@ -20,6 +20,26 @@ devolveu nenhum plano", conferido no TestFlight). O build **1.1.0 (5)** saiu com
 2. Build no Codemagic → TestFlight → testar a compra (agora deve vir o preço).
 3. Enviar a versão à revisão **com as 6 assinaturas** anexadas.
 
+## CNPJ de pessoa física e regras do Brasil (pesquisado em 16/12/2026)
+
+- **Desde 30/11/2026 a Receita dá CNPJ gratuito a pessoa física** (aplicativo
+  "CNPJ Pessoa Física com Atividade Econômica", conta gov.br prata/ouro), sem
+  abrir empresa. Natureza 413-8, categoria "Profissional liberal/autônomo" ou
+  "Demais pessoas físicas". ⚠️ Quem se inscreve como contribuinte entra no IBS/CBS
+  pelo regime regular (2027), e a baixa só chega no 1º trimestre de 2027:
+  confirmar com contador. Não testado: se o formulário da Apple aceita esse CNPJ.
+- ⚠️ As 6 assinaturas estão em `MISSING_METADATA` com nome, preço, captura, nota
+  e território (BRA) completos (API, 16/12). O formulário fiscal é a única
+  pendência conhecida, mas a causa não está provada: depois de preenchê-lo,
+  conferir se viram `READY_TO_SUBMIT` antes de gerar build.
+- **Pagamento fora da Apple no Brasil** (acordo com o CADE, iOS 26.5): permitido,
+  mas só **ao lado** da compra da Apple na mesma tela, nunca no lugar dela, com
+  relatório mensal e comissão. Não dispensa o StoreKit.
+- **Comissão no Brasil:** 10% + 5% de processamento no Small Business (15%, o que
+  os preços já cobrem); fora do programa, 21% + 5%.
+- Fontes: developer.apple.com/support/app-distribution-in-brazil e o guia "CNPJ
+  para Pessoas Físicas" 1.2 da Receita.
+
 ## Peças no código
 
 | Peça | Papel |
