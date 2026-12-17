@@ -116,3 +116,29 @@ export function somarFatura(transacoes: (TxFatura | null | undefined)[]): number
   const total = (transacoes || []).reduce((s, t) => s + valorNaFatura(t), 0);
   return Math.max(0, cent(total));
 }
+
+export type PartesDaFatura = {
+  /** O que soma (compras e saldo de fatura anterior) e o que desconta. */
+  compras: number; qtdCompras: number;
+  creditos: number; qtdCreditos: number;
+  /** Pagamento da fatura e linhas fora dela: aparecem na lista e não somam. */
+  outros: number;
+};
+
+/**
+ * As linhas da fatura abertas em "compras" e "estornos e créditos", com a MESMA
+ * régua da soma: `compras − creditos` é o que as linhas dão na fatura. Em moeda
+ * base (`valor`), que é o que cada linha da lista mostra.
+ */
+export function partesDaFatura(transacoes: (TxFatura | null | undefined)[]): PartesDaFatura {
+  const p: PartesDaFatura = { compras: 0, qtdCompras: 0, creditos: 0, qtdCreditos: 0, outros: 0 };
+  for (const t of transacoes || []) {
+    if (!t) continue;
+    const v = valorNaFatura({ ...t, valor_moeda: null });
+    if (v > 0) { p.compras += v; p.qtdCompras++; }
+    else if (v < 0) { p.creditos -= v; p.qtdCreditos++; }
+    else p.outros += Math.abs(Number(t.valor) || 0);
+  }
+  p.compras = cent(p.compras); p.creditos = cent(p.creditos); p.outros = cent(p.outros);
+  return p;
+}

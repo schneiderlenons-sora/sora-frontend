@@ -1,9 +1,10 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { X, Loader2, CreditCard, AlertCircle, Check } from 'lucide-react';
+import { X, Loader2, CreditCard, AlertCircle, Check, Store } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useSimboloMoeda, useMoedaBase } from '@/lib/moeda-base';
+import { avisoNomeEmUso, contaComEsseNome, nomeSugerido } from '@/lib/nome-conta';
 import { valorDasUnidades, textoDasUnidades, unidadesDoValor } from '@/lib/moeda';
 
 const BRAND = 'hsl(var(--primary))';
@@ -96,8 +97,12 @@ export default function AdicionarCartaoModal({ phone, cartaoExistente, onClose, 
   const moeda = useMoedaBase();
   const ediMode = !!cartaoExistente;
 
-  const [contasBancarias, setContasBancarias] = useState<any[]>([]);
-  const [contaVinculadaId, setContaVinculadaId] = useState<string>('');
+  // Todas as contas e cartões: o nome novo não pode repetir nenhum deles.
+  const [carteiras, setCarteiras] = useState<any[]>([]);
+  // ⚠️ A conta escolhida só PREENCHE O NOME; nada é gravado ligando o cartão a
+  // ela. Por isso é opcional: cartão de loja (Renner, Havan) ou de um banco que
+  // a pessoa não cadastrou não tem conta nenhuma (relato do Breno, dez/2026).
+  const [contaId, setContaId] = useState<string>('');
   const [nome,           setNome]              = useState(cartaoExistente?.nome || '');
   const [bandeira,       setBandeira]          = useState<typeof BANDEIRAS[number] | ''>('');
   const [limiteRaw,      setLimiteRaw]         = useState(
@@ -115,16 +120,13 @@ export default function AdicionarCartaoModal({ phone, cartaoExistente, onClose, 
   const [loading,        setLoading]           = useState(false);
   const [erro,           setErro]              = useState('');
 
-  // Carrega contas bancárias para o dropdown
+  // Falhou em carregar? A tela segue funcionando, e o servidor confere o nome.
   useEffect(() => {
-    if (!phone) return;
+    if (!phone || ediMode) return;
     api.wallets.listar(phone)
-      .then(ws => {
-        const naoCredito = (ws || []).filter((w: any) => w.tipo !== 'Crédito');
-        setContasBancarias(naoCredito);
-      })
-      .catch(() => setContasBancarias([]));
-  }, [phone]);
+      .then(ws => setCarteiras(ws || []))
+      .catch(() => setCarteiras([]));
+  }, [phone, ediMode]);
 
   // Carrega metadados existentes em modo edição.
   // Banco (wallets.dia_fechamento/vencimento) é a fonte da verdade; localStorage
@@ -140,18 +142,15 @@ export default function AdicionarCartaoModal({ phone, cartaoExistente, onClose, 
     setFechaNaProxima(!!cartaoExistente.fechamento_dia_proxima);
   }, [cartaoExistente]);
 
-  // Conta selecionada
-  const contaSelecionada = useMemo(
-    () => contasBancarias.find(c => c.id === contaVinculadaId),
-    [contasBancarias, contaVinculadaId]
-  );
+  const contasBancarias = useMemo(() => carteiras.filter((w) => w.tipo !== 'Crédito'), [carteiras]);
+  const nomeDaConta = (id: string): string | null => contasBancarias.find((c) => c.id === id)?.nome ?? null;
 
-  // Auto-preenche o nome ao trocar conta vinculada
-  useEffect(() => {
-    if (!contaSelecionada) return;
-    if (ediMode) return;
-    setNome(`${contaSelecionada.nome} Crédito`);
-  }, [contaSelecionada, ediMode]);
+  function escolherConta(id: string) {
+    setNome((atual: string) => nomeSugerido(atual, nomeDaConta(contaId), nomeDaConta(id)));
+    setContaId(id);
+  }
+
+  const emUso = ediMode ? null : contaComEsseNome(nome, carteiras);
 
   const limiteFmt = textoDasUnidades(limiteRaw ? parseInt(limiteRaw, 10) : 0, moeda);
 
@@ -165,12 +164,12 @@ export default function AdicionarCartaoModal({ phone, cartaoExistente, onClose, 
 
   async function handleSalvar() {
     setErro('');
-    if (!ediMode && !contaVinculadaId) {
-      setErro('Selecione uma conta bancária vinculada.');
-      return;
-    }
     if (!nome.trim()) {
       setErro('Informe um nome para o cartão.');
+      return;
+    }
+    if (emUso) {
+      setErro(avisoNomeEmUso(emUso));
       return;
     }
     if (!limiteRaw || limiteRaw === '0') {
@@ -195,6 +194,8 @@ export default function AdicionarCartaoModal({ phone, cartaoExistente, onClose, 
         ultimos4: ultimos4 || null,
       };
       if (ediMode) walletPayload.id = cartaoExistente.id;
+      // Criando: o servidor recusa nome repetido em vez de atualizar o antigo.
+      else walletPayload.novo = true;
       // Só manda a opção quando ela MUDA (edição) ou quando foi ligada (cartão
       // novo): quem nunca mexe nela não depende da coluna nova.
       if (!ehDoBanco) {
@@ -230,7 +231,7 @@ export default function AdicionarCartaoModal({ phone, cartaoExistente, onClose, 
     }
   }
 
-  const logoDoNome = bancoLogo(nome || contaSelecionada?.nome || '');
+  const logoDoNome = bancoLogo(nome);
 
   return (
     <div
@@ -251,89 +252,76 @@ export default function AdicionarCartaoModal({ phone, cartaoExistente, onClose, 
               className="w-10 h-10 rounded-xl flex items-center justify-center text-white font-bold text-sm shadow-sm"
               style={{ background: logoDoNome.bg }}
             >
-              {nome || contaSelecionada ? logoDoNome.text : <CreditCard size={18} />}
+              {nome.trim() ? logoDoNome.text : <CreditCard size={18} />}
             </div>
             <div>
               <h2 className="text-base font-bold text-foreground leading-tight">
                 {ediMode ? 'Editar cartão' : 'Adicionar cartão'}
               </h2>
               <p className="text-xs text-muted-foreground">
-                Vincule a uma conta bancária existente
+                {ediMode ? 'Altere os dados do cartão' : 'De banco ou de loja'}
               </p>
             </div>
           </div>
-          <button onClick={onClose} className="p-2 rounded-xl hover:bg-muted transition-colors">
+          <button onClick={onClose} aria-label="Fechar" className="min-w-11 min-h-11 flex items-center justify-center rounded-xl hover:bg-muted transition-colors">
             <X size={18} className="text-muted-foreground" />
           </button>
         </div>
 
         <div className="flex-1 min-h-0 overflow-y-auto p-6 space-y-5">
 
-          {/* Conta bancária vinculada — só em modo criação */}
-          {!ediMode && (
-            <div>
-              <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2 block">
-                Conta bancária vinculada *
-              </label>
-              {contasBancarias.length === 0 ? (
-                <div className="rounded-xl p-3 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/60 flex items-start gap-2.5">
-                  <AlertCircle size={16} className="text-amber-600 dark:text-amber-400 flex-shrink-0 mt-0.5" />
-                  <p className="text-xs text-amber-700 dark:text-amber-300 leading-relaxed">
-                    Você precisa ter pelo menos uma conta bancária (corrente, poupança ou dinheiro) cadastrada para criar um cartão.
-                  </p>
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {contasBancarias.map(c => {
-                    const logo = bancoLogo(c.nome);
-                    const ativa = c.id === contaVinculadaId;
-                    return (
-                      <button
-                        key={c.id}
-                        onClick={() => setContaVinculadaId(c.id)}
-                        className={`relative flex items-center gap-2.5 p-3 rounded-xl border text-left transition-all ${
-                          ativa
-                            ? 'border-primary bg-primary/5 shadow-glow-sm'
-                            : 'border-border bg-muted/30 hover:border-primary/40'
-                        }`}
-                      >
-                        <div
-                          className="w-9 h-9 rounded-lg flex items-center justify-center text-white text-xs font-bold flex-shrink-0"
-                          style={{ background: logo.bg }}
-                        >
-                          {logo.text}
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <p className="text-sm font-semibold text-foreground truncate">{c.nome}</p>
-                          <p className="text-[11px] text-muted-foreground">{c.tipo}</p>
-                        </div>
-                        {ativa && (
-                          <div className="w-5 h-5 rounded-full bg-primary flex items-center justify-center flex-shrink-0">
-                            <Check size={12} className="text-white" />
-                          </div>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
+          {/* De onde é o cartão — só ajuda a preencher o nome. Sem conta nenhuma
+              cadastrada não há o que escolher, e a pergunta nem aparece. */}
+          {!ediMode && contasBancarias.length > 0 && (
+            <div role="group" aria-labelledby="cartao-origem">
+              <p id="cartao-origem" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">
+                De onde é o cartão?
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <OpcaoOrigem
+                  ativa={!contaId}
+                  onClick={() => escolherConta('')}
+                  cor="hsl(var(--muted-foreground))"
+                  marca={<Store size={16} aria-hidden />}
+                  titulo="Loja ou outro banco"
+                  detalhe="Renner, Havan, banco sem conta aqui"
+                />
+                {contasBancarias.map((c) => {
+                  const logo = bancoLogo(c.nome);
+                  return (
+                    <OpcaoOrigem
+                      key={c.id}
+                      ativa={c.id === contaId}
+                      onClick={() => escolherConta(c.id)}
+                      cor={logo.bg}
+                      marca={logo.text}
+                      titulo={c.nome}
+                      detalhe={c.tipo}
+                    />
+                  );
+                })}
+              </div>
             </div>
           )}
 
           {/* Nome do cartão */}
           <div>
-            <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2 block">
-              Nome do cartão
+            <label htmlFor="cartao-nome" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2 block">
+              Nome do cartão *
             </label>
             <input
               type="text"
               value={nome}
               onChange={e => setNome(e.target.value)}
-              placeholder="Ex: Nubank Platinum"
+              placeholder="Ex: Nubank Platinum ou Renner"
               className="input"
+              id="cartao-nome"
+              aria-invalid={!!emUso}
+              aria-describedby="cartao-nome-ajuda"
             />
-            <p className="text-[11px] text-muted-foreground mt-1.5">
-              Personalize com o nome do produto (ex: "Platinum", "Gold", "Black").
+            <p id="cartao-nome-ajuda" aria-live="polite"
+               className={`text-[11px] mt-1.5 ${emUso ? 'text-red-600 dark:text-red-400 font-medium' : 'text-muted-foreground'}`}>
+              {emUso ? avisoNomeEmUso(emUso) : 'Use o nome do produto (Platinum, Gold, Black) ou o da loja.'}
             </p>
           </div>
 
@@ -341,6 +329,9 @@ export default function AdicionarCartaoModal({ phone, cartaoExistente, onClose, 
           <div>
             <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2 block">
               Bandeira
+              <span className="ml-1.5 text-[9px] font-normal normal-case tracking-normal px-1.5 py-0.5 rounded-full bg-muted/60 text-muted-foreground">
+                opcional
+              </span>
             </label>
             <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
               {BANDEIRAS.map(b => {
@@ -501,5 +492,35 @@ export default function AdicionarCartaoModal({ phone, cartaoExistente, onClose, 
       </div>
       </div>
     </div>
+  );
+}
+
+function OpcaoOrigem({ ativa, onClick, cor, marca, titulo, detalhe }: {
+  ativa: boolean; onClick: () => void; cor: string;
+  marca: React.ReactNode; titulo: string; detalhe: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={ativa}
+      className={`relative flex items-center gap-2.5 p-3 rounded-xl border text-left transition-all ${
+        ativa ? 'border-primary bg-primary/5 shadow-glow-sm' : 'border-border bg-muted/30 hover:border-primary/40'
+      }`}
+    >
+      <span className="w-9 h-9 rounded-lg flex items-center justify-center text-white text-xs font-bold flex-shrink-0"
+            style={{ background: cor }}>
+        {marca}
+      </span>
+      <span className="flex-1 min-w-0">
+        <span className="block text-sm font-semibold text-foreground truncate">{titulo}</span>
+        <span className="block text-[11px] text-muted-foreground">{detalhe}</span>
+      </span>
+      {ativa && (
+        <span className="w-5 h-5 rounded-full bg-primary flex items-center justify-center flex-shrink-0">
+          <Check size={12} className="text-white" aria-hidden />
+        </span>
+      )}
+    </button>
   );
 }

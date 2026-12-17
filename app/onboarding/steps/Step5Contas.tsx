@@ -223,7 +223,7 @@ export default function Step5Contas() {
           <section className="space-y-2.5">
             <div className="flex items-center justify-between">
               <h2 className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">Cartões de crédito</h2>
-              {contas.length > 0 && (
+              {cartoes.length > 0 && (
                 <button
                   onClick={() => setCartaoOpen(true)}
                   className="inline-flex items-center gap-1.5 px-3 h-9 rounded-xl text-xs font-bold transition-all hover:-translate-y-0.5"
@@ -254,11 +254,7 @@ export default function Step5Contas() {
               );
             })}
 
-            {contas.length === 0 ? (
-              <div className="p-4 rounded-2xl border border-border bg-card/60 text-xs text-muted-foreground leading-relaxed">
-                Cadastre uma conta bancária primeiro — o cartão é vinculado a uma conta.
-              </div>
-            ) : cartoes.length === 0 && (
+            {cartoes.length === 0 && (
               <button onClick={() => setCartaoOpen(true)} className="w-full p-4 rounded-2xl border-2 border-dashed border-border hover:border-primary/40 hover:bg-primary/5 text-sm font-semibold text-muted-foreground hover:text-foreground transition-colors flex items-center justify-center gap-2">
                 <CreditCard size={16} /> Adicionar cartão de crédito
               </button>

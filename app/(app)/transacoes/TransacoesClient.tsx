@@ -47,7 +47,7 @@ import { contaDebitoDoFiltro, saldoInicialDaConta, saldoPrevistoDaConta } from '
 import { ymHojeSP, somarMeses } from '@/lib/previstos';
 import { hojeSP, competenciaAtual, competenciaVizinha, cicloPorCompetencia, labelCompetencia } from '@/lib/ciclo-fatura';
 import { carregarLancamentosDaFatura } from '@/lib/fatura-lista-busca';
-import { somarFatura, valorNaFatura } from '@/lib/valor-fatura';
+import { partesDaFatura, somarFatura, valorNaFatura, type PartesDaFatura } from '@/lib/valor-fatura';
 import {
   faturasDoMes, linhaPassa, montarListaComFaturas, totaisDasFaturas, deslocamentosDoMes,
   type LinhaFatura, type ItemLista,
@@ -626,6 +626,12 @@ export default function TransacoesClient({ phoneInicial, initialData }: { phoneI
   const transferenciasTotal = useMemo(() =>
     txsFiltradas.filter(t => ehTransferencia(t)).reduce((s, t) => s + (t.valor || 0), 0),
     [txsFiltradas, ehTransferencia]);
+
+  // ⚠️ NA VISÃO POR FATURA os quadros são os DA FATURA. Estorno não é receita
+  // (segue fora do dashboard e dos relatórios), mas com "Receitas R$ 0,00" aqui
+  // a pessoa via R$ 401,92 de despesas, uma fatura de R$ 322,79 e nenhum sinal
+  // dos R$ 79,13 que descontaram (pergunta do Breno, 15/12/2026).
+  const partesFat = useMemo(() => (porFatura ? partesDaFatura(txsFiltradas) : null), [porFatura, txsFiltradas]);
 
   // Conta "só da empresa" (Sora Negócios) fica fora do saldo pessoal.
   const saldoTotal = useMemo(() =>
@@ -1254,7 +1260,19 @@ export default function TransacoesClient({ phoneInicial, initialData }: { phoneI
             </div>
           </div>
 
-          {/* Receitas */}
+          {/* Receitas (por fatura: o que DESCONTA dela) */}
+          {partesFat ? (
+          <StatCard
+            label="Estornos e créditos"
+            value={ocultar ? null : partesFat.creditos}
+            icon={Undo2}
+            colorHue={142}
+            sub={partesFat.qtdCreditos === 0 ? 'nenhum nesta fatura'
+              : partesFat.qtdCreditos === 1 ? '1 abate a fatura' : `${partesFat.qtdCreditos} abatem a fatura`}
+            delay={60}
+            positive
+          />
+          ) : (
           <StatCard
             label="Receitas"
             value={ocultar ? null : receitasTotal}
@@ -1264,16 +1282,19 @@ export default function TransacoesClient({ phoneInicial, initialData }: { phoneI
             delay={60}
             positive
           />
+          )}
 
           {/* Despesas. Em "Cartões: Faturas" (decisão do dono, nov/2026): o que
               saiu das contas + as faturas que vencem no mês — a mesma soma que
               a lista mostra. As compras do cartão estão dentro das faturas. */}
           <StatCard
-            label="Despesas"
-            value={ocultar ? null : despesasTotal + (comFaturas ? totFaturas.valor : 0)}
+            label={partesFat ? 'Compras' : 'Despesas'}
+            value={ocultar ? null : partesFat ? partesFat.compras : despesasTotal + (comFaturas ? totFaturas.valor : 0)}
             icon={TrendingDown}
             colorHue={0}
-            sub={comFaturas
+            sub={partesFat
+              ? `${partesFat.qtdCompras} ${partesFat.qtdCompras === 1 ? 'lançamento' : 'lançamentos'}`
+              : comFaturas
               ? `${txsFiltradas.filter(t => t.tipo === 'Gasto' && contaNoResultado(t)).length} das contas + ${linhasFatura.length} ${linhasFatura.length === 1 ? 'fatura' : 'faturas'}`
               : `${txsFiltradas.filter(t => t.tipo === 'Gasto' && contaNoResultado(t)).length} saídas`}
             delay={120}
@@ -1352,8 +1373,8 @@ export default function TransacoesClient({ phoneInicial, initialData }: { phoneI
             <div className="flex justify-center gap-1 bg-muted/60 rounded-xl p-1 flex-shrink-0">
               {([
                 { v: 'todos',       l: 'Todas'    },
-                { v: 'Recebimento', l: 'Receitas' },
-                { v: 'Gasto',       l: 'Despesas' },
+                { v: 'Recebimento', l: porFatura ? 'Créditos' : 'Receitas' },
+                { v: 'Gasto',       l: porFatura ? 'Compras' : 'Despesas' },
               ] as { v: Tipo; l: string }[]).map(opt => (
                 <button
                   key={opt.v}
@@ -1664,6 +1685,7 @@ export default function TransacoesClient({ phoneInicial, initialData }: { phoneI
                   "contas + faturas" separados. */}
               <LinhaTotais
                 posicao="topo"
+                fatura={partesFat}
                 mostrar={!!temFiltro || !!comFaturas}
                 qtd={itensLista.length}
                 receitas={receitasTotal}
@@ -1773,6 +1795,7 @@ export default function TransacoesClient({ phoneInicial, initialData }: { phoneI
                   pessoa filtrou pra ver. Aqui ele ocupa a largura do card e
                   está sempre visível. */}
               <LinhaTotais
+                fatura={partesFat}
                 mostrar={(!!temFiltro || !!comFaturas) && itensLista.length > LISTA_LONGA}
                 qtd={itensLista.length}
                 receitas={receitasTotal}
@@ -2509,8 +2532,10 @@ type SaldoContaInfo =
 
 function LinhaTotais({
   mostrar, qtd, receitas, despesas, faturas = null, transferencias, ajustes, ocultar, saldoConta, posicao = 'rodape',
-  filtrado = true,
+  filtrado = true, fatura = null,
 }: {
+  /** Visão "Por fatura": os totais são compras e créditos, não receita e despesa. */
+  fatura?: PartesDaFatura | null;
   mostrar: boolean; qtd: number;
   /** Há filtro na lista? Sem filtro (só em "Cartões: Faturas") o total é do mês. */
   filtrado?: boolean;
@@ -2529,33 +2554,43 @@ function LinhaTotais({
   type Bloco = { rotulo: string; valor: number; cor: string; Icone: any; forte?: boolean };
   const blocos: Bloco[] = [];
 
-  if (receitas > 0) blocos.push({ rotulo: 'Receitas', valor: receitas, cor: 'hsl(142 71% 40%)', Icone: ArrowUpRight });
-  // Em "Cartões: Faturas" as duas saídas vêm separadas — é o que a pessoa
-  // confere: o que saiu das contas e as faturas do mês (as compras estão nelas).
-  const comFaturas = faturas != null;
-  if (despesas > 0) blocos.push({ rotulo: comFaturas ? 'Despesas das contas' : 'Despesas', valor: despesas, cor: 'hsl(0 72% 51%)',  Icone: ArrowDownRight });
-  if (comFaturas && faturas > 0) blocos.push({ rotulo: 'Faturas do mês', valor: faturas, cor: 'hsl(0 72% 51%)', Icone: CreditCard });
-  const saidas = despesas + (faturas || 0);
-  // Rótulo explica por que estão à parte — sem isso pareceria uma terceira
-  // categoria inventada, e não "o que não é consumo nem ganho".
-  if (transferencias > 0) blocos.push({ rotulo: 'Transferências', valor: transferencias, cor: 'hsl(var(--muted-foreground))', Icone: ArrowLeftRight });
-  // Ajuste de saldo tem bloco PRÓPRIO pelo mesmo motivo das transferências:
-  // aparece na lista e não entra em receita/despesa — sem o bloco, a soma que a
-  // pessoa confere linha a linha não fecharia.
-  if (ajustes != null) blocos.push({ rotulo: 'Ajustes de saldo', valor: ajustes, cor: 'hsl(var(--muted-foreground))', Icone: Wrench });
-  // Resultado só quando há os DOIS lados: com um lado só ele repetiria o número
-  // anterior trocando o sinal.
-  //
-  // ⚠️ "RESULTADO DO FILTRO", NUNCA "SALDO". É receitas − despesas das LINHAS
-  // listadas (pendentes inclusas) — resultado do período, não dinheiro na
-  // conta. Com o rótulo "Saldo" um cliente leu R$ 20.570,36 como saldo da
-  // conta, que era R$ 5.217,71. O saldo de verdade vem na linha de baixo.
-  if (receitas > 0 && saidas > 0) {
-    blocos.push({
-      rotulo: filtrado ? 'Resultado do filtro' : 'Resultado do mês', valor: receitas - saidas, forte: true,
-      cor: receitas - saidas >= 0 ? 'hsl(142 71% 40%)' : 'hsl(0 72% 51%)',
-      Icone: receitas - saidas >= 0 ? ArrowUpRight : ArrowDownRight,
-    });
+  if (fatura) {
+    if (fatura.compras > 0) blocos.push({ rotulo: 'Compras', valor: fatura.compras, cor: 'hsl(0 72% 51%)', Icone: ArrowDownRight });
+    if (fatura.creditos > 0) blocos.push({ rotulo: 'Estornos e créditos', valor: fatura.creditos, cor: 'hsl(142 71% 40%)', Icone: Undo2 });
+    // Pagamento da fatura e o que está fora dela: aparecem na lista, não somam.
+    if (fatura.outros > 0) blocos.push({ rotulo: 'Não somam na fatura', valor: fatura.outros, cor: 'hsl(var(--muted-foreground))', Icone: ArrowLeftRight });
+    if (fatura.compras > 0 && fatura.creditos > 0) {
+      blocos.push({ rotulo: 'Resultado do filtro', valor: fatura.compras - fatura.creditos, forte: true, cor: 'hsl(var(--foreground))', Icone: CreditCard });
+    }
+  } else {
+    if (receitas > 0) blocos.push({ rotulo: 'Receitas', valor: receitas, cor: 'hsl(142 71% 40%)', Icone: ArrowUpRight });
+    // Em "Cartões: Faturas" as duas saídas vêm separadas — é o que a pessoa
+    // confere: o que saiu das contas e as faturas do mês (as compras estão nelas).
+    const comFaturas = faturas != null;
+    if (despesas > 0) blocos.push({ rotulo: comFaturas ? 'Despesas das contas' : 'Despesas', valor: despesas, cor: 'hsl(0 72% 51%)',  Icone: ArrowDownRight });
+    if (comFaturas && faturas > 0) blocos.push({ rotulo: 'Faturas do mês', valor: faturas, cor: 'hsl(0 72% 51%)', Icone: CreditCard });
+    const saidas = despesas + (faturas || 0);
+    // Rótulo explica por que estão à parte — sem isso pareceria uma terceira
+    // categoria inventada, e não "o que não é consumo nem ganho".
+    if (transferencias > 0) blocos.push({ rotulo: 'Transferências', valor: transferencias, cor: 'hsl(var(--muted-foreground))', Icone: ArrowLeftRight });
+    // Ajuste de saldo tem bloco PRÓPRIO pelo mesmo motivo das transferências:
+    // aparece na lista e não entra em receita/despesa — sem o bloco, a soma que a
+    // pessoa confere linha a linha não fecharia.
+    if (ajustes != null) blocos.push({ rotulo: 'Ajustes de saldo', valor: ajustes, cor: 'hsl(var(--muted-foreground))', Icone: Wrench });
+    // Resultado só quando há os DOIS lados: com um lado só ele repetiria o número
+    // anterior trocando o sinal.
+    //
+    // ⚠️ "RESULTADO DO FILTRO", NUNCA "SALDO". É receitas − despesas das LINHAS
+    // listadas (pendentes inclusas) — resultado do período, não dinheiro na
+    // conta. Com o rótulo "Saldo" um cliente leu R$ 20.570,36 como saldo da
+    // conta, que era R$ 5.217,71. O saldo de verdade vem na linha de baixo.
+    if (receitas > 0 && saidas > 0) {
+      blocos.push({
+        rotulo: filtrado ? 'Resultado do filtro' : 'Resultado do mês', valor: receitas - saidas, forte: true,
+        cor: receitas - saidas >= 0 ? 'hsl(142 71% 40%)' : 'hsl(0 72% 51%)',
+        Icone: receitas - saidas >= 0 ? ArrowUpRight : ArrowDownRight,
+      });
+    }
   }
   // Filtro que só pega lançamentos de valor zero: melhor dizer "R$ 0,00" do que
   // mostrar um rodapé vazio, que lê como falha de carregamento.
