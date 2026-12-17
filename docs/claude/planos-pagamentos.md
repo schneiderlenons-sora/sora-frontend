@@ -62,7 +62,7 @@ lugar de outra. Ao devolver, **cancelar a assinatura também**.
 
 ### Quem para de pagar perde o quê (17/12/2026)
 
-Auditado: 35 contas com plano do site, todas com assinatura em dia no Stripe; as
+Auditado: 34 contas com plano pago sem vitalício = 31 em dia no Stripe, 2 na Play e 1 liberada à mão; as
 que cancelaram ou tiveram o cartão recusado estavam `inativo`. Cada porta:
 
 | Porta | Quem fecha |
