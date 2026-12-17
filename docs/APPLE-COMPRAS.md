@@ -39,7 +39,7 @@ impostos vazia na API é normal (a tela assume "Software da App Store"). A pista
 lado da Apple: o dado interno `iapRefData` do app traz `isSubscriptionEligible: false`
 e, em `iapTypes`, nenhum tipo autorrenovável (campo não documentado). Chamado em
 developer.apple.com/contact → Configuração do app → **Disponibilidade e valores**
-(aceita e-mail e telefone).
+(aceita e-mail e telefone). ✅ **Enviado em 17/12/2026, caso 103046359477**; aguardando resposta.
 
 Histórico: **TRAVADO em 25/11/2026 pelo CNPJ.** A Apple exige CNPJ no Formulário fiscal
 do Brasil e, sem ele, o StoreKit devolve as assinaturas vazias ("a App Store não
