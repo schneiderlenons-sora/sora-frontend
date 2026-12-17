@@ -839,3 +839,23 @@ transacoes-categorias.md.
 
 ⚠️ Testar a aba Transações no navegador com `textContent`: as linhas têm
 `content-visibility: auto` e `innerText` não devolve as que estão fora da tela.
+
+## Gráfico "Faturas" da aba Cartões (Breno, 17/12/2026) — sem migration
+
+"O gráfico das faturas não corresponde ao valor." Ele somava as compras baixadas
+no navegador; o card mostra o valor do servidor. Faltavam as parcelas previstas do
+banco e as do mês seguinte, e a fatura fechada saía diferente da publicada.
+Medido (574 cartões, 227 grupos): manual batia nas passadas (404/404) e errava a
+atual em 22; conectado errava ~2 em 3 barras.
+- Fonte: `GET /api/wallets/faturas/:phone/historico?de=&ate=`
+  (`services/historicoFaturas.js`, `eval:historico-faturas`) — é o `valorExibido`;
+  4.018 faturas iguais à rota de faturas. Substituiu 7 listas de transações.
+- Painel: `lib/grafico-faturas.ts` (`eval:grafico-faturas`) +
+  `components/cartoes/GraficoFaturas.tsx`. Passada = total da fatura; em curso e
+  futura = o que FALTA (o número do card e do topo).
+- ⚠️ Fatura FECHADA pode ser menor que o pago (Nubank, MP, PicPay descontam o que
+  foi pago antes de fechar; pode fechar em R$ 0,00). É o valor do banco, e a tela
+  explica. Não somar o "pago antes" por conta própria: há emissor que manda o
+  pagamento em dobro (ver `abatimentosDoCiclo`).
+- O seletor usa a competência dos cartões (dizia o mês do calendário); com cartões
+  em meses diferentes o rótulo é "Dez/Jan".
