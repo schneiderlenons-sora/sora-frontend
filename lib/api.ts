@@ -663,6 +663,10 @@ export const api = {
      */
     faturas: (phone: string, offset = 0) =>
       req<{ offset: number; faturas: FaturaCartao[] }>(`/api/wallets/faturas/${phone}?offset=${offset}`),
+    /** O valor de cada fatura, mês a mês, pela mesma regra do card (services/historicoFaturas.js). */
+    faturasHistorico: (phone: string, de: number, ate: number) =>
+      req<{ faturas: { cartao_id: string; competencia: string; fatura: number; restante: number | null; do_banco: boolean }[] }>(
+        `/api/wallets/faturas/${phone}/historico?de=${de}&ate=${ate}`),
     // Passa o saldo de uma fatura VENCIDA pra próxima, por escolha da pessoa
     // (com ou sem juros). Nunca é automático.
     rolarFatura: (body: { rollover_id?: string; cartao_id?: string; competencia?: string; juros?: number }) =>

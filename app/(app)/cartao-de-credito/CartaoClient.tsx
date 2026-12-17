@@ -5,6 +5,8 @@ import AdicionarCartaoModal, { bancoLogo, loadCartaoMeta, labelVencimento, Carta
 import DetalhesCartaoModal from '@/components/cartoes/DetalhesCartaoModal';
 import PagarFaturaModal from '@/components/cartoes/PagarFaturaModal';
 import PassarFaturaModal from '@/components/cartoes/PassarFaturaModal';
+import GraficoFaturas from '@/components/cartoes/GraficoFaturas';
+import { barrasDasFaturas, BARRAS, rotuloLongo, mesPorExtenso, type ValorDaFatura } from '@/lib/grafico-faturas';
 import { nomeDoMesFatura, ddmmFatura, textoDiasAtraso } from '@/lib/fatura-atrasada';
 import IconeMarca, { slugDaMarca, marcaDe } from '@/components/ui/IconeMarca';
 import CategoriaIcon from '@/components/ui/CategoriaIcon';
@@ -25,7 +27,7 @@ import { limiteComprometido } from '@/lib/limite-cartao';
 import { seloDoCartao, anteriorPaga, type SituacaoServidor } from '@/lib/selo-cartao';
 import {
   Plus, Sparkles, CreditCard, DollarSign, Pencil, Trash2, Minus,
-  ChevronRight, ChevronLeft, BarChart3, Calendar, Loader2, ArrowRight, AlertTriangle, Check,
+  ChevronRight, ChevronLeft, Calendar, Loader2, ArrowRight, AlertTriangle, Check,
 } from 'lucide-react';
 import { useValores } from '@/lib/valores-ocultos';
 import BotaoOlhoValores from '@/components/ui/BotaoOlhoValores';
@@ -72,7 +74,6 @@ export default function CartaoClient({ phoneInicial, initialData }: { phoneInici
   // Em grupo compartilhado (não-Pessoal), mostra de quem é cada cartão.
   const compartilhado = !/pessoal/i.test((perfil?.grupo_ativo as any)?.nome || '');
 
-  const [txsHistorico,   setTxsHistorico]   = useState<Record<string, any[]>>({});
   const { ocultos: ocultar } = useValores();
   const [addOpen,        setAddOpen]        = useState(false);
   const [edicao,         setEdicao]         = useState<Wallet | null>(null);
@@ -113,6 +114,17 @@ export default function CartaoClient({ phoneInicial, initialData }: { phoneInici
   // fatura em curso. Secundária — não segura a tela.
   const { data: faturasAnt, mutate: mFA } = useApi(
     phone ? chave.faturas(phone, -1) : null, () => api.wallets.faturas(phone, -1), { portao: false });
+  // O valor de cada fatura do gráfico. +1 porque o cartão com a fatura atual já
+  // paga aparece na seguinte (`pulaUma`). Secundária: não segura a tela.
+  const histDe = mesIndex - (BARRAS - 1), histAte = mesIndex + 1;
+  const { data: histData, error: histErro, mutate: mH } = useApi(
+    phone ? chave.faturasHistorico(phone, histDe, histAte) : null,
+    () => api.wallets.faturasHistorico(phone, histDe, histAte), { portao: false, keepPreviousData: true });
+  const histPor = useMemo(() => {
+    const acc: Record<string, ValorDaFatura> = {};
+    (histData?.faturas || []).forEach((f) => { acc[`${f.cartao_id}|${f.competencia}`] = f; });
+    return acc;
+  }, [histData]);
 
   // A situação que o SERVIDOR já contou de cada fatura, por cartão+competência.
   const servidorPor = useMemo(() => {
@@ -209,32 +221,7 @@ export default function CartaoClient({ phoneInicial, initialData }: { phoneInici
   const loading = wRaw === undefined;
   // `mF`: pagar ou passar uma fatura pra frente muda as atrasadas e o valor
   // canônico de cada card — sem recarregar, o bloco de atraso ficaria na tela.
-  const carregar = useCallback(() => Promise.all([mW(), mTA(), mF(), mFP(), mFA()]), [mW, mTA, mF, mFP, mFA]);
-
-  // Carrega os últimos meses pro gráfico de histórico. 7 (não 6) porque o ciclo
-  // da fatura mais antiga começa no mês anterior a ela.
-  useEffect(() => {
-    if (!phone) return;
-    (async () => {
-      const novosHistoricos: Record<string, any[]> = {};
-      for (let i = 0; i < 7; i++) {
-        const d = new Date(hoje.getFullYear(), hoje.getMonth() + mesIndex - i, 1);
-        const ref = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-        if (txsHistorico[ref]) {
-          novosHistoricos[ref] = txsHistorico[ref];
-          continue;
-        }
-        try {
-          const r = await api.transacoes.listar(phone, { mes: ref, limit: 500 });
-          novosHistoricos[ref] = r.transacoes || [];
-        } catch {
-          novosHistoricos[ref] = [];
-        }
-      }
-      setTxsHistorico(novosHistoricos);
-    })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phone, mesIndex]);
+  const carregar = useCallback(() => Promise.all([mW(), mTA(), mF(), mFP(), mFA(), mH()]), [mW, mTA, mF, mFP, mFA, mH]);
 
   // As transações guardam `carteira_nome` (string), não wallet_id — o
   // backend nem persiste wallet_id. Match precisa ser por nome.
@@ -271,12 +258,12 @@ export default function CartaoClient({ phoneInicial, initialData }: { phoneInici
   }, [wallets, mesIndex, pulaUma]);
 
   // Rótulo da fatura exibida ("Agosto de 2026") + o período do ciclo embaixo.
-  // Com 1 cartão usa a competência dele; com vários (ciclos diferentes) cai no
-  // mês-calendário como referência e omite o período pra não confundir.
+  // ⚠️ São as competências dos CARTÕES, não o mês do calendário: depois do
+  // vencimento a fatura atual já é a do mês seguinte, e o seletor dizia
+  // "Dezembro" com a barra de janeiro destacada.
   const umCartao = wallets.length === 1 ? wallets[0] : null;
-  const refMesLabel = umCartao
-    ? labelCompetencia(cicloPorCartao[umCartao.id]?.competencia || '')
-    : mesFallbackLabel;
+  const refMesLabel = rotuloLongo(
+    wallets.map((w) => cicloPorCartao[w.id]?.competencia || '').filter(Boolean), mesPorExtenso) || mesFallbackLabel;
   const cicloLabel = umCartao && cicloPorCartao[umCartao.id]?.porCiclo
     ? cicloPorCartao[umCartao.id].label
     : null;
@@ -300,10 +287,14 @@ export default function CartaoClient({ phoneInicial, initialData }: { phoneInici
       const ehAtualDoCartao = mesIndex === 0 && !pulaUma[w.id];
       const ciclo = cicloPorCartao[w.id];
 
-      // 1º) O valor canônico do servidor pra ESTA competência. Existe pras
-      // faturas 0 e +1 (as duas que a tela busca); navegando pra trás, cai no
-      // cálculo local abaixo, que é o mesmo de sempre.
-      const canon = ciclo ? faturaCanonPor[`${w.id}|${ciclo.competencia}`] : undefined;
+      // 1º) O valor canônico do servidor pra ESTA competência. O cálculo local
+      // abaixo só cobre o instante em que ele ainda não respondeu.
+      // ⚠️ Fatura PASSADA entra pelo total, não pelo que falta (0 na paga): é o
+      // que o topo soma e o que a barra do gráfico mostra.
+      const chaveF = ciclo ? `${w.id}|${ciclo.competencia}` : '';
+      const hist = histPor[chaveF];
+      if (mesIndex < 0 && hist) { acc[w.id] = hist.fatura; return; }
+      const canon = mesIndex >= 0 ? (faturaCanonPor[chaveF] ?? hist?.restante) : undefined;
       if (typeof canon === 'number') { acc[w.id] = canon; return; }
 
       // 2º) Enquanto o canônico não responde, o `−saldo` gravado pelo sync serve
@@ -336,7 +327,7 @@ export default function CartaoClient({ phoneInicial, initialData }: { phoneInici
     });
     return acc;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [wallets, txsTodas, cicloPorCartao, mesIndex, pulaUma, previstoPor, billPor, faturaCanonPor]);
+  }, [wallets, txsTodas, cicloPorCartao, mesIndex, pulaUma, previstoPor, billPor, faturaCanonPor, histPor]);
 
   // Restante pós-pagamento por cartão (reportado por cada CardCartao — é ele
   // quem sabe o status real via /fatura/status, migration 096). O header
@@ -396,33 +387,19 @@ export default function CartaoClient({ phoneInicial, initialData }: { phoneInici
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wallets, txsTodas, pagoPor]);
 
-  // Dados do gráfico (6 FATURAS, mais recente à direita). Como o ciclo cruza
-  // meses, junta as transações de todos os meses baixados num pote só e soma
-  // por ciclo de cada cartão. Panorama de tendência — não é número contábil.
-  const dadosHistorico = useMemo(() => {
-    const pote = Object.values(txsHistorico).flat() as any[];
-    return Array.from({ length: 6 }, (_, idx) => {
-      const i = 5 - idx;                       // 5 = mais antiga … 0 = a exibida
-      const passo = mesIndex - i;
-      let total = 0;
-      let rotulo = '';
-      for (const w of wallets) {
-        const comp = passo === 0 ? competenciaAtual(w) : competenciaVizinha(w, competenciaAtual(w), passo);
-        const ciclo = cicloPorCompetencia(w, comp);
-        if (!rotulo) rotulo = MES_ABREV[parseInt(comp.slice(5, 7), 10) - 1];
-        // Soma na moeda do cartão; o gráfico junta cartões, então vai pra base.
-        total += valorDoCartaoNaBase(somarFatura(pote
-          .filter((t) => mesmaCarteira(t, w) && pertenceAFatura(t, w, ciclo, passo === 0))), w, moedaBase) ?? 0;
-      }
-      // Sem cartão nenhum: mantém o eixo com o rótulo do mês.
-      if (!rotulo) {
-        const d = new Date(hoje.getFullYear(), hoje.getMonth() + passo, 1);
-        rotulo = MES_ABREV[d.getMonth()];
-      }
-      return { mes: rotulo, ref: String(passo), total, atual: i === 0 };
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [txsHistorico, wallets, mesIndex, moedaBase]);
+  // O gráfico: os mesmos valores dos cards, sem somar nada por fora
+  // (lib/grafico-faturas.ts). A fatura exibida usa o que o card reportou, que é
+  // o que o topo soma — as duas têm de bater.
+  const barras = useMemo(() => barrasDasFaturas({
+    cartoes: wallets, mesIndex, moedaBase, pula: pulaUma,
+    valor: (id, comp) => {
+      const h = histPor[`${id}|${comp}`];
+      const s = servidorPor[`${id}|${comp}`];
+      const v = h ?? (s ? { fatura: Number(s.fatura) || 0, restante: Number(s.restante) || 0, do_banco: false } : undefined);
+      const daTela = mesIndex === 0 && comp === cicloPorCartao[id]?.competencia ? restantePorCartao[id] : undefined;
+      return v && daTela !== undefined ? { ...v, restante: daTela } : v;
+    },
+  }), [wallets, mesIndex, moedaBase, pulaUma, histPor, servidorPor, cicloPorCartao, restantePorCartao]);
 
   return (
     <>
@@ -496,7 +473,7 @@ export default function CartaoClient({ phoneInicial, initialData }: { phoneInici
           <div className="relative text-center space-y-2">
             <div className="inline-flex items-center justify-center gap-1.5 text-muted-foreground text-[11px] uppercase tracking-widest font-semibold">
               <DollarSign size={12} />
-              Fatura atual
+              {mesIndex === 0 ? 'Fatura atual' : `Faturas de ${refMesLabel}`}
             </div>
             <p className="text-4xl sm:text-6xl font-bold text-foreground tabular tracking-tight leading-none">
               {ocultar ? '••••••••' : fmt(faturaTotal)}
@@ -590,20 +567,16 @@ export default function CartaoClient({ phoneInicial, initialData }: { phoneInici
             FATURAS ANTERIORES — gráfico de barras
         ═══════════════════════════════════════════════════════ */}
         {wallets.length > 0 && (
-          <div className="card rounded-3xl p-5 sm:p-6 animate-fade-in" style={{ animationDelay: '180ms' }}>
-            <div className="flex items-center justify-between mb-5 gap-3 flex-wrap">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-muted flex items-center justify-center">
-                  <BarChart3 size={16} className="text-foreground" />
-                </div>
-                <h2 className="text-base font-bold text-foreground">Faturas</h2>
-              </div>
-
-              {/* Navegação de FATURA (por ciclo, não por mês-calendário) */}
+          <GraficoFaturas
+            barras={barras}
+            erro={!!histErro}
+            onTentarDeNovo={() => { void mH(); }}
+            // Navegação de FATURA (por ciclo, não por mês-calendário).
+            navegacao={(
               <div className="flex items-center bg-muted/40 rounded-xl p-1">
                 <button
                   onClick={() => setMesIndex(i => i - 1)}
-                  className="p-1.5 rounded-lg hover:bg-card transition-colors"
+                  className="min-w-11 min-h-11 sm:min-w-8 sm:min-h-8 flex items-center justify-center rounded-lg hover:bg-card transition-colors"
                   title="Fatura anterior"
                   aria-label="Fatura anterior"
                 >
@@ -624,47 +597,15 @@ export default function CartaoClient({ phoneInicial, initialData }: { phoneInici
                 <button
                   onClick={() => setMesIndex(i => Math.min(12, i + 1))}
                   disabled={mesIndex >= 12}
-                  className="p-1.5 rounded-lg hover:bg-card transition-colors disabled:opacity-40"
+                  className="min-w-11 min-h-11 sm:min-w-8 sm:min-h-8 flex items-center justify-center rounded-lg hover:bg-card transition-colors disabled:opacity-40"
                   title="Próxima fatura"
                   aria-label="Próxima fatura"
                 >
                   <ChevronRight size={14} className="text-muted-foreground" />
                 </button>
               </div>
-            </div>
-
-            {/* Gráfico de barras em CSS puro — sem Recharts (que disparava
-                React #284 neste layout). Robusto e sempre renderiza. */}
-            {(() => {
-              const maxTotal = Math.max(...dadosHistorico.map(d => d.total), 1);
-              return (
-                <div className="flex items-end justify-between gap-2 sm:gap-3" style={{ height: 200 }}>
-                  {dadosHistorico.map((d, i) => {
-                    const h = Math.max((d.total / maxTotal) * 160, d.total > 0 ? 6 : 2);
-                    return (
-                      <div key={i} className="flex-1 flex flex-col items-center justify-end gap-2 group">
-                        <span className={`text-[10px] tabular font-semibold transition-opacity ${d.total > 0 ? 'text-foreground opacity-0 group-hover:opacity-100' : 'opacity-0'}`}>
-                          {fmt(d.total)}
-                        </span>
-                        <div
-                          className="w-full rounded-t-lg transition-all duration-500"
-                          style={{
-                            height: h,
-                            background: d.atual ? BRAND : 'hsl(var(--bg-muted))',
-                            minHeight: 2,
-                          }}
-                          title={`${d.mes}: ${fmt(d.total)}`}
-                        />
-                        <span className={`text-[11px] font-medium ${d.atual ? 'text-foreground' : 'text-muted-foreground'}`}>
-                          {d.mes}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-              );
-            })()}
-          </div>
+            )}
+          />
         )}
       </div>
 

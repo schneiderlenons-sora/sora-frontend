@@ -58,6 +58,8 @@ export const chave = {
 
   /** `api.wallets.faturas(phone, offset)` — offset navega FATURAS, não meses. */
   faturas: (p: string, offset = 0) => `d:faturas:${p}:${offset}`,
+  /** `api.wallets.faturasHistorico(phone, de, ate)` — o gráfico da aba Cartões. */
+  faturasHistorico: (p: string, de: number, ate: number) => `d:faturas:hist:${p}:${de}:${ate}`,
 
   /** `api.divisoes.lista()` — Transações → Divididos (todas as pessoas). */
   divididos: (p: string) => `d:divididos:${p}`,
