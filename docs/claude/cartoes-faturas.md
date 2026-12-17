@@ -859,3 +859,21 @@ atual em 22; conectado errava ~2 em 3 barras.
   pagamento em dobro (ver `abatimentosDoCiclo`).
 - O seletor usa a competência dos cartões (dizia o mês do calendário); com cartões
   em meses diferentes o rótulo é "Dez/Jan".
+
+## Quadros da visão "Por fatura" e "Adicionar cartão" sem conta (Breno, 17/12/2026)
+
+- **Estornos nos quadros.** Em Transações → Por fatura, o quadro "Receitas"
+  dizia R$ 0,00 com dois reembolsos abatendo a fatura (401,92 − 79,13 = 322,79).
+  Agora, só nessa visão, os quadros são **"Estornos e créditos"** e **"Compras"**
+  (`partesDaFatura` em `lib/valor-fatura.ts`, a mesma régua da soma), e o filtro
+  e o total filtrado usam os mesmos nomes. ⚠️ Estorno segue **fora** de receita
+  no dashboard, nos relatórios e na visão Por mês. Não mudou nenhum cálculo.
+- **Conta deixou de ser obrigatória no "Adicionar cartão".** Ela só servia pra
+  sugerir o nome (nada era gravado ligando as duas). Opção padrão "Loja ou
+  outro"; trocar de conta não apaga mais o nome digitado. No onboarding dá pra
+  cadastrar cartão sem ter conta.
+- ⚠️ **Nome repetido atualizava a carteira antiga** (upsert por `grupo_id,nome`):
+  um cartão chamado "Nubank" transformava a conta "Nubank" em Crédito. A tela
+  avisa e manda `novo: true`; o servidor recusa com 409 (`services/nomeConta.js`,
+  porte `lib/nome-conta.ts`, `eval:nome-conta` nos dois repos). Sem `novo`, o
+  POST segue como antes: é assim que a criação de CONTA ainda funciona.

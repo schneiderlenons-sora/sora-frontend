@@ -142,7 +142,9 @@ export default function AdicionarCartaoModal({ phone, cartaoExistente, onClose, 
     setFechaNaProxima(!!cartaoExistente.fechamento_dia_proxima);
   }, [cartaoExistente]);
 
-  const contasBancarias = useMemo(() => carteiras.filter((w) => w.tipo !== 'Crédito'), [carteiras]);
+  // "Dinheiro" não tem cartão.
+  const contasBancarias = useMemo(
+    () => carteiras.filter((w) => w.tipo !== 'Crédito' && w.tipo !== 'Dinheiro'), [carteiras]);
   const nomeDaConta = (id: string): string | null => contasBancarias.find((c) => c.id === id)?.nome ?? null;
 
   function escolherConta(id: string) {
@@ -281,10 +283,10 @@ export default function AdicionarCartaoModal({ phone, cartaoExistente, onClose, 
                 <OpcaoOrigem
                   ativa={!contaId}
                   onClick={() => escolherConta('')}
-                  cor="hsl(var(--muted-foreground))"
+                  cor="#475569"
                   marca={<Store size={16} aria-hidden />}
-                  titulo="Loja ou outro banco"
-                  detalhe="Renner, Havan, banco sem conta aqui"
+                  titulo="Loja ou outro"
+                  detalhe="Renner, Havan ou banco sem conta aqui"
                 />
                 {contasBancarias.map((c) => {
                   const logo = bancoLogo(c.nome);

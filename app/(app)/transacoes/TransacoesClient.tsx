@@ -2027,7 +2027,7 @@ function StatCard({
       <div className="relative">
         <div className="flex items-center justify-between mb-3">
           <p className="text-[10px] uppercase tracking-widest font-bold text-muted-foreground">{label}</p>
-          <div className="w-7 h-7 rounded-lg flex items-center justify-center"
+          <div className="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 ml-2"
                style={{ background: `hsl(${colorHue} 80% 55% / 0.12)` }}>
             <Icon size={13} style={{ color: `hsl(${colorHue} 65% 50%)` }} />
           </div>
