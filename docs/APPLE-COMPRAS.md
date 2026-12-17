@@ -34,6 +34,13 @@ edição leva até 1 h pra chegar ao sandbox. Próximo passo: chamado no suporte
 Apple (texto entregue ao dono). Não enviar a versão com a lista vazia: o revisor
 veria "Indisponível no momento" no lugar do preço.
 
+Conferido no site em 17/12 (logado): acordo, banco e impostos **ativos**; categoria de
+impostos vazia na API é normal (a tela assume "Software da App Store"). A pista é do
+lado da Apple: o dado interno `iapRefData` do app traz `isSubscriptionEligible: false`
+e, em `iapTypes`, nenhum tipo autorrenovável (campo não documentado). Chamado em
+developer.apple.com/contact → Configuração do app → **Disponibilidade e valores**
+(aceita e-mail e telefone).
+
 Histórico: **TRAVADO em 25/11/2026 pelo CNPJ.** A Apple exige CNPJ no Formulário fiscal
 do Brasil e, sem ele, o StoreKit devolve as assinaturas vazias ("a App Store não
 devolveu nenhum plano", conferido no TestFlight). O build **1.1.0 (5)** saiu com
