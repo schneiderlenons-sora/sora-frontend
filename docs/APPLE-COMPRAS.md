@@ -24,6 +24,16 @@ fases 3 e 4). Falta: build no Codemagic → TestFlight → ver os preços e comp
 sandbox → só então enviar, com as 6 assinaturas, capturas novas (2.3.3), notas e
 textos da aba Widgets atualizados.
 
+**17/12/2026 (~24 h depois): nada mudou** — as 6 em `MISSING_METADATA` e o app sem
+preço. Conferido também no modelo novo da API (localizações dentro de
+`/v1/subscriptions/{id}/versions` e `/v1/subscriptionGroups/{id}/versions`): tudo
+preenchido. Regravar os MESMOS valores (nome do grupo; nome, disponibilidade e preço
+da Premium mensal) não mudou o estado. A TN3186 (lista oficial pra lista vazia no
+sandbox) só deixa acordo, banco e impostos por rever, que exigem login no site. A
+edição leva até 1 h pra chegar ao sandbox. Próximo passo: chamado no suporte da
+Apple (texto entregue ao dono). Não enviar a versão com a lista vazia: o revisor
+veria "Indisponível no momento" no lugar do preço.
+
 Histórico: **TRAVADO em 25/11/2026 pelo CNPJ.** A Apple exige CNPJ no Formulário fiscal
 do Brasil e, sem ele, o StoreKit devolve as assinaturas vazias ("a App Store não
 devolveu nenhum plano", conferido no TestFlight). O build **1.1.0 (5)** saiu com
