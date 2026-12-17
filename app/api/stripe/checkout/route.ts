@@ -6,6 +6,7 @@ import { linhaComDireito } from '@/lib/play-billing';
 import { linhaComDireitoApple } from '@/lib/apple-billing';
 import { afiliadoElegivel, atribuir } from '@/lib/afiliados';
 import { COOKIE_AFILIADO } from '@/lib/afiliados-regras';
+import { dadosDoAnuncio } from '@/lib/dados-anuncio';
 
 // Checkout de ASSINATURA (planos mensais/anuais). O vitalício é pago via
 // Mercado Pago (checkout transparente) — ver app/api/mercadopago/*.
@@ -84,12 +85,7 @@ export async function POST(req: NextRequest) {
     //
     // É o mesmo padrão que o checkout do vitalício (MP) já usa há tempos
     // (app/api/mercadopago/process); a assinatura é que tinha ficado para trás.
-    const fbMeta = {
-      fbp:   req.cookies.get('_fbp')?.value || '',
-      fbc:   req.cookies.get('_fbc')?.value || '',
-      fb_ip: (req.headers.get('x-forwarded-for') || '').split(',')[0].trim(),
-      fb_ua: (req.headers.get('user-agent') || '').slice(0, 256),
-    };
+    const fbMeta = dadosDoAnuncio(req);
 
     const dados = {
       customer: customerId,

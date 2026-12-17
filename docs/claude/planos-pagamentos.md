@@ -60,6 +60,35 @@ lugar de outra. Ao devolver, **cancelar a assinatura também**.
 
 ---
 
+### Quem para de pagar perde o quê (17/12/2026)
+
+Auditado: 35 contas com plano do site, todas com assinatura em dia no Stripe; as
+que cancelaram ou tiveram o cartão recusado estavam `inativo`. Cada porta:
+
+| Porta | Quem fecha |
+|---|---|
+| Plano no banco | Webhook (Stripe/Play/Apple), no dia. Cartão recusado na renovação (`past_due`) → `inativo` na hora; o Stripe segue tentando e, se passar, volta sozinho |
+| Painel | `PaywallRedirect` manda pra /planos |
+| WhatsApp | trava 3.5 do `webhook.js`. Desde 17/12 também não responde pendente antigo, venda nem duplicada (rodavam antes da trava) |
+| Banco (Open Finance) | JOB do excedente: avisa e desliga em 72 h. ⚠️ Nesse prazo o banco segue importando: lançamento novo de conta `inativo` é isso, não é a pessoa usando |
+| Avisos automáticos | `avisosLigados` (backend). ⚠️ Antes ninguém fechava: 9 contas sem plano recebiam o resumo da manhã todo dia |
+| Plano com data vencida | JOB 2V (`services/vencimentoPlano.js`), 2 dias de folga. Pega webhook que falhou e acesso dado por N dias no /admin. Mais de 8 de uma vez = não corta e grita no log |
+
+`semAcesso(user)` (`config/planos.js`) é a régua. ⚠️ Vitalício nunca entra.
+Eval: `eval:acesso-sem-plano` (backend).
+
+### "O Facebook registrou venda e o Stripe não"
+
+O vitalício é cobrado no **Mercado Pago** e manda o MESMO evento `Purchase` que a
+assinatura: o Gerenciador de Anúncios não separa os dois. Conferir pelo VALOR e
+por `users.vitalicio_em` / `vitalicio_valor` (caso de 17/12: R$ 77,60 = vitalício
+com 20% de desconto). A Utmify também escuta o Stripe e recebe as conexões extras
+(R$ 6 / R$ 60), que aqui não viram Purchase.
+⚠️ O checkout do cadastro (`embedded-session`) não mandava `fbp`/`fbc`/IP no
+Purchase até 17/12; agora os dois usam `lib/dados-anuncio.ts` (`eval:dados-anuncio`).
+
+---
+
 ## Vitalício (pagamento único) + Mercado Pago + landings /oferta e /kit
 
 **Vitalício = paga UMA vez, acesso pra sempre** (sem mensalidade). Paralelo à assinatura Stripe. Dois tiers + upgrade:

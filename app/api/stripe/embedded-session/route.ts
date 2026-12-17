@@ -3,6 +3,7 @@ import type Stripe from 'stripe';
 import { stripe, PRICE_IDS, type PlanoId, type Intervalo } from '@/lib/stripe';
 import { createSupabaseServer } from '@/lib/supabase-server';
 import { supabaseAdmin } from '@/lib/supabase-admin';
+import { dadosDoAnuncio } from '@/lib/dados-anuncio';
 
 // Cria uma Checkout Session no modo EMBEDDED (formulário dentro da própria
 // página, sem redirect). Retorna o client_secret pro <EmbeddedCheckout/>.
@@ -58,7 +59,7 @@ export async function POST(req: NextRequest) {
       // seguimos pro onboarding depois que o webhook ativa o plano.
       redirect_on_completion: 'never',
       allow_promotion_codes: true,
-      metadata: { supabase_user_id: user.id, plano, intervalo },
+      metadata: { supabase_user_id: user.id, plano, intervalo, ...dadosDoAnuncio(req) },
       subscription_data: { metadata: { supabase_user_id: user.id, plano, intervalo } },
     } as unknown as Stripe.Checkout.SessionCreateParams;
 
