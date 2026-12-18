@@ -1,56 +1,62 @@
-// Decks de DEMONSTRAÇÃO do Sora Wrapped (dados de exemplo p/ validar o design).
-// Depois ligamos aos endpoints reais de agregação.
-import { THEMES, type WrappedDeck } from './themes';
+// Dados de EXEMPLO do Wrapped, no formato que a API devolve
+// (sora-backend/src/routes/wrapped.js). Usados pela página /wrapped-demo, que
+// só existe fora da produção, pra conferir o design sem login.
 
-export const deckFinanceDemo: WrappedDeck = {
-  marca: 'Sora · Finance',
-  periodoLabel: 'Maio 2026',
-  accent: '#61D17B',
-  slides: [
-    { tipo: 'cover', theme: THEMES.ink, kicker: 'Seu maio com a Sora', titulo: 'Maio', sub: 'foi assim.', selo: 'Finance Wrapped', emoji: '💸' },
-    { tipo: 'numero', theme: THEMES.sora, label: 'Você movimentou', valor: 14820, prefixo: 'R$ ', sub: 'em 137 lançamentos ao longo do mês inteiro.', delta: 12, emoji: '🌀' },
-    { tipo: 'numero', theme: THEMES.acid, label: 'E ainda sobrou', valor: 2340, prefixo: 'R$ ', sub: 'no fim do mês. Isso é dinheiro trabalhando pra você.', delta: 34, emoji: '🤑' },
-    { tipo: 'ranking', theme: THEMES.violet, label: 'Pra onde seu dinheiro foi', itens: [
-      { nome: 'iFood', valorTexto: 'R$ 980', pct: 100, cor: '#ea1d2c', emoji: '🍔' },
-      { nome: 'Mercado', valorTexto: 'R$ 720', pct: 74, cor: '#22c55e', emoji: '🛒' },
-      { nome: 'Uber', valorTexto: 'R$ 410', pct: 42, cor: '#111', emoji: '🚗' },
-      { nome: 'Shein', valorTexto: 'R$ 260', pct: 27, cor: '#f472b6', emoji: '🛍️' },
-    ] },
-    { tipo: 'frase', theme: THEMES.sunset, antes: 'seu vilão favorito foi o', destaque: 'iFood', depois: 'de novo, né 🍔', sub: 'R$ 980 no mês — dava pra 12 idas ao cinema. Sem julgamentos (mentira).' },
-    { tipo: 'numero', theme: THEMES.cyber, label: 'Seu maior gasto único', valor: 1200, prefixo: 'R$ ', sub: 'no dia 5 — “aluguel”. A vida adulta cobrando o pedágio.', emoji: '🏠' },
-    { tipo: 'persona', theme: THEMES.cotton, label: 'Seu perfil do mês', emoji: '🦅', nome: 'Águia Econômica', sub: 'Você gastou menos que em 78% dos seus meses. Voando alto e leve.' },
-    { tipo: 'streak', theme: THEMES.magma, label: 'Dias registrando', valor: 28, sufixo: 'dias', sub: 'Quase o mês inteiro anotado. Controle nível Sora. 🔥' },
-    { tipo: 'final', theme: THEMES.ink, titulo: 'Esse foi o\nseu Maio.', sub: 'Mostra pra todo mundo que você tá no controle da grana.', handle: '@forsora', resumo: [
-      { label: 'Movimentado', valor: 'R$ 14,8k' },
-      { label: 'Economizou', valor: 'R$ 2,3k' },
-      { label: 'Top categoria', valor: 'iFood 🍔' },
-      { label: 'Dias seguidos', valor: '28 🔥' },
-    ] },
+function diasAtivos(ano: number, mes: number, pular: number[]): string[] {
+  const n = new Date(ano, mes, 0).getDate();
+  const out: string[] = [];
+  for (let d = 1; d <= n; d++) if (!pular.includes(d)) out.push(`${ano}-${String(mes).padStart(2, '0')}-${String(d).padStart(2, '0')}`);
+  return out;
+}
+
+const ritmoMes = [120, 40, 0, 310, 1230, 85, 60, 140, 0, 95, 220, 75, 410, 30, 0, 180, 90, 260, 45, 120, 380, 60, 0, 150, 210, 95, 70, 330, 40, 120]
+  .map((total, i) => ({ rotulo: String(i + 1), total }));
+
+export const financasMes = {
+  disponivel: true, periodo: '2026-11', periodo_label: 'Novembro 2026', anual: false,
+  inicio: '2026-11-01', fim: '2026-12-01',
+  ritmo: ritmoMes, dia_mais_caro: { rotulo: '5', total: 1230, indice: 4, data: '2026-11-05' },
+  dia_semana: { dia: 'sexta-feira', indice: 5, total: 1840, pct: 31 },
+  favorito: { categoria: 'iFood', vezes: 23, total: 980 },
+  dias_ativos: diasAtivos(2026, 11, [3, 9, 15, 23]),
+  maior_sequencia: 8,
+  movimentado: 14820, receitas: 8580, gastos: 6240, economia: 2340,
+  n_lancamentos: 137, dias_registrando: 26, delta_movimentado_pct: 12,
+  top_categorias: [
+    { categoria: 'Moradia', total: 1800, pct: 29 },
+    { categoria: 'iFood', total: 980, pct: 16 },
+    { categoria: 'Mercado', total: 720, pct: 12 },
+    { categoria: 'Transporte', total: 410, pct: 7 },
   ],
+  vilao: { categoria: 'Moradia', total: 1800, pct: 29 },
+  maior_gasto: { valor: 1800, categoria: 'Aluguel', data: '2026-11-05' },
 };
 
-export const deckGrowDemo: WrappedDeck = {
-  marca: 'Sora · Grow',
-  periodoLabel: 'Maio 2026',
-  accent: '#7c3aed',
-  slides: [
-    { tipo: 'cover', theme: THEMES.ink, kicker: 'Seu maio de evolução', titulo: 'Maio', sub: 'você cresceu.', selo: 'Grow Wrapped', emoji: '🌱' },
-    { tipo: 'numero', theme: THEMES.violet, label: 'Hábitos concluídos', valor: 142, sub: 'checks no mês. Cada um te deixou 1% melhor que ontem.', emoji: '✅' },
-    { tipo: 'streak', theme: THEMES.magma, label: 'Sua maior sequência', valor: 23, sufixo: 'dias', sub: '23 dias seguidos sem furar. Você é uma máquina. 🔥' },
-    { tipo: 'numero', theme: THEMES.cyber, label: 'Tarefas finalizadas', valor: 67, sub: 'coisas que saíram da sua cabeça e viraram feito.', emoji: '📋' },
-    { tipo: 'ranking', theme: THEMES.sora, label: 'Seus hábitos campeões', itens: [
-      { nome: 'Beber água', valorTexto: '30x', pct: 100, cor: '#38bdf8', emoji: '💧' },
-      { nome: 'Ler', valorTexto: '26x', pct: 87, cor: '#f59e0b', emoji: '📖' },
-      { nome: 'Academia', valorTexto: '22x', pct: 73, cor: '#ef4444', emoji: '🏋️' },
-      { nome: 'Meditar', valorTexto: '18x', pct: 60, cor: '#a855f7', emoji: '🧘' },
-    ] },
-    { tipo: 'frase', theme: THEMES.ocean, antes: 'seu humor médio foi', destaque: '4,3 de 5', depois: 'um mês feliz 🙂', sub: 'Maio te tratou bem. Que junho seja ainda melhor.' },
-    { tipo: 'persona', theme: THEMES.cotton, label: 'Seu perfil Grow', emoji: '🧱', nome: 'Construtor de Hábitos', sub: 'Consistência é seu superpoder. Você aparece todo santo dia.' },
-    { tipo: 'final', theme: THEMES.ink, titulo: 'Esse foi o\nseu Maio.', sub: 'Mostra pra galera que você tá evoluindo de verdade.', handle: '@forsora', resumo: [
-      { label: 'Hábitos', valor: '142 ✅' },
-      { label: 'Maior streak', valor: '23 dias 🔥' },
-      { label: 'Tarefas', valor: '67' },
-      { label: 'Humor', valor: '4,3/5 🙂' },
-    ] },
+export const financasAno = {
+  ...financasMes,
+  periodo: '2026', periodo_label: '2026', anual: true, inicio: '2026-01-01', fim: '2027-01-01',
+  ritmo: [5200, 4800, 6100, 5400, 7900, 5100, 4700, 5600, 6300, 5800, 6240, 2100].map((total, i) => ({ rotulo: ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'][i], total })),
+  dia_mais_caro: { rotulo: 'mai', total: 7900, indice: 4 },
+  dias_ativos: Array.from({ length: 352 }, (_, i) => i).filter((i) => i % 9 !== 4).map((i) => {
+    const d = new Date(Date.UTC(2026, 0, 1 + i)); return d.toISOString().slice(0, 10);
+  }),
+  maior_sequencia: 41,
+  movimentado: 168400, receitas: 98000, gastos: 70400, economia: 27600, n_lancamentos: 1640, delta_movimentado_pct: null,
+};
+
+export const growMes = {
+  disponivel: true, periodo: '2026-11', periodo_label: 'Novembro 2026', anual: false,
+  inicio: '2026-11-01', fim: '2026-12-01',
+  habitos_concluidos: 84, maior_streak: 12, tarefas_concluidas: 37, humor_medio: 4.2,
+  top_habitos: [
+    { nome: 'Beber água', icone: '💧', total: 29, pct: 100 },
+    { nome: 'Academia', icone: '🏋️', total: 18, pct: 62 },
+    { nome: 'Ler 10 páginas', icone: '📚', total: 15, pct: 52 },
+    { nome: 'Meditar', icone: '🧘', total: 9, pct: 31 },
   ],
+  dias_ativos: diasAtivos(2026, 11, [6, 7, 19]),
+  estudo: { minutos: 1260, sessoes: 24, aulas: 11 },
+  treino: { vezes: 18, minutos: 1080, favorito: 'Musculação' },
+  metas_concluidas: [{ titulo: 'Ler 2 livros', icone: '📚' }, { titulo: 'Correr 5 km', icone: '🏃' }],
+  emocao_top: { nome: 'Alegria', vezes: 9 },
 };

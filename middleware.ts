@@ -52,6 +52,9 @@ function ehPublica(pathname: string): boolean {
   // se o link abrir no navegador, app/lancar/[acao] redireciona. Sem login,
   // como o próprio widget.
   if (pathname.startsWith('/lancar/')) return true;
+  // Vitrine do Wrapped com dados de exemplo: só fora da produção (lá a página
+  // dá 404), pra conferir o design sem login.
+  if (process.env.NODE_ENV !== 'production' && pathname === '/wrapped-demo') return true;
   return ROTAS_PUBLICAS.includes(pathname);
 }
 

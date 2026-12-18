@@ -1,0 +1,80 @@
+/* ─────────────────────────────────────────────────────────────────────────
+   Sora Wrapped — movimento (dez/2026).
+
+   Regra de ouro: o estilo BASE de tudo é o estado FINAL. As entradas são
+   animações com `both` que partem de um estado escondido. Assim, para gerar a
+   imagem do story basta desligar as animações (`.wr-congelado`) e o slide
+   aparece pronto, sem nada pela metade.
+
+   Só transform, opacity e clip-path: nada que force layout a cada quadro.
+   ───────────────────────────────────────────────────────────────────────── */
+
+.wr-root {
+  container-type: size;
+  font-family: var(--wr-display), ui-sans-serif, system-ui, sans-serif;
+  font-optical-sizing: auto;
+  -webkit-font-smoothing: antialiased;
+}
+.wr-serif {
+  font-family: var(--wr-serif), Georgia, 'Times New Roman', serif;
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+.wr-num { font-variant-numeric: tabular-nums lining-nums; }
+
+/* ── Entradas ─────────────────────────────────────────────────────────── */
+.wr-sobe   { animation: wr-sobe 760ms cubic-bezier(0.2, 0.9, 0.2, 1) both; animation-delay: var(--d, 0ms); }
+.wr-linha  { display: block; overflow: hidden; padding-bottom: 0.06em; margin-bottom: -0.06em; }
+.wr-linha > span { display: block; animation: wr-linha 880ms cubic-bezier(0.16, 1, 0.3, 1) both; animation-delay: var(--d, 0ms); }
+.wr-letra  { display: inline-block; animation: wr-letra 900ms cubic-bezier(0.16, 1, 0.3, 1) both; animation-delay: var(--d, 0ms); }
+.wr-pop    { animation: wr-pop 620ms cubic-bezier(0.34, 1.56, 0.64, 1) both; animation-delay: var(--d, 0ms); }
+.wr-cresce { animation: wr-cresce 1100ms cubic-bezier(0.16, 1, 0.3, 1) both; animation-delay: var(--d, 0ms); }
+.wr-barra  { transform-origin: 50% 100%; animation: wr-barra 700ms cubic-bezier(0.16, 1, 0.3, 1) both; animation-delay: var(--d, 0ms); }
+.wr-largura{ transform-origin: 0 50%; animation: wr-largura 900ms cubic-bezier(0.16, 1, 0.3, 1) both; animation-delay: var(--d, 0ms); }
+.wr-ponto  { animation: wr-ponto 420ms cubic-bezier(0.34, 1.56, 0.64, 1) both; animation-delay: var(--d, 0ms); }
+.wr-desliza{ animation: wr-desliza 1000ms cubic-bezier(0.16, 1, 0.3, 1) both; animation-delay: var(--d, 0ms); }
+
+/* ── Contínuas ────────────────────────────────────────────────────────── */
+.wr-gira      { animation: wr-gira 38s linear infinite; }
+.wr-gira-rev  { animation: wr-gira 52s linear infinite reverse; }
+.wr-flutua    { animation: wr-flutua 5s ease-in-out infinite; }
+.wr-orbita    { animation: wr-gira 9s linear infinite; }
+.wr-holo      { animation: wr-holo 5.5s ease-in-out infinite; }
+.wr-pulsa     { animation: wr-pulsa 2.6s ease-in-out infinite; }
+
+/* ── Player ───────────────────────────────────────────────────────────── */
+.wr-progresso { transform-origin: 0 50%; animation: wr-largura-linear var(--dur, 6500ms) linear both; }
+.wr-pausado .wr-progresso { animation-play-state: paused; }
+.wr-wipe { animation: wr-wipe 720ms cubic-bezier(0.7, 0, 0.2, 1) both; }
+
+/* Captura do story: tudo no estado final. */
+.wr-congelado, .wr-congelado * { animation: none !important; transition: none !important; }
+
+@keyframes wr-sobe    { from { opacity: 0; transform: translate3d(0, 1.4em, 0); } }
+@keyframes wr-linha   { from { transform: translate3d(0, 108%, 0) rotate(3deg); } }
+@keyframes wr-letra   { from { opacity: 0; transform: translate3d(0, 0.7em, 0) rotate(8deg) scale(0.9); } }
+@keyframes wr-pop     { from { opacity: 0; transform: scale(0.4); } }
+@keyframes wr-cresce  { from { transform: scale(0); } }
+@keyframes wr-barra   { from { transform: scaleY(0); } }
+@keyframes wr-largura { from { transform: scaleX(0); } }
+@keyframes wr-largura-linear { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes wr-ponto   { from { opacity: 0.18; transform: scale(0.3); } }
+@keyframes wr-desliza { from { transform: translate3d(110%, 0, 0); } }
+@keyframes wr-gira    { to { transform: rotate(360deg); } }
+@keyframes wr-flutua  { 50% { transform: translate3d(0, -4%, 0) rotate(-3deg); } }
+@keyframes wr-holo    { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+@keyframes wr-pulsa   { 50% { transform: scale(1.06); } }
+@keyframes wr-wipe {
+  from { clip-path: circle(0% at var(--x, 50%) var(--y, 50%)); }
+  to   { clip-path: circle(150% at var(--x, 50%) var(--y, 50%)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wr-gira, .wr-gira-rev, .wr-flutua, .wr-orbita, .wr-holo, .wr-pulsa { animation: none; }
+  .wr-sobe, .wr-linha > span, .wr-letra, .wr-pop, .wr-cresce, .wr-barra, .wr-largura, .wr-ponto, .wr-desliza {
+    animation-name: wr-aparece; animation-duration: 300ms;
+  }
+  .wr-wipe { animation-name: wr-aparece; animation-duration: 250ms; }
+}
+@keyframes wr-aparece { from { opacity: 0; } }

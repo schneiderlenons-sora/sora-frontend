@@ -1,106 +1,72 @@
 // ─────────────────────────────────────────────────────────────────────────
-// Sora Wrapped — sistema de temas (duotone vibrante, estilo Spotify Wrapped).
-// Cada slide pega um tema: gradiente saturado + cor de texto + acento + blobs.
-// Pensado pra ser ousado e "postável" — não corporativo.
+// Sora Wrapped — temas (dez/2026, redesenho).
+//
+// Cada slide é um CAMPO DE COR CHAPADO (duotone de cartaz) + uma forma
+// geométrica grande que se mexe. Nada de degradê de três cores: a cor sólida
+// lê melhor no story e cada slide fica com cara própria.
+//
+//   bg    fundo
+//   ink   texto (sempre ≥ 4,5:1 sobre o bg)
+//   dim   texto secundário (ink com transparência)
+//   pop   a cor das formas e dos destaques
+//   dark  fundo escuro? (decide grão e sombras)
 // ─────────────────────────────────────────────────────────────────────────
 
 export type WrappedTheme = {
   id: string;
-  gradient: string;   // fundo principal do slide
-  fg: string;         // cor do texto (alto contraste)
-  dim: string;        // texto secundário
-  accent: string;     // destaques / números
-  blobs: [string, string, string]; // manchas orgânicas que derivam
-  dark: boolean;      // true = fundo escuro (texto claro)
+  bg: string;
+  ink: string;
+  dim: string;
+  pop: string;
+  /** Segunda cor das formas (contorno, sombra de cor). */
+  pop2: string;
+  dark: boolean;
 };
 
 const t = (o: WrappedTheme) => o;
 
-export const THEMES: Record<string, WrappedTheme> = {
-  // Verde Sora — assinatura
-  sora: t({
-    id: 'sora',
-    gradient: 'linear-gradient(155deg, #03110a 0%, #0a5e33 48%, #61D17B 105%)',
-    fg: '#ffffff', dim: 'rgba(255,255,255,0.62)', accent: '#a7f3c0',
-    blobs: ['#61D17B', '#0a5e33', '#16a34a'], dark: true,
-  }),
-  // Violeta → magenta
-  violet: t({
-    id: 'violet',
-    gradient: 'linear-gradient(155deg, #160726 0%, #6d28d9 52%, #d946ef 110%)',
-    fg: '#ffffff', dim: 'rgba(255,255,255,0.6)', accent: '#f0abfc',
-    blobs: ['#a855f7', '#6d28d9', '#d946ef'], dark: true,
-  }),
-  // Sunset coral → âmbar
-  sunset: t({
-    id: 'sunset',
-    gradient: 'linear-gradient(155deg, #240611 0%, #e11d48 46%, #fb923c 112%)',
-    fg: '#ffffff', dim: 'rgba(255,255,255,0.62)', accent: '#fed7aa',
-    blobs: ['#fb7185', '#e11d48', '#fb923c'], dark: true,
-  }),
-  // Cyber ciano
-  cyber: t({
-    id: 'cyber',
-    gradient: 'linear-gradient(155deg, #04111c 0%, #0e7490 50%, #22d3ee 112%)',
-    fg: '#ffffff', dim: 'rgba(255,255,255,0.6)', accent: '#a5f3fc',
-    blobs: ['#22d3ee', '#0e7490', '#38bdf8'], dark: true,
-  }),
-  // Deep sea — tie-in da baleia
-  ocean: t({
-    id: 'ocean',
-    gradient: 'linear-gradient(155deg, #020a14 0%, #0c4a6e 50%, #38bdf8 115%)',
-    fg: '#ffffff', dim: 'rgba(255,255,255,0.6)', accent: '#bae6fd',
-    blobs: ['#38bdf8', '#0c4a6e', '#0ea5e9'], dark: true,
-  }),
-  // Magma vermelho → laranja
-  magma: t({
-    id: 'magma',
-    gradient: 'linear-gradient(155deg, #190404 0%, #b91c1c 48%, #f59e0b 115%)',
-    fg: '#ffffff', dim: 'rgba(255,255,255,0.62)', accent: '#fde68a',
-    blobs: ['#ef4444', '#b91c1c', '#f59e0b'], dark: true,
-  }),
-  // Cotton candy rosa
-  cotton: t({
-    id: 'cotton',
-    gradient: 'linear-gradient(155deg, #230617 0%, #db2777 50%, #fb7185 115%)',
-    fg: '#ffffff', dim: 'rgba(255,255,255,0.62)', accent: '#fecdd3',
-    blobs: ['#f472b6', '#db2777', '#fb7185'], dark: true,
-  }),
-  // Acid lime — fundo CLARO (texto escuro)
-  acid: t({
-    id: 'acid',
-    gradient: 'linear-gradient(155deg, #ecfccb 0%, #a3e635 46%, #22c55e 120%)',
-    fg: '#0a2e16', dim: 'rgba(10,46,22,0.6)', accent: '#14532d',
-    blobs: ['#bef264', '#22c55e', '#84cc16'], dark: false,
-  }),
-  // Ink — capa / final (quase preto com neon)
-  ink: t({
-    id: 'ink',
-    gradient: 'radial-gradient(120% 90% at 50% 0%, #10231a 0%, #060a08 55%, #000000 100%)',
-    fg: '#ffffff', dim: 'rgba(255,255,255,0.55)', accent: '#61D17B',
-    blobs: ['#61D17B', '#0a5e33', '#22d3ee'], dark: true,
-  }),
+export const THEMES = {
+  // ── Finanças (verde Sora + parceiros quentes) ──
+  jade:      t({ id: 'jade',      bg: '#0B3B24', ink: '#F1FFF5', dim: 'rgba(241,255,245,0.66)', pop: '#61D17B', pop2: '#C8F560', dark: true }),
+  lima:      t({ id: 'lima',      bg: '#C8F560', ink: '#0B2414', dim: 'rgba(11,36,20,0.66)',    pop: '#0B3B24', pop2: '#61D17B', dark: false }),
+  ameixa:    t({ id: 'ameixa',    bg: '#2A0E3D', ink: '#F7EEFF', dim: 'rgba(247,238,255,0.64)', pop: '#C79BFF', pop2: '#FF8FC8', dark: true }),
+  tangerina: t({ id: 'tangerina', bg: '#FF6B35', ink: '#1C0A02', dim: 'rgba(28,10,2,0.66)',     pop: '#FFE3D3', pop2: '#2A0E3D', dark: false }),
+  eletrico:  t({ id: 'eletrico',  bg: '#1238FF', ink: '#F2F5FF', dim: 'rgba(242,245,255,0.68)', pop: '#9FF0FF', pop2: '#C8F560', dark: true }),
+  chiclete:  t({ id: 'chiclete',  bg: '#FF8FC8', ink: '#2B0718', dim: 'rgba(43,7,24,0.66)',     pop: '#2B0718', pop2: '#FFE3D3', dark: false }),
+  noite:     t({ id: 'noite',     bg: '#071A10', ink: '#F1FFF5', dim: 'rgba(241,255,245,0.6)',  pop: '#61D17B', pop2: '#C8F560', dark: true }),
+  // ── Grow (violeta da casa + parceiros) ──
+  violeta:   t({ id: 'violeta',   bg: '#3B0F8C', ink: '#F4EEFF', dim: 'rgba(244,238,255,0.66)', pop: '#D9C8FF', pop2: '#FF8FC8', dark: true }),
+  lavanda:   t({ id: 'lavanda',   bg: '#D9C8FF', ink: '#250A5C', dim: 'rgba(37,10,92,0.66)',    pop: '#6D28D9', pop2: '#FF6B35', dark: false }),
+  coral:     t({ id: 'coral',     bg: '#FF7A59', ink: '#2A0A00', dim: 'rgba(42,10,0,0.66)',     pop: '#FFE0D6', pop2: '#3B0F8C', dark: false }),
+  menta:     t({ id: 'menta',     bg: '#9EF0C4', ink: '#062A17', dim: 'rgba(6,42,23,0.66)',     pop: '#0E7A45', pop2: '#3B0F8C', dark: false }),
+  meianoite: t({ id: 'meianoite', bg: '#140733', ink: '#F4EEFF', dim: 'rgba(244,238,255,0.6)',  pop: '#B794FF', pop2: '#FF8FC8', dark: true }),
 };
 
-export const themeList = Object.values(THEMES);
-
 // ─── Modelo de slide ────────────────────────────────────────────────────
-// `art`: URL de PNG transparente (ex.: baleias dos posts) — se presente, vira
-// o personagem-herói do slide no lugar da baleia vetorial ambiente.
-export type SlideBase = { theme: WrappedTheme; kicker?: string; art?: string };
+export type SlideBase = {
+  theme: WrappedTheme;
+  /** Quanto o slide fica na tela no autoplay (ms). Padrão: 6500. */
+  duracao?: number;
+};
+
+export type ItemRanking = { nome: string; valorTexto: string; pct: number; emoji?: string };
 
 export type Slide =
-  | (SlideBase & { tipo: 'cover'; titulo: string; sub: string; selo: string; emoji?: string })
-  | (SlideBase & { tipo: 'numero'; label: string; valor: number; prefixo?: string; sufixo?: string; sub?: string; delta?: number | null; emoji?: string })
+  | (SlideBase & { tipo: 'cover'; kicker: string; titulo: string; sub: string; selo: string })
+  | (SlideBase & { tipo: 'numero'; label: string; valor: number; dinheiro?: boolean; sufixo?: string; sub?: string; delta?: number | null; emoji?: string })
   | (SlideBase & { tipo: 'frase'; antes?: string; destaque: string; depois?: string; sub?: string; emoji?: string })
-  | (SlideBase & { tipo: 'ranking'; label: string; itens: { nome: string; valorTexto: string; pct: number; cor?: string; emoji?: string }[] })
-  | (SlideBase & { tipo: 'persona'; label: string; nome: string; sub: string; emoji: string })
-  | (SlideBase & { tipo: 'streak'; label: string; valor: number; sufixo: string; sub: string })
-  | (SlideBase & { tipo: 'final'; titulo: string; sub: string; handle: string; resumo: { label: string; valor: string }[] });
+  | (SlideBase & { tipo: 'ranking'; label: string; itens: ItemRanking[] })
+  | (SlideBase & { tipo: 'ritmo'; label: string; serie: { rotulo: string; total: number }[]; picoIndice: number | null; picoTexto?: string; sub?: string })
+  | (SlideBase & { tipo: 'calendario'; label: string; valor: number; sufixo: string; sub: string; inicio: string; fim: string; ativos: string[]; anual: boolean })
+  | (SlideBase & { tipo: 'lista'; label: string; titulo: string; itens: { emoji: string; texto: string }[]; sub?: string })
+  | (SlideBase & { tipo: 'persona'; label: string; nome: string; sub: string; emoji: string; tracos: string[] })
+  | (SlideBase & { tipo: 'final'; titulo: string; sub: string; persona?: { emoji: string; nome: string }; resumo: { label: string; valor: string }[] });
 
 export type WrappedDeck = {
-  marca: string;        // "Sora · Finance" | "Sora · Grow"
-  periodoLabel: string; // "Maio 2026" | "2026"
-  accent: string;       // cor da marca (verde Sora etc.)
+  marca: string;        // "Finanças" | "Grow"
+  produto: 'financas' | 'grow';
+  periodoLabel: string; // "Novembro 2026" | "2026"
+  /** Moeda base do grupo (Finanças). Ausente = real. */
+  moeda?: string | null;
   slides: Slide[];
 };
