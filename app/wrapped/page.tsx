@@ -87,15 +87,15 @@ export default function WrappedHome() {
             const sel = o.id === op.id;
             return (
               <button key={o.id} role="tab" aria-selected={sel} onClick={() => setEscolha(o.id)}
-                className="h-11 px-5 rounded-full text-[15px] font-bold transition-colors"
+                className="h-11 px-4 sm:px-5 rounded-full text-[15px] font-bold transition-colors"
                 style={{ fontFamily: 'var(--wr-display)', background: sel ? '#C8F560' : 'rgba(255,255,255,0.07)', color: sel ? '#0B2414' : 'rgba(255,255,255,0.75)', border: sel ? '1px solid #C8F560' : '1px solid rgba(255,255,255,0.12)' }}>
-                {o.anual ? `O ano de ${o.rotulo}` : o.rotulo}
+                {o.rotulo}
               </button>
             );
           })}
         </div>
 
-        <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-4">
           <CartaoWrapped titulo="Finanças" frase="o seu dinheiro" tema={THEMES.jade} logo="/sora-icon-rounded.png"
             rotulo={op.rotulo} stats={fin} onClick={() => abrir('finance')} />
           <CartaoWrapped titulo="Grow" frase="a sua evolução" tema={THEMES.violeta} logo="/icon-soragrow.png"
@@ -119,13 +119,14 @@ function CartaoWrapped({ titulo, frase, tema, logo, rotulo, stats, onClick }:
   const disponivel = !!stats?.disponivel;
   const faltamDias = stats?.faltam?.dias ?? 0;
   const faltamDados = stats?.faltam?.lancamentos ?? stats?.faltam?.atividade ?? 0;
-  const msg = faltamDias > 0 ? `Libera em ${faltamDias} ${faltamDias === 1 ? 'dia' : 'dias'}`
-    : faltamDados > 0 ? 'Ainda falta registro nesse período' : 'Sem dados nesse período';
-  const tamanho = rotulo.length > 8 ? 'text-[56px] sm:text-[58px]' : 'text-[68px] sm:text-[72px]';
+  const msg = faltamDias > 0 ? `Em ${faltamDias} ${faltamDias === 1 ? 'dia' : 'dias'}`
+    : faltamDados > 0 ? 'Falta registro' : 'Sem dados';
+  // Tudo em cqw: o card tem ~170px no celular (dois lado a lado) e ~380px no computador.
+  const tamanho = `${Math.min(24, 84 / (Array.from(rotulo).length * 0.68)).toFixed(2)}cqw`;
 
   return (
     <button onClick={disponivel ? onClick : undefined} disabled={!disponivel} aria-label={disponivel ? `Assistir o Wrapped de ${titulo}` : `Wrapped de ${titulo}: ${msg}`}
-      className={`group relative aspect-[4/5] rounded-[28px] overflow-hidden text-left transition-transform duration-300 ${disponivel ? 'hover:-translate-y-1 active:scale-[0.98] cursor-pointer' : 'cursor-default'}`}
+      className={`group relative aspect-[3/4] rounded-[24px] sm:rounded-[28px] overflow-hidden text-left transition-transform duration-300 ${disponivel ? 'hover:-translate-y-1 active:scale-[0.98] cursor-pointer' : 'cursor-default'}`}
       style={{ background: tema.bg, color: tema.ink, fontFamily: 'var(--wr-display)', containerType: 'inline-size' } as React.CSSProperties}>
       <div aria-hidden className="absolute rounded-full transition-transform duration-700 group-hover:scale-105"
         style={{ width: '88%', aspectRatio: '1', right: '-26%', top: '-18%', background: tema.pop }} />
@@ -136,24 +137,25 @@ function CartaoWrapped({ titulo, frase, tema, logo, rotulo, stats, onClick }:
 
       {!disponivel && !carregando && <div className="absolute inset-0" style={{ background: `${tema.bg}b3` }} />}
 
-      <div className="relative h-full flex flex-col justify-end p-6">
-        <p className="wr-serif text-[24px] leading-none" style={{ color: tema.pop2 }}>{frase}</p>
-        <h2 className={`${tamanho} font-extrabold leading-[0.85] tracking-[-0.05em] mt-1`}>{rotulo}</h2>
-        <div className="mt-5 flex items-center justify-between gap-3">
-          <span className="text-[15px] font-bold" style={{ color: tema.dim }}>Wrapped de {titulo}</span>
+      <div className="relative h-full flex flex-col justify-end" style={{ padding: '8cqw' }}>
+        <p className="wr-serif leading-none" style={{ fontSize: '10.5cqw', color: tema.pop2 }}>{frase}</p>
+        <h2 className="font-extrabold whitespace-nowrap" style={{ fontSize: tamanho, lineHeight: 0.9, letterSpacing: '-0.05em', marginTop: '2cqw' }}>{rotulo}</h2>
+        <div className="flex items-center justify-between" style={{ marginTop: '5cqw', gap: '3cqw' }}>
+          <span className="font-bold leading-tight" style={{ fontSize: '7cqw', color: tema.dim }}>Wrapped de<br />{titulo}</span>
           {carregando ? (
-            <span className="h-11 w-11 rounded-full animate-pulse" style={{ background: `${tema.ink}26` }} />
+            <span className="rounded-full animate-pulse flex-shrink-0" style={{ width: 'max(44px, 22cqw)', aspectRatio: '1', background: `${tema.ink}26` }} />
           ) : disponivel ? (
-            <span className="h-12 w-12 rounded-full flex items-center justify-center transition-transform group-hover:scale-110"
-              style={{ background: tema.ink, color: tema.bg }}>
-              <Play size={20} className="ml-0.5" fill="currentColor" />
+            <span className="rounded-full flex items-center justify-center flex-shrink-0 transition-transform group-hover:scale-110"
+              style={{ width: 'max(44px, 22cqw)', aspectRatio: '1', background: tema.ink, color: tema.bg }}>
+              <Play size={18} className="ml-0.5" fill="currentColor" />
             </span>
-          ) : (
-            <span className="inline-flex items-center gap-1.5 text-[13px] font-bold px-3 h-9 rounded-full" style={{ background: `${tema.ink}1f` }}>
-              {faltamDias > 0 ? <Hourglass size={14} /> : <Lock size={14} />} {msg}
-            </span>
-          )}
+          ) : null}
         </div>
+        {!carregando && !disponivel && (
+          <span className="inline-flex items-center self-start font-bold rounded-full" style={{ marginTop: '4cqw', gap: '2cqw', fontSize: '6cqw', padding: '2cqw 4cqw', background: `${tema.ink}1f` }}>
+            {faltamDias > 0 ? <Hourglass size={13} /> : <Lock size={13} />} {msg}
+          </span>
+        )}
       </div>
     </button>
   );

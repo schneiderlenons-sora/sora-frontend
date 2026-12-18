@@ -85,6 +85,9 @@ export default function InstallPwa({ children }: { children?: React.ReactNode })
 
     const rotasFora = ['/', '/login', '/signup', '/vincular-whatsapp'];
     if (rotasFora.includes(pathname || '') || pathname?.startsWith('/onboarding')) return;
+    // O Wrapped é uma história em tela cheia, com música: o aviso abria por
+    // cima no meio dela (30 s depois de entrar) e tampava os slides.
+    if (pathname?.startsWith('/wrapped') || pathname?.startsWith('/negocios/wrapped')) return;
 
     const flag = localStorage.getItem(STORAGE_KEY);
     if (flag === 'dismissed' || flag === 'installed') return;

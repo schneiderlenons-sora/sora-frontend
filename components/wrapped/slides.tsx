@@ -196,7 +196,7 @@ function Capa({ s, deck }: { s: S<'cover'>; deck: WrappedDeck }) {
   return (
     <div>
       <Legenda d={150} cor={th.dim}>{s.kicker}</Legenda>
-      <h1 className="wr-num" style={{ fontSize: caber(s.titulo, 30, 88, 0.62), fontWeight: 800, letterSpacing: '-0.055em', lineHeight: 0.86, marginTop: '1.5cqh' }}>
+      <h1 className="wr-num whitespace-nowrap" style={{ fontSize: caber(s.titulo, 30, 88, 0.7), fontWeight: 800, letterSpacing: '-0.055em', lineHeight: 0.86, marginTop: '1.5cqh' }}>
         <Letras texto={s.titulo} d={280} passo={55} />
       </h1>
       <Legenda d={820} cor={th.pop2} tamanho={11}>{s.sub}</Legenda>
@@ -244,7 +244,7 @@ function Frase({ s }: { s: S<'frase'> }) {
   return (
     <div>
       {s.antes && <Legenda d={120}>{s.antes}</Legenda>}
-      <h2 style={{ fontSize: caber(maior, 24, 88, 0.6), fontWeight: 800, letterSpacing: '-0.05em', lineHeight: 0.88, margin: '1.4cqh 0' }}>
+      <h2 style={{ fontSize: caber(maior, 24, 88, 0.66), fontWeight: 800, letterSpacing: '-0.05em', lineHeight: 0.88, margin: '1.4cqh 0' }}>
         {palavras.map((p, i) => <Linha key={i} d={300 + i * 120}>{p}</Linha>)}
       </h2>
       {s.depois && <Legenda d={700}>{s.depois}</Legenda>}
@@ -390,7 +390,7 @@ function Lista({ s }: { s: S<'lista'> }) {
   return (
     <div>
       <Legenda d={100}>{s.label}</Legenda>
-      <h2 style={{ fontSize: caber(s.titulo, 13, 88, 0.56), fontWeight: 800, letterSpacing: '-0.045em', lineHeight: 0.92, marginTop: '1.4cqh' }}>
+      <h2 style={{ fontSize: caber(s.titulo, 13, 88, 0.62), fontWeight: 800, letterSpacing: '-0.045em', lineHeight: 0.92, marginTop: '1.4cqh' }}>
         <Linha d={250}>{s.titulo}</Linha>
       </h2>
       <ul style={{ marginTop: '3.4cqh', display: 'flex', flexDirection: 'column', gap: '1.8cqh' }}>
@@ -449,7 +449,7 @@ function Final({ s, deck }: { s: S<'final'>; deck: WrappedDeck }) {
         </span>
       </Sobe>
       <div className="flex-1" />
-      <h2 className="wr-num" style={{ fontSize: caber(s.titulo, 26, 88, 0.62), fontWeight: 800, letterSpacing: '-0.055em', lineHeight: 0.86 }}>
+      <h2 className="wr-num whitespace-nowrap" style={{ fontSize: caber(s.titulo, 26, 88, 0.7), fontWeight: 800, letterSpacing: '-0.055em', lineHeight: 0.86 }}>
         <Letras texto={s.titulo} d={200} passo={45} />
       </h2>
       <Legenda d={650} tamanho={7.4}>{s.sub}</Legenda>
