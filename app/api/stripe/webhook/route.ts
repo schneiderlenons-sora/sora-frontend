@@ -183,6 +183,23 @@ async function handleCheckoutCompleted(session: Stripe.Checkout.Session) {
   // 100% dos eventos (a Sora vende plano, não SKU de catálogo; um slug
   // estável do nome do plano funciona igual a um SKU pros dois pixels).
   const contentId = slugify(nomePlano);
+  const userDataCAPI = {
+    em: session.customer_details?.email || undefined,
+    // Cookies do navegador do comprador, guardados no metadata lá no
+    // checkout — é o que liga a venda ao clique do anúncio. Só o e-mail
+    // deixava a qualidade da correspondência baixa.
+    fbp: session.metadata?.fbp || undefined,
+    fbc: session.metadata?.fbc || undefined,
+    client_ip_address: session.metadata?.fb_ip || undefined,
+    client_user_agent: session.metadata?.fb_ua || undefined,
+    external_id: session.metadata?.supabase_user_id || undefined,
+  };
+  const customDataCAPI = {
+    value: amount,
+    currency: session.currency?.toUpperCase() || 'BRL',
+    content_name: nomePlano,
+    content_ids: [contentId],
+  };
   sendCAPIEvent({
     event_name: 'Purchase',
     // ⚠️ event_id DETERMINÍSTICO. Sem ele o Meta não tem como desduplicar:
@@ -192,23 +209,22 @@ async function handleCheckoutCompleted(session: Stripe.Checkout.Session) {
     // webhook do Mercado Pago já usa.
     event_id: `stripe_${session.id}`,
     event_source_url: `https://forsora.com/planos?success=1`,
-    user_data: {
-      em: session.customer_details?.email || undefined,
-      // Cookies do navegador do comprador, guardados no metadata lá no
-      // checkout — é o que liga a venda ao clique do anúncio. Só o e-mail
-      // deixava a qualidade da correspondência baixa.
-      fbp: session.metadata?.fbp || undefined,
-      fbc: session.metadata?.fbc || undefined,
-      client_ip_address: session.metadata?.fb_ip || undefined,
-      client_user_agent: session.metadata?.fb_ua || undefined,
-      external_id: session.metadata?.supabase_user_id || undefined,
-    },
-    custom_data: {
-      value: amount,
-      currency: session.currency?.toUpperCase() || 'BRL',
-      content_name: nomePlano,
-      content_ids: [contentId],
-    },
+    user_data: userDataCAPI,
+    custom_data: customDataCAPI,
+  }).catch(() => {}); // non-blocking
+
+  // Subscribe: SÓ assinatura passa por aqui (o vitalício é Mercado Pago, e o
+  // checkout em modo `payment` nem chega neste handler). É o evento pelo qual
+  // a campanha de recorrência otimiza: otimizando por Purchase, a Meta achava
+  // comprador de vitalício (7 das 16 compras das campanhas de recorrência,
+  // 18/11–16/12/2026). O Purchase continua, pra não perder o histórico.
+  // Valor = o que foi cobrado (no anual, o ano inteiro).
+  sendCAPIEvent({
+    event_name: 'Subscribe',
+    event_id: `stripe_sub_${session.id}`,
+    event_source_url: `https://forsora.com/planos?success=1`,
+    user_data: userDataCAPI,
+    custom_data: customDataCAPI,
   }).catch(() => {}); // non-blocking
 
   // Events API do TikTok: mesmo Purchase server-side, espelhando o CAPI acima

@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Check, Sparkles, ShieldCheck, Zap, Crown, Flame } from 'lucide-react';
 import { PLANOS_DISPLAY } from '@/lib/planos-display';
@@ -20,6 +20,15 @@ const ICONES = { premium: Sparkles, platinum: Crown } as const;
 export default function Pricing({ vitalicio = true, esperaLista = false, resumo }: { vitalicio?: boolean; esperaLista?: boolean; resumo?: number }) {
   const [verTudo, setVerTudo] = useState(false);
   const [anual, setAnual] = useState(false); // mensal por padrão
+  // `?ciclo=anual` no link (anúncio de recorrência, dez/2026) abre no anual: o
+  // mensal perde 62% na 1ª mensalidade e o anual paga o anúncio de uma vez.
+  // Lido depois de montar (e não no useState) pra o HTML do servidor, que não
+  // vê a URL, não divergir do cliente; useSearchParams obrigaria um Suspense
+  // em cada landing estática.
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (new URLSearchParams(window.location.search).get('ciclo') === 'anual') setAnual(true);
+  }, []);
   const locale = useLocale();
   const t = useTranslations('pricing');
   const precos = precosDoLocale(locale);

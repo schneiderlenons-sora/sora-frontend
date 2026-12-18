@@ -230,7 +230,14 @@ registra. Divisão automática (Stripe Connect) foi descartada por ora.
 
 **Env vars:** `NEXT_PUBLIC_FB_PIXEL_ID`, `FB_ACCESS_TOKEN`.
 
-**Eventos rastreados:** PageView, CompleteRegistration (signup), InitiateCheckout (clicar assinar), Purchase (webhook Stripe).
+**Eventos rastreados:** PageView, CompleteRegistration (signup), InitiateCheckout (clicar assinar), Purchase (webhook Stripe e Mercado Pago).
+
+**Subscribe (18/12/2026):** o webhook do Stripe manda, além do Purchase, um
+`Subscribe` (event_id `stripe_sub_<session>`, mesmo valor) em toda assinatura
+nova. ⚠️ A campanha de recorrência otimiza por **Subscribe**, não por Purchase:
+por Purchase a Meta achava comprador de vitalício (7 de 16 compras, nov–dez).
+O vitalício (Mercado Pago) só manda Purchase. Link de anúncio de recorrência
+usa `?ciclo=anual` (o bloco de preços das landings abre no anual).
 
 ---
 
