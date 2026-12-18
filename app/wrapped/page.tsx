@@ -98,7 +98,7 @@ export default function WrappedHome() {
         <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-4">
           <CartaoWrapped titulo="Finanças" frase="o seu dinheiro" tema={THEMES.jade} logo="/sora-icon-rounded.png"
             rotulo={op.rotulo} stats={fin} onClick={() => abrir('finance')} />
-          <CartaoWrapped titulo="Grow" frase="a sua evolução" tema={THEMES.violeta} logo="/icon-soragrow.png"
+          <CartaoWrapped titulo="Grow" frase="a sua evolução" tema={THEMES.violeta} logo="/sora-icon-rounded.png"
             rotulo={op.rotulo} stats={grow} onClick={() => abrir('grow')} />
         </div>
 

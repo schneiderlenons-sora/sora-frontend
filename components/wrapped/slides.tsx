@@ -17,7 +17,8 @@ import { SlideCtx, Sobe, Linha, Letras, Pop, Grao, Contador, TextoCircular, useS
 
 type S<T extends Slide['tipo']> = Extract<Slide, { tipo: T }>;
 
-const LOGO = { financas: '/sora-icon-rounded.png', grow: '/icon-soragrow.png' } as const;
+// O mesmo ícone nos dois: o app é um só (icon-soragrow.png é logotipo comprido, não ícone).
+const LOGO = { financas: '/sora-icon-rounded.png', grow: '/sora-icon-rounded.png' } as const;
 
 /** Tamanho (cqw) pra um texto caber numa largura, dado o "peso" médio da letra. */
 function caber(texto: string, max: number, largura = 86, fator = 0.6): string {
