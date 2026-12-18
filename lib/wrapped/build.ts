@@ -196,7 +196,7 @@ export function construirDeckGrow(d: DadosGrow): WrappedDeck {
       sub: d.metas_concluidas.length > 4 ? `e mais ${d.metas_concluidas.length - 4}.` : 'Do sonho pro feito.' });
   }
 
-  if (d.tarefas_concluidas > 0) {
+  if (d.tarefas_concluidas >= 5) { // "2 tarefas" num slide inteiro fica fraco
     slides.push({ tipo: 'numero', theme: THEMES.menta, label: 'tarefas riscadas da lista', valor: d.tarefas_concluidas,
       sub: 'Coisas que saíram da cabeça e viraram feito.' });
   }

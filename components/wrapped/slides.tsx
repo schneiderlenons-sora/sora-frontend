@@ -244,13 +244,16 @@ function Numero({ s, deck }: { s: S<'numero'>; deck: WrappedDeck }) {
 function Frase({ s }: { s: S<'frase'> }) {
   const th = s.theme;
   useSomAoEntrar(() => som().revelar(), 520);
-  const palavras = s.destaque.split(' ');
+  // Curto ("4,2 de 5", "quinta-feira") fica numa linha só; longo quebra uma
+  // palavra por linha, que é o que dá cara de cartaz.
+  const umaLinha = Array.from(s.destaque).length <= 12;
+  const palavras = umaLinha ? [s.destaque] : s.destaque.split(' ');
   const maior = palavras.reduce((a, b) => (b.length > a.length ? b : a), '');
   return (
     <div>
       {s.antes && <Legenda d={120}>{s.antes}</Legenda>}
       <h2 style={{ fontSize: caber(maior, 24, 88, 0.66), fontWeight: 800, letterSpacing: '-0.05em', lineHeight: 0.88, margin: '1.4cqh 0' }}>
-        {palavras.map((p, i) => <Linha key={i} d={300 + i * 120}>{p}</Linha>)}
+        {palavras.map((p, i) => <Linha key={i} d={300 + i * 120} className="whitespace-nowrap">{p}</Linha>)}
       </h2>
       {s.depois && <Legenda d={700}>{s.depois}</Legenda>}
       {s.sub && <Sub d={950} th={th}>{s.sub}</Sub>}
@@ -273,7 +276,7 @@ function Ranking({ s }: { s: S<'ranking'> }) {
             <li key={i}>
               <Sobe d={300 + i * 180} className="flex items-baseline" style={{ gap: '3cqw' }}>
                 <span className="wr-num" style={{ fontSize: topo ? '13cqw' : '8cqw', fontWeight: 800, lineHeight: 0.8, color: topo ? th.pop : th.dim, width: '11cqw', flexShrink: 0 }}>{i + 1}</span>
-                <span className="flex-1 min-w-0 truncate" style={{ fontSize: topo ? '7.6cqw' : '5.6cqw', fontWeight: 700, letterSpacing: '-0.02em' }}>
+                <span className="flex-1 min-w-0 truncate" style={{ fontSize: topo ? caber(`${it.emoji ? 'xx' : ''}${it.nome}`, 7.6, 56, 0.55) : '5.6cqw', fontWeight: 700, letterSpacing: '-0.02em' }}>
                   {it.emoji ? `${it.emoji} ` : ''}{it.nome}
                 </span>
                 <span className="wr-num flex-shrink-0" style={{ fontSize: topo ? '4.6cqw' : '4cqw', fontWeight: 700, color: th.dim }}>{it.valorTexto}</span>
