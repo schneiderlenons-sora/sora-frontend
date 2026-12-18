@@ -12,31 +12,36 @@
 //   mudo bem visível; a escolha fica salva no aparelho.
 // • Aba em segundo plano → o contexto é suspenso (o agendador do navegador fica
 //   lento lá e as notas sairiam amontoadas).
-// • `intensidade(0..1)` abre o filtro e liga a percussão conforme a história
-//   avança: a música "cresce" até o último slide.
+// • A trilha é animada desde o 1º slide (124 BPM, bumbo em todo tempo, palma,
+//   baixo no contratempo, arpejo e sidechain). `intensidade(0..1)` abre o
+//   filtro e engrossa o chimbal conforme a história avança: ela "cresce" até
+//   o último slide.
 // ─────────────────────────────────────────────────────────────────────────────
 
 const CHAVE = 'sora-wrapped-som';
 
 type Paleta = 'financas' | 'grow';
 
-// Progressões (MIDI). Finanças: luminosa, maior. Grow: mais sonhadora.
-const PROGRESSOES: Record<Paleta, number[][]> = {
+// Progressões (MIDI), um acorde por compasso, no clichê que mais anima:
+// I – V – vi – IV, com nona pra brilhar. `raiz` é a nota do baixo.
+type Acorde = { raiz: number; notas: number[] };
+const PROGRESSOES: Record<Paleta, Acorde[]> = {
   financas: [
-    [53, 57, 60, 64, 67], // Fmaj9
-    [57, 60, 64, 67],     // Am7
-    [50, 53, 57, 60, 64], // Dm9
-    [55, 59, 62, 65, 69], // G9
+    { raiz: 36, notas: [60, 64, 67, 74] }, // C add9
+    { raiz: 43, notas: [59, 62, 67, 69] }, // G
+    { raiz: 45, notas: [57, 60, 64, 71] }, // Am
+    { raiz: 41, notas: [57, 60, 65, 67] }, // F add9
   ],
   grow: [
-    [52, 55, 59, 62, 66], // Em9
-    [48, 52, 55, 59, 62], // Cmaj9
-    [55, 59, 62, 66],     // Gmaj7
-    [50, 54, 57, 61, 64], // Dmaj9
+    { raiz: 38, notas: [62, 66, 69, 76] }, // D add9
+    { raiz: 45, notas: [61, 64, 69, 71] }, // A
+    { raiz: 47, notas: [59, 62, 66, 73] }, // Bm
+    { raiz: 43, notas: [59, 62, 67, 69] }, // G
   ],
 };
 
-const BPM = 96;
+// 124 BPM, batida "quatro no chão" (house/pop): animado sem cansar.
+const BPM = 124;
 const SEMICOLCHEIA = 60 / BPM / 4;
 const hz = (midi: number) => 440 * Math.pow(2, (midi - 69) / 12);
 
@@ -45,6 +50,8 @@ class SomWrapped {
   private master!: GainNode;
   private musica!: GainNode;
   private filtro!: BiquadFilterNode;
+  /** Harmonia (pad, baixo, arpejo): "respira" a cada bumbo (sidechain). */
+  private harm!: GainNode;
   private efeitos!: GainNode;
   private eco!: DelayNode;
   private ruido: AudioBuffer | null = null;
@@ -105,9 +112,11 @@ class SomWrapped {
     this.musica.gain.value = 0;
     this.filtro = ctx.createBiquadFilter();
     this.filtro.type = 'lowpass';
-    this.filtro.frequency.value = 900;
+    this.filtro.frequency.value = 2400;
     this.filtro.Q.value = 0.7;
     this.musica.connect(this.filtro).connect(this.master);
+    this.harm = ctx.createGain();
+    this.harm.connect(this.musica);
 
     this.efeitos = ctx.createGain();
     this.efeitos.gain.value = 0.55;
@@ -119,7 +128,7 @@ class SomWrapped {
     const fb = ctx.createGain(); fb.gain.value = 0.32;
     const molhado = ctx.createGain(); molhado.gain.value = 0.35;
     this.eco.connect(fb).connect(this.eco);
-    this.eco.connect(molhado).connect(this.filtro);
+    this.eco.connect(molhado).connect(this.harm);
 
     const n = ctx.sampleRate;
     this.ruido = ctx.createBuffer(1, n, n);
@@ -138,7 +147,7 @@ class SomWrapped {
     const t = this.ctx.currentTime;
     this.musica.gain.cancelScheduledValues(t);
     this.musica.gain.setValueAtTime(0, t);
-    this.musica.gain.linearRampToValueAtTime(0.5, t + 2.5);
+    this.musica.gain.linearRampToValueAtTime(0.6, t + 0.8);
     this.timer = setInterval(() => this.agendar(), 40);
   }
 
@@ -154,7 +163,7 @@ class SomWrapped {
   intensidade(n: number) {
     this.nivel = Math.max(0, Math.min(1, n));
     if (!this.ctx) return;
-    this.filtro.frequency.setTargetAtTime(900 + this.nivel * 3600, this.ctx.currentTime, 0.6);
+    this.filtro.frequency.setTargetAtTime(2400 + this.nivel * 7000, this.ctx.currentTime, 0.5);
   }
 
   private agendar() {
@@ -163,91 +172,133 @@ class SomWrapped {
     while (this.proxima < ctx.currentTime + 0.2) {
       this.tocarPasso(this.passo, this.proxima);
       this.proxima += SEMICOLCHEIA;
-      this.passo = (this.passo + 1) % 128; // 8 compassos: 4 acordes × 2
+      this.passo = (this.passo + 1) % 64; // 4 compassos, um acorde em cada
     }
   }
 
   private tocarPasso(passo: number, t: number) {
-    const prog = PROGRESSOES[this.paleta];
-    const acorde = prog[Math.floor(passo / 32) % prog.length];
-    const noCompasso = passo % 16;
+    const acorde = PROGRESSOES[this.paleta][Math.floor(passo / 16) % 4];
+    const p = passo % 16;
+    const n = this.nivel;
 
-    // Pad: a cada troca de acorde.
-    if (passo % 32 === 0) for (const nota of acorde) this.pad(hz(nota), t, SEMICOLCHEIA * 32);
-    // Baixo: tempo 1 e 3.
-    if (noCompasso === 0 || noCompasso === 8) this.baixo(hz(acorde[0] - 12), t);
-    // Arpejo em colcheias, sobe e desce pelo acorde uma oitava acima.
-    if (passo % 2 === 0) {
-      const ordem = [0, 1, 2, 3, 4, 3, 2, 1];
-      const nota = acorde[ordem[(passo / 2) % ordem.length] % acorde.length] + 12;
-      this.pluck(hz(nota), t, 0.05 + this.nivel * 0.03);
-    }
-    // Percussão entra a partir de ~30% da história.
-    if (this.nivel > 0.28 && (noCompasso === 0 || noCompasso === 8)) this.bumbo(t);
-    if (this.nivel > 0.5 && noCompasso % 4 === 2) this.chimbal(t);
+    // Bateria: bumbo em todo tempo, palma no 2 e no 4, chimbal no contratempo.
+    if (p % 4 === 0) { this.bumbo(t); this.respirar(t); }
+    if (p === 4 || p === 12) this.palma(t);
+    if (p % 4 === 2) this.chimbal(t, 0.07, 0.05);
+    else if (n > 0.4 && p % 2 === 1) this.chimbal(t, 0.03, 0.03);      // semicolcheias depois do meio
+    if (n > 0.7 && p === 14) this.chimbal(t, 0.06, 0.22);              // chimbal aberto no fim
+
+    // Baixo no contratempo (o "pulo" do house) + nota de passagem.
+    if (p % 4 === 2) this.baixo(hz(acorde.raiz + (p === 14 && passo % 32 >= 16 ? 12 : 0)), t);
+    // Pad: acorde a cada compasso, cortado pelo sidechain.
+    if (p === 0) for (const nota of acorde.notas) this.pad(hz(nota), t, SEMICOLCHEIA * 16);
+    // Arpejo em semicolcheias, oitava acima, subindo e descendo.
+    const ordem = [0, 1, 2, 3, 2, 1, 2, 3];
+    const nota = acorde.notas[ordem[p % 8] % acorde.notas.length] + 12;
+    this.pluck(hz(nota), t, (p % 4 === 0 ? 0.05 : 0.032) + n * 0.02);
+  }
+
+  /** Sidechain: a harmonia abaixa no bumbo e volta (o "bombear" da música eletrônica). */
+  private respirar(t: number) {
+    const g = this.harm.gain;
+    g.cancelScheduledValues(t);
+    g.setValueAtTime(0.3, t);
+    g.linearRampToValueAtTime(1, t + SEMICOLCHEIA * 3);
   }
 
   private pad(f: number, t: number, dur: number) {
     const ctx = this.ctx!;
     const g = ctx.createGain();
     g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(0.028, t + 0.9);
-    g.gain.setValueAtTime(0.028, t + dur - 0.6);
-    g.gain.linearRampToValueAtTime(0, t + dur + 0.8);
-    g.connect(this.musica);
-    for (const det of [-7, 7]) {
+    g.gain.linearRampToValueAtTime(0.03, t + 0.04);
+    g.gain.setValueAtTime(0.03, t + dur - 0.05);
+    g.gain.linearRampToValueAtTime(0, t + dur + 0.15);
+    g.connect(this.harm);
+    for (const det of [-9, 9]) {
       const o = ctx.createOscillator();
       o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = det;
-      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1400;
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2600;
       o.connect(lp).connect(g);
-      o.start(t); o.stop(t + dur + 0.9);
+      o.start(t); o.stop(t + dur + 0.2);
     }
   }
 
   private pluck(f: number, t: number, vol: number) {
     const ctx = this.ctx!;
-    const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.value = f;
+    const o = ctx.createOscillator(); o.type = 'square'; o.frequency.value = f;
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(5200, t);
+    lp.frequency.exponentialRampToValueAtTime(900, t + 0.14);
     const g = ctx.createGain();
     g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(vol, t + 0.008);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
-    o.connect(g); g.connect(this.musica); g.connect(this.eco);
-    o.start(t); o.stop(t + 0.5);
+    g.gain.linearRampToValueAtTime(vol, t + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
+    o.connect(lp).connect(g); g.connect(this.harm); g.connect(this.eco);
+    o.start(t); o.stop(t + 0.22);
   }
 
   private baixo(f: number, t: number) {
     const ctx = this.ctx!;
-    const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = f;
+    const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f;
+    const sub = ctx.createOscillator(); sub.type = 'sine'; sub.frequency.value = f;
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 6;
+    lp.frequency.setValueAtTime(1400, t);
+    lp.frequency.exponentialRampToValueAtTime(220, t + 0.16);
     const g = ctx.createGain();
     g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(0.16, t + 0.02);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + SEMICOLCHEIA * 7);
-    o.connect(g).connect(this.musica);
-    o.start(t); o.stop(t + SEMICOLCHEIA * 8);
+    g.gain.linearRampToValueAtTime(0.13, t + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + SEMICOLCHEIA * 1.9);
+    o.connect(lp).connect(g); sub.connect(g); g.connect(this.harm);
+    o.start(t); sub.start(t); o.stop(t + SEMICOLCHEIA * 2); sub.stop(t + SEMICOLCHEIA * 2);
   }
 
   private bumbo(t: number) {
     const ctx = this.ctx!;
     const o = ctx.createOscillator(); o.type = 'sine';
-    o.frequency.setValueAtTime(130, t);
-    o.frequency.exponentialRampToValueAtTime(42, t + 0.14);
+    o.frequency.setValueAtTime(160, t);
+    o.frequency.exponentialRampToValueAtTime(45, t + 0.11);
     const g = ctx.createGain();
-    g.gain.setValueAtTime(0.32, t);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.3);
+    g.gain.setValueAtTime(0.5, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.34);
     o.connect(g).connect(this.musica);
-    o.start(t); o.stop(t + 0.32);
+    o.start(t); o.stop(t + 0.36);
+    // estalo do ataque (o "punch")
+    if (this.ruido) {
+      const s = ctx.createBufferSource(); s.buffer = this.ruido;
+      const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 3000;
+      const gc = ctx.createGain();
+      gc.gain.setValueAtTime(0.08, t);
+      gc.gain.exponentialRampToValueAtTime(0.0001, t + 0.012);
+      s.connect(hp).connect(gc).connect(this.musica);
+      s.start(t, Math.random() * 0.5, 0.02);
+    }
   }
 
-  private chimbal(t: number) {
+  private palma(t: number) {
+    if (!this.ruido) return;
+    const ctx = this.ctx!;
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1500; bp.Q.value = 0.9;
+    const g = ctx.createGain();
+    // três estalos rápidos + cauda: soa como palmas, não como ruído
+    g.gain.setValueAtTime(0, t);
+    [0, 0.011, 0.022].forEach((d) => { g.gain.setValueAtTime(0.16, t + d); g.gain.exponentialRampToValueAtTime(0.03, t + d + 0.009); });
+    g.gain.setValueAtTime(0.13, t + 0.033);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
+    const s = ctx.createBufferSource(); s.buffer = this.ruido;
+    s.connect(bp).connect(g).connect(this.musica);
+    s.start(t, Math.random() * 0.5, 0.22);
+  }
+
+  private chimbal(t: number, vol: number, dur: number) {
     if (!this.ruido) return;
     const ctx = this.ctx!;
     const s = ctx.createBufferSource(); s.buffer = this.ruido;
-    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 8000;
+    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 7500;
     const g = ctx.createGain();
-    g.gain.setValueAtTime(0.05, t);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     s.connect(hp).connect(g).connect(this.musica);
-    s.start(t, Math.random() * 0.5, 0.06);
+    s.start(t, Math.random() * 0.5, dur + 0.02);
   }
 
   // ─── Efeitos ───────────────────────────────────────────────────────────────
