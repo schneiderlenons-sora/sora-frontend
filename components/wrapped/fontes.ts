@@ -8,7 +8,7 @@ import { Bricolage_Grotesque, Instrument_Serif } from 'next/font/google';
 
 export const display = Bricolage_Grotesque({
   subsets: ['latin'],
-  weight: ['500', '700', '800'],
+  // variável: um arquivo só serve 500, 700 e 800
   variable: '--wr-display',
   display: 'swap',
 });
@@ -16,7 +16,7 @@ export const display = Bricolage_Grotesque({
 export const serif = Instrument_Serif({
   subsets: ['latin'],
   weight: '400',
-  style: ['italic', 'normal'],
+  style: 'italic', // só o itálico é usado (.wr-serif)
   variable: '--wr-serif',
   display: 'swap',
 });
