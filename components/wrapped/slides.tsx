@@ -43,6 +43,10 @@ export function SlideView({ slide, deck, congelado = false, ativo = true, export
         style={{ background: th.bg, color: th.ink }}>
         <Formas slide={slide} />
         <Grao opacidade={th.dark ? 0.16 : 0.24} />
+        {/* Faixa na cor do fundo no topo: a forma grande passa por trás das
+            barras, dos botões e da marca sem esconder nada (mesma cor = some). */}
+        <div aria-hidden className="absolute inset-x-0 top-0 pointer-events-none"
+          style={{ height: exportar ? '20cqh' : '17cqh', background: `linear-gradient(180deg, ${th.bg} 0%, ${th.bg}e6 45%, ${th.bg}00 100%)` }} />
 
         <div className="relative h-full flex flex-col"
           style={{ padding: exportar ? '12cqh 7.5cqw 10cqh'
