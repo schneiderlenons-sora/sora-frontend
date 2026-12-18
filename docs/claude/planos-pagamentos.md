@@ -67,7 +67,7 @@ que cancelaram ou tiveram o cartão recusado estavam `inativo`. Cada porta:
 
 | Porta | Quem fecha |
 |---|---|
-| Plano no banco | Webhook (Stripe/Play/Apple), no dia. Cartão recusado na renovação (`past_due`) → `inativo` na hora; o Stripe segue tentando e, se passar, volta sozinho |
+| Plano no banco | Webhook (Stripe/Play/Apple), no dia. Cartão recusado na renovação (`past_due`) → `inativo` na hora; o Stripe segue tentando (9× em 14 dias) e, se passar, volta sozinho. Aviso no zap + botão de pagar: ver "Renovação recusada" |
 | Painel | `PaywallRedirect` manda pra /planos |
 | WhatsApp | trava 3.5 do `webhook.js`. Desde 17/12 também não responde pendente antigo, venda nem duplicada (rodavam antes da trava) |
 | Banco (Open Finance) | JOB do excedente: avisa e desliga em 72 h. ⚠️ Nesse prazo o banco segue importando: lançamento novo de conta `inativo` é isso, não é a pessoa usando |
@@ -324,6 +324,26 @@ direto pelo Supabase, então a tentação é fazer igual). `POST /api/plano-grat
 faz no servidor e **só anda de `inativo` para `gratis`**.
 
 ---
+
+## Renovação recusada: aviso e "pagar com outro cartão" (18/12/2026) — migration 231
+
+- O Stripe tenta a renovação **9× em 14 dias** e cancela (`payment_failed`). O
+  plano vira `inativo` já na 1ª recusa (regra mantida). Antes, ninguém avisava:
+  6 das assinaturas perdidas no 1º mês foram cartão recusado.
+- Webhook: `invoice.payment_failed` com `billing_reason = subscription_cycle` →
+  `handleRenovacaoRecusada`, que marca `users.cobranca_pendente_em` na 1ª e na
+  5ª tentativa (só o plano; conexão avulsa e Drive ficam de fora; vitalício
+  nunca). Plano em dia de novo → `limparCobrancaRecusada` zera a marca e a contagem.
+- ⚠️ A renovação recusada NÃO pode cair na recuperação de lead ("faça login e
+  assine" + SORA15): abriria uma 2ª assinatura com a antiga ainda cobrando.
+  `handlePagamentoFalhou` sai cedo se o cliente tem assinatura `past_due`/`unpaid`
+  (o `payment_intent.payment_failed` da renovação também chega lá).
+- Backend JOB 1Q (`processarCobrancasRecusadas`, a cada 15 min, 30 min de
+  folga): manda `lembretes_gerais` (no máx. 2 por recusa, `cobranca_avisos`),
+  marcando antes de enviar. Desliga com `AVISO_COBRANCA=0`.
+- /planos: `/api/stripe/cobranca-pendente` devolve a fatura aberta do Stripe e
+  a tela mostra "Pagar com outro cartão" (página da fatura do próprio Stripe;
+  pagou → webhook devolve o plano). Fora do app Android.
 
 ## Natal 2026: cupom NATALSORA e landing enfeitada (15/12/2026)
 

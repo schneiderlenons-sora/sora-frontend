@@ -59,9 +59,21 @@ export async function POST(req: NextRequest) {
       }
       // Pagamento recusado (ex.: assinatura nova que falhou por falta de fundos).
       // Marca o lead pra recuperação (o cron do backend manda o WhatsApp).
-      // Renovação de assinatura ATIVA também cai aqui, mas o handler só age se o
-      // usuário ainda estiver `inativo` — então não afeta quem já é cliente.
-      case 'invoice.payment_failed':
+      //
+      // ⚠️ RENOVAÇÃO recusada de quem já assina é outro caso: o plano vira
+      // `inativo` na 1ª recusa (ver updateUserFromSub) e o Stripe segue
+      // tentando 9× em 14 dias. Ela ganha aviso próprio ("pague com outro
+      // cartão"), nunca a recuperação de lead ("faça login e assine" + cupom),
+      // que abriria uma SEGUNDA assinatura com a antiga ainda cobrando.
+      case 'invoice.payment_failed': {
+        const inv = event.data.object as Stripe.Invoice;
+        if (inv.billing_reason === 'subscription_cycle') {
+          await handleRenovacaoRecusada(inv);
+          break;
+        }
+        await handlePagamentoFalhou(inv.customer as string | null, motivoDaFalha({}));
+        break;
+      }
       case 'payment_intent.payment_failed': {
         const obj = event.data.object as {
           customer?: string | null;
@@ -251,6 +263,53 @@ function motivoDaFalha(obj: {
   return cod ? `stripe:${cod}` : null;
 }
 
+// Renovação recusada (ver o case 'invoice.payment_failed'). Só MARCA: o cron do
+// backend (`processarCobrancasRecusadas`) manda o WhatsApp e limpa a marca.
+// Avisa na 1ª recusa e de novo na 5ª — o Stripe tenta 9× em 14 dias (medido
+// em 18/12/2026), e a 5ª cai perto do fim da 1ª semana. As outras tentativas
+// não avisam: seriam 9 mensagens sobre o mesmo cartão.
+const TENTATIVAS_QUE_AVISAM = new Set([1, 5]);
+
+async function handleRenovacaoRecusada(inv: Stripe.Invoice) {
+  if (!TENTATIVAS_QUE_AVISAM.has(inv.attempt_count)) return;
+  const ref = inv.parent?.subscription_details?.subscription;
+  const subId = typeof ref === 'string' ? ref : ref?.id;
+  if (!subId) return;
+
+  const sub = await stripe.subscriptions.retrieve(subId);
+  // Só o PLANO. Conexão avulsa e espaço do Drive têm regra própria e não
+  // tiram o acesso à Sora.
+  if (ehAddonConexao(sub) || ehAssinaturaDoDrive(sub)) return;
+
+  let userId = sub.metadata?.supabase_user_id || null;
+  if (!userId) {
+    const { data } = await supabaseAdmin.from('users').select('id')
+      .eq('stripe_customer_id', sub.customer as string).maybeSingle();
+    userId = data?.id ?? null;
+  }
+  if (!userId || await ehVitalicio(userId)) return;
+
+  const agora = new Date().toISOString();
+  const patch = inv.attempt_count === 1
+    ? { cobranca_pendente_em: agora, cobranca_avisos: 0 }   // recusa nova: conta do zero
+    : { cobranca_pendente_em: agora };
+  const { error } = await supabaseAdmin.from('users').update(patch).eq('id', userId);
+  // Só loga: devolver 500 faria o Stripe reenviar o evento por dias, e sem a
+  // migration 231 o erro seria o mesmo em todas as tentativas.
+  if (error) console.error('[stripe/webhook] renovação recusada (migration 231?):', error.message);
+}
+
+// Plano em dia de novo (pagou com outro cartão, ou o Stripe conseguiu numa
+// das tentativas): some o aviso pendente e a contagem volta a zero, pra uma
+// recusa futura avisar de novo. Tolerante: sem a migration 231 não faz nada.
+async function limparCobrancaRecusada(userId: string) {
+  const { error } = await supabaseAdmin.from('users')
+    .update({ cobranca_pendente_em: null, cobranca_avisos: 0 })
+    .eq('id', userId)
+    .or('cobranca_pendente_em.not.is.null,cobranca_avisos.gt.0');
+  if (error) console.error('[stripe/webhook] limpar cobrança recusada (migration 231?):', error.message);
+}
+
 // Pagamento recusado → marca o usuário pra recuperação (cron do backend envia
 // o WhatsApp). Só age em conta ainda `inativo` que nunca recebeu recuperação.
 // Tolerante: se a migration 047 não rodou, só loga (não derruba o webhook).
@@ -265,6 +324,14 @@ async function handlePagamentoFalhou(customerId: string | null, motivo: string |
 
     // Recupera só lead que ainda não pagou, tem WhatsApp e nunca foi recuperado.
     if (!user || user.plano !== 'inativo' || !user.phone || user.recuperacao_enviada_em) return;
+
+    // ⚠️ RENOVAÇÃO RECUSADA TAMBÉM CHEGA AQUI, pelo `payment_intent.payment_failed`
+    // (o PaymentIntent não diz de qual fatura veio). O assinante já está
+    // `inativo` nessa hora, e a recuperação de lead o mandaria assinar DE NOVO
+    // com a assinatura antiga ainda sendo cobrada. Tem assinatura pendente no
+    // Stripe = é renovação, e quem cuida é `handleRenovacaoRecusada`.
+    const subs = await stripe.subscriptions.list({ customer: customerId, status: 'all', limit: 20 });
+    if (subs.data.some((s) => s.status === 'past_due' || s.status === 'unpaid')) return;
 
     // ⚠️ O MOTIVO SÓ ERA GRAVADO NO FLUXO DO MERCADO PAGO. Aqui ficava só a
     // data, e o painel admin exibia "motivo não registrado (tentativa anterior
@@ -409,6 +476,7 @@ async function outraAssinaturaSustenta(userId: string, doEvento: Stripe.Subscrip
     }).eq('id', userId);
     if (e) throw new Error(`users: ${e.message}`);
     await marcarCancelada(userId, planoCancelado(subs));
+    await limparCobrancaRecusada(userId);
     return true;
   }
   if (manda) console.error(`[stripe/webhook] assinatura ${manda.id} com preço que não é de plano nenhum`);

@@ -27,6 +27,13 @@ contas e cartões, duplicado. Agora o step 5 abre com a escolha.
 - **Sem migration:** a escolha vive em `lib/of-intent.ts` (localStorage por
   `userId`, TTL 7 dias). É dica de NAVEGAÇÃO que morre no fim do wizard, não
   dado do usuário. Confere o `userId` pra PC compartilhado não herdar a escolha.
+- **Desde 18/12/2026 o banco vem MARCADO** pra quem o tem no plano (`temOF`),
+  com o selo "Incluso no seu plano". Motivo medido: assinante mensal que conectou
+  o banco saiu no 1º mês em 22% dos casos, quem não conectou em 67%, e só 9 de
+  63 conectavam com "à mão" marcado. O padrão é GRAVADO no localStorage (os
+  passos 6/7 e o `StepNav` leem de lá), e a escolha "à mão" também é gravada
+  (`vai: false`), senão quem voltou um passo seria remarcado. Vitalício sem
+  conexão paga continua começando à mão.
 - No fim do wizard o `StepNav` manda pra **`/open-finance?onboarding=1`** em vez
   do dashboard — foi o que a tela prometeu.
 - Estado derivado (`escolha ?? querOpenFinance(...)`), **não** `useEffect` +

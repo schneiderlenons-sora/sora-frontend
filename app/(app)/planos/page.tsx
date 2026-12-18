@@ -60,6 +60,21 @@ function PlanosContent() {
   const [erro, setErro]           = useState('');
   const [vagas, setVagas] = useState<{ vendidos: number; vagas: number; restantes: number } | null>(null);
 
+  // Renovação recusada: o Stripe ainda tenta cobrar a assinatura antiga por 14
+  // dias. O caminho certo é pagar ESSA fatura com outro cartão (o webhook
+  // devolve o plano); assinar de novo cobraria em dobro. Ver
+  // app/api/stripe/cobranca-pendente. Fora do app Android (venda só pela Play).
+  const [cobranca, setCobranca] = useState<{ url: string; valor: number; moeda: string; plano: string | null } | null>(null);
+  useEffect(() => {
+    if (!perfil || planoAtual !== 'inativo' || isVitalicio || ehAndroid) return;
+    let vivo = true;
+    fetch('/api/stripe/cobranca-pendente')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (vivo && d?.pendente?.url) setCobranca(d.pendente); })
+      .catch(() => {});
+    return () => { vivo = false; };
+  }, [perfil, planoAtual, isVitalicio, ehAndroid]);
+
   // Sem perfil ainda não se sabe o plano: nenhuma oferta nova pisca antes de
   // saber (a grade de assinaturas segue como sempre foi).
   // Assinatura pela Google Play (comprada no app): no SITE ela esconde a grade
@@ -278,6 +293,34 @@ function PlanosContent() {
                 </p>
               </div>
             </div>
+          </div>
+        )}
+
+        {/* Renovação recusada: pagar a fatura pendente, não assinar de novo */}
+        {cobranca && !success && (
+          <div className="flex flex-col sm:flex-row sm:items-center gap-4 p-5 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 animate-fade-in">
+            <div className="flex items-start gap-3 flex-1 min-w-0">
+              <CreditCard size={20} className="text-amber-600 dark:text-amber-400 flex-shrink-0 mt-0.5" />
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-amber-900 dark:text-amber-200">
+                  O cartão recusou a renovação do seu plano{cobranca.plano && PLANO_LABEL[cobranca.plano as Plano] ? ` ${PLANO_LABEL[cobranca.plano as Plano]}` : ''}
+                </p>
+                <p className="text-xs text-amber-800 dark:text-amber-300 mt-1 leading-relaxed">
+                  Pague a renovação de{' '}
+                  <strong className="tabular">
+                    {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: cobranca.moeda }).format(cobranca.valor)}
+                  </strong>{' '}
+                  com outro cartão e tudo volta como estava. Seus dados continuam guardados. Não precisa assinar de novo.
+                </p>
+              </div>
+            </div>
+            <a
+              href={cobranca.url}
+              className="inline-flex items-center justify-center gap-2 px-5 rounded-xl text-sm font-bold text-white bg-amber-600 hover:bg-amber-700 transition-colors flex-shrink-0"
+              style={{ minHeight: 44 }}
+            >
+              Pagar com outro cartão
+            </a>
           </div>
         )}
 

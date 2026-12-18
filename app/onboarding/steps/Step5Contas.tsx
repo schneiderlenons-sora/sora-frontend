@@ -8,7 +8,7 @@ import {
 import { useAuth } from '@/contexts/AuthContext';
 import { api } from '@/lib/api';
 import { podeVerOpenFinance } from '@/lib/open-finance-access';
-import { salvarIntencaoOF, querOpenFinance } from '@/lib/of-intent';
+import { salvarIntencaoOF, escolhaOFGuardada } from '@/lib/of-intent';
 import AdicionarCartaoModal, { bancoLogo } from '@/components/cartoes/AdicionarCartaoModal';
 import StepNav from '../components/StepNav';
 import { useDinheiro, useSimboloMoeda } from '@/lib/moeda-base';
@@ -46,8 +46,22 @@ export default function Step5Contas() {
   // usuário pode ter voltado um passo, e reescolher do zero seria irritante).
   // Derivado em vez de `useEffect` + setState: com efeito, o primeiro render
   // saía "manual" e piscava pra "Open Finance" quando o auth chegava.
+  //
+  // ⚠️ SEM ESCOLHA GUARDADA, O BANCO VEM MARCADO pra quem o tem no plano
+  // (`temOF`). Medido em 18/12/2026: dos assinantes mensais, quem conectou o
+  // banco saiu no 1º mês em 22% dos casos; quem não conectou, em 67%. E só 9
+  // de 63 conectavam, com "à mão" marcado por padrão. Continua opcional: o
+  // outro cartão está ao lado e a tela do banco tem "Prefiro cadastrar à mão".
+  // O vitalício sem conexão paga segue começando à mão: conectar custa.
   const [escolha, setEscolha] = useState<boolean | null>(null);
-  const viaOF = escolha ?? (podeEscolherOF && querOpenFinance(user?.id));
+  const guardada = escolhaOFGuardada(user?.id);
+  const viaOF = escolha ?? (podeEscolherOF && (guardada ?? temOF));
+
+  // O padrão precisa ficar GUARDADO: os passos 6 e 7 e o fim do onboarding
+  // (que leva pra aba Open Finance) leem a escolha do localStorage.
+  useEffect(() => {
+    if (temOF && user?.id && escolhaOFGuardada(user.id) === null) salvarIntencaoOF(user.id, true);
+  }, [temOF, user?.id]);
 
   const [wallets, setWallets]   = useState<any[]>([]);
   const [carregando, setCarreg] = useState(true);
@@ -121,7 +135,7 @@ export default function Step5Contas() {
             icone={Zap} cor={OF_COR}
             titulo="Conectar meu banco"
             desc="A Sora traz contas, cartões e lançamentos sozinha, pelo Open Finance."
-            selo="Mais rápido"
+            selo={temOF && !ehVitalicio ? 'Incluso no seu plano' : 'Mais rápido'}
           />
           <OpcaoInicio
             ativa={!viaOF} onClick={() => escolher(false)}

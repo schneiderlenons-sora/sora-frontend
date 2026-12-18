@@ -12,7 +12,9 @@
 const KEY = 'sora-of-onboarding';
 const TTL_MS = 7 * 24 * 3600 * 1000;   // 7 dias — onboarding abandonado expira
 
-type Registro = { userId: string; em: number };
+// `vai` = a escolha (conectar ou à mão). Registro antigo, sem o campo, era
+// sempre "vai conectar": só a escolha de conectar era gravada.
+type Registro = { userId: string; em: number; vai?: boolean };
 
 function ler(): Registro | null {
   if (typeof window === 'undefined') return null;
@@ -25,13 +27,25 @@ function ler(): Registro | null {
   } catch { return null; }
 }
 
-/** Marca (ou desmarca) que este usuário vai conectar o banco em vez de digitar. */
+/**
+ * Guarda a escolha deste usuário: conectar o banco (`true`) ou cadastrar à
+ * mão (`false`). A escolha "à mão" também fica guardada: o passo 5 marca o
+ * banco por padrão pra quem o tem no plano, e quem voltou um passo depois de
+ * escolher "à mão" não pode ser remarcado.
+ */
 export function salvarIntencaoOF(userId: string | undefined, vai: boolean) {
   if (typeof window === 'undefined' || !userId) return;
   try {
-    if (vai) window.localStorage.setItem(KEY, JSON.stringify({ userId, em: Date.now() }));
-    else window.localStorage.removeItem(KEY);
+    window.localStorage.setItem(KEY, JSON.stringify({ userId, em: Date.now(), vai }));
   } catch { /* modo privado / storage cheio */ }
+}
+
+/** A escolha guardada deste usuário, ou `null` se ele ainda não escolheu. */
+export function escolhaOFGuardada(userId: string | undefined): boolean | null {
+  if (!userId) return null;
+  const r = ler();
+  if (!r || r.userId !== userId) return null;
+  return r.vai !== false;
 }
 
 /**
@@ -42,8 +56,7 @@ export function salvarIntencaoOF(userId: string | undefined, vai: boolean) {
  */
 export function querOpenFinance(userId: string | undefined): boolean {
   if (!userId) return false;
-  const r = ler();
-  return !!r && r.userId === userId;
+  return escolhaOFGuardada(userId) === true;
 }
 
 /** Consumida ao fim do onboarding — a dica não sobrevive ao wizard. */
