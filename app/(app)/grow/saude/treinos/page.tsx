@@ -261,8 +261,9 @@ export default function TreinosPage() {
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between gap-2">
                       <p className="text-sm font-bold text-foreground truncate">{treino?.nome || r.treino_nome || 'Treino'}</p>
-                      <button onClick={() => deletar(r.id)} className="opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded hover:bg-red-50 dark:hover:bg-red-950/40">
-                        <Trash2 size={11} className="text-red-500" />
+                      <button onClick={() => deletar(r.id)} title="Excluir" aria-label="Excluir registro de treino"
+                              className="lg:opacity-0 lg:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity p-2.5 -my-2 -mr-1 lg:p-1 lg:m-0 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/40 flex-shrink-0">
+                        <Trash2 className="w-3.5 h-3.5 lg:w-[11px] lg:h-[11px] text-red-500" />
                       </button>
                     </div>
                     <div className="flex items-center gap-3 mt-1 text-[11px] text-muted-foreground tabular flex-wrap">

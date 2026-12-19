@@ -863,7 +863,7 @@ function WalletCard({
             <CheckCircle2 size={11} /> Padrão
           </span>
         ) : (
-          <span className="text-[11px] font-medium text-primary opacity-0 group-hover/btn:opacity-100 transition-opacity flex-shrink-0">
+          <span className="text-[11px] font-medium text-primary lg:opacity-0 lg:group-hover/btn:opacity-100 transition-opacity flex-shrink-0">
             Tornar padrão →
           </span>
         )}

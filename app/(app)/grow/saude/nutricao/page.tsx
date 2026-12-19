@@ -535,8 +535,9 @@ function CardRefeicao({ refeicao, mostrarData, onDelete }: any) {
             {mostrarData && <span className="text-[10px] text-muted-foreground font-normal ml-2">· {new Date(refeicao.data + 'T12:00:00').toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }).replace('.', '')}</span>}
             {refeicao.hora && <span className="text-[10px] text-muted-foreground font-normal ml-2">{fmtHora(refeicao.hora)}</span>}
           </p>
-          <button onClick={onDelete} className="opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded hover:bg-red-50 dark:hover:bg-red-950/40">
-            <Trash2 size={11} className="text-red-500" />
+          <button onClick={onDelete} title="Excluir" aria-label="Excluir refeição"
+                  className="lg:opacity-0 lg:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity p-2.5 -my-2 -mr-1 lg:p-1 lg:m-0 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/40 flex-shrink-0">
+            <Trash2 className="w-3.5 h-3.5 lg:w-[11px] lg:h-[11px] text-red-500" />
           </button>
         </div>
         <p className="text-[11px] text-muted-foreground truncate mt-0.5">

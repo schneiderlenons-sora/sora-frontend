@@ -189,7 +189,7 @@ export default function ConsultasPage() {
                       </div>
                       {c.local && <p className="text-[10px] text-muted-foreground mt-1 truncate"><MapPin size={9} className="inline mr-0.5" /> {c.local}</p>}
                     </div>
-                    <Pencil size={13} className="text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity self-center" />
+                    <Pencil size={13} className="text-muted-foreground lg:opacity-0 lg:group-hover:opacity-100 transition-opacity self-center flex-shrink-0" />
                   </div>
                 </button>
               );

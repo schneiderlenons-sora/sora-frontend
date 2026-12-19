@@ -335,7 +335,7 @@ function CardMeta({ meta, delay, onEditar, onExcluir, onAplicar, onResgatar, onA
 
         {/* Ações top-right */}
         <PermissaoGuard>
-          <div className="absolute top-3 right-3 flex gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
+          <div className="absolute top-3 right-3 flex gap-1.5 lg:opacity-0 lg:group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
             <button onClick={onEditar}
                     className="w-8 h-8 rounded-full bg-white/15 backdrop-blur-md hover:bg-white/25 flex items-center justify-center transition-colors"
                     title="Editar">

@@ -1000,3 +1000,10 @@ html[data-app-ios]:not([data-app-ios-vende]) .oculto-sem-venda-ios { display: no
   from { transform: scaleX(0); }
   to   { transform: scaleX(1); }
 }
+
+/* Tela de toque larga (iPad deitado passa de 1024px): o `lg:` esconde o botão
+   esperando um mouse que não existe, e ele nunca apareceria. Regra fora de
+   @layer de propósito: vence os utilitários do Tailwind. */
+@media (hover: none) {
+  [class~="lg:opacity-0"][class*="lg:group-hover"] { opacity: 1; }
+}

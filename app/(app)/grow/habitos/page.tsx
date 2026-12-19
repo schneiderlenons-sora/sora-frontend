@@ -465,8 +465,9 @@ function HabitoCard({ habito, feito, streak, un = 'd', prazo, onToggle, onEdit }
         </div>
 
         <button onClick={(e) => { e.stopPropagation(); onEdit(); }}
-                className="opacity-0 group-hover:opacity-100 p-1.5 rounded-lg hover:bg-muted transition-all">
-          <Pencil size={12} className="text-muted-foreground" />
+                title="Editar" aria-label={`Editar ${habito.nome}`}
+                className="lg:opacity-0 lg:group-hover:opacity-100 focus-visible:opacity-100 p-2.5 lg:p-1.5 rounded-lg hover:bg-muted active:bg-muted transition-all flex-shrink-0">
+          <Pencil className="w-3.5 h-3.5 lg:w-3 lg:h-3 text-muted-foreground" />
         </button>
       </div>
 

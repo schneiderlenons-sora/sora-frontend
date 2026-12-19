@@ -1076,20 +1076,22 @@ function CategoriaRow({
                   <div className="hidden md:block min-w-[140px]" />
 
                   {/* Ações */}
-                  <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity flex-shrink-0">
+                  <div className="flex items-center gap-0.5 -my-1 lg:my-0 lg:opacity-0 lg:group-hover:opacity-100 focus-within:opacity-100 transition-opacity flex-shrink-0">
                     <button
                       onClick={() => onEditarSub(filho)}
-                      className="p-1.5 rounded-lg hover:bg-muted transition-colors"
+                      className="p-2.5 lg:p-1.5 rounded-lg hover:bg-muted active:bg-muted transition-colors"
                       title="Editar"
+                      aria-label={`Editar ${filho.nome}`}
                     >
-                      <Pencil size={12} className="text-muted-foreground" />
+                      <Pencil className="w-3.5 h-3.5 lg:w-3 lg:h-3 text-muted-foreground" />
                     </button>
                     <button
                       onClick={() => onExcluirSub(filho)}
-                      className="p-1.5 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors"
+                      className="p-2.5 lg:p-1.5 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors"
                       title="Excluir"
+                      aria-label={`Excluir ${filho.nome}`}
                     >
-                      <Trash2 size={12} className="text-muted-foreground hover:text-red-500" />
+                      <Trash2 className="w-3.5 h-3.5 lg:w-3 lg:h-3 text-muted-foreground hover:text-red-500" />
                     </button>
                   </div>
                 </div>
