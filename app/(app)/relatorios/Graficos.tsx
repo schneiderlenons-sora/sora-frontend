@@ -6,7 +6,7 @@
 // página traria recharts junto pelo type de <Tooltip content>).
 
 import {
-  BarChart, Bar, AreaChart, Area, PieChart, Pie, Cell,
+  BarChart, Bar, AreaChart, Area, Cell,
   ComposedChart, Line, ReferenceLine,
   XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid,
 } from 'recharts';
@@ -45,31 +45,6 @@ function CustomTooltip({ active, payload, label }: any) {
   );
 }
 
-export function GraficoFrequencia({ data }: { data: any[] }) {
-  const fmtCompactBase = useComSimbolo(fmtCompactCru);
-  const fmtCompact = useFmt(fmtCompactBase, '');
-  return (
-    <ResponsiveContainer width="100%" height={260}>
-      <BarChart data={data} barGap={2}>
-        <defs>
-          <linearGradient id="freqRec" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#4ade80" /><stop offset="100%" stopColor="#16a34a" />
-          </linearGradient>
-          <linearGradient id="freqDes" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#fb923c" /><stop offset="100%" stopColor="#f43f5e" />
-          </linearGradient>
-        </defs>
-        <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
-        <XAxis dataKey="name" tick={{ fontSize: 10, fill: 'hsl(var(--fg-muted))' }} axisLine={false} tickLine={false}
-               tickFormatter={(v) => Number(v) % 5 === 0 ? v : ''} />
-        <YAxis tick={{ fontSize: 10, fill: 'hsl(var(--fg-muted))' }} axisLine={false} tickLine={false} tickFormatter={fmtCompact} width={45} />
-        <Tooltip content={<CustomTooltip />} cursor={{ fill: 'hsl(var(--bg-muted) / 0.35)', radius: 4 }} />
-        <Bar dataKey="Receitas" fill="url(#freqRec)" radius={[4, 4, 0, 0]} maxBarSize={12} />
-        <Bar dataKey="Despesas" fill="url(#freqDes)" radius={[4, 4, 0, 0]} maxBarSize={12} />
-      </BarChart>
-    </ResponsiveContainer>
-  );
-}
 
 export function GraficoFluxo({ data }: { data: any[] }) {
   const fmtCompactBase = useComSimbolo(fmtCompactCru);
@@ -263,15 +238,3 @@ export function GraficoPlanejamento({ data, mesAtual }: { data: any[]; mesAtual:
   );
 }
 
-export function DonutVazio() {
-  return (
-    <ResponsiveContainer width="100%" height={180}>
-      <PieChart>
-        <Pie data={[{ value: 1 }]} cx="50%" cy="50%" innerRadius={55} outerRadius={80}
-             dataKey="value" startAngle={90} endAngle={-270} strokeWidth={0}>
-          <Cell fill="hsl(var(--border))" />
-        </Pie>
-      </PieChart>
-    </ResponsiveContainer>
-  );
-}

@@ -4,46 +4,44 @@ import { useAvatarMembros } from '@/lib/useAvatarMembros';
 import { useState, useMemo, useCallback, useEffect } from 'react';
 import dynamic from 'next/dynamic';
 import { useAuth } from '@/contexts/AuthContext';
-import BaleiaHumor, { humorPorFinancas } from '@/components/relatorios/BaleiaHumor';
+import { humorPorFinancas } from '@/components/relatorios/BaleiaHumor';
 import { api, type FaturaCartao } from '@/lib/api';
 import { chave } from '@/lib/chaves-swr';
 import { useApi } from '@/lib/useApi';
-import { getCategoriaTheme, nomeCategoria, citrico } from '@/lib/categorias';
-import { somarPorCategoria } from '@/lib/por-categoria';
+import { nomeCategoria } from '@/lib/categorias';
 import AvatarMembro from '@/components/ui/AvatarMembro';
 import CategoriaIcon from '@/components/ui/CategoriaIcon';
 import ValorAuto from '@/components/ui/ValorAuto';
-import { temMarcaConhecida } from '@/components/ui/IconeMarca';
 // Conta em moeda estrangeira (migration 144): `saldo_brl` vem pronto do
 // backend. O fallback pra `saldo` mantem tudo certo antes da migration e em
 // payload antigo no cache do SWR, onde `saldo` ja e BRL.
 import { faturaNaBase, saldoNaBase } from '@/lib/moeda';
-import { fmtDataBR, diaDoMes } from '@/lib/data-br';
+import { fmtDataBR } from '@/lib/data-br';
 import { calcularSaldoProjetado } from '@/lib/saldo-projetado';
 import { contasDoPessoal } from '@/lib/conta-empresa';
 import { previstosRestantesDoMes } from '@/lib/ainda-vem-mes';
 import {
-  ChevronLeft, ChevronRight, TrendingUp, TrendingDown, Wallet,
-  Filter, BarChart3, PieChart as PieIcon, LineChart as LineIcon,
-  ArrowUpRight, ArrowDownRight, Calendar, RefreshCw,
-  CheckCircle2, ClipboardList, Activity, Layers, Users, CalendarClock,
-  Target, AlertTriangle, Check as CheckIcon, Gauge,
-  CalendarRange, Sparkles, Plus, Trash2, PiggyBank, Lock, Wand2, Pencil, CircleDashed,
+  FileDown, TrendingUp, TrendingDown, Wallet, BarChart3, ArrowUpRight, ArrowDownRight,
+  RefreshCw, CheckCircle2, ClipboardList, Activity, CalendarClock, Target, AlertTriangle,
+  Gauge, CalendarRange, Sparkles, Plus, Trash2, PiggyBank, Lock, Wand2, Pencil, CircleDashed,
 } from 'lucide-react';
 import { useFmt } from '@/lib/valores-ocultos';
 import BotaoOlhoValores from '@/components/ui/BotaoOlhoValores';
 import { useDinheiro, useMoedaBase } from '@/lib/moeda-base';
 import { parseNumeroDigitado } from '@/lib/formato-br';
 import { useTemaCategoria } from '@/contexts/CategoriasUserContext';
+import { useEhAppIos } from '@/lib/useOrigem';
+import { usoDosLimites } from '@/lib/uso-limites';
+import { hojeSP } from '@/lib/ciclo-fatura';
+import VisaoDoMes, { type VisaoProps } from '@/components/relatorios/visao/VisaoDoMes';
+import Papel from '@/components/relatorios/visao/Papel';
+import SeletorMes from '@/components/relatorios/visao/SeletorMes';
 import { useTemMarca } from '@/contexts/MarcasCustomContext';
 // recharts sob demanda: os gráficos (e o CategoryDonut, que também usa recharts)
 // saem do bundle inicial. Skeleton com altura própria pra não gerar CLS.
 const skel = (h: number) => () => <div className="w-full rounded-xl bg-muted/40 animate-pulse" style={{ height: h }} role="status" aria-label="Carregando gráfico" />;
-const CategoryDonut       = dynamic(() => import('@/components/relatorios/CategoryDonut'), { ssr: false, loading: skel(200) });
-const GraficoFrequencia   = dynamic(() => import('./Graficos').then(m => m.GraficoFrequencia),  { ssr: false, loading: skel(260) });
 const GraficoFluxo        = dynamic(() => import('./Graficos').then(m => m.GraficoFluxo),        { ssr: false, loading: skel(340) });
 const GraficoComparativo  = dynamic(() => import('./Graficos').then(m => m.GraficoComparativo),  { ssr: false, loading: skel(260) });
-const DonutVazio          = dynamic(() => import('./Graficos').then(m => m.DonutVazio),          { ssr: false, loading: skel(180) });
 const GraficoPlanejamento = dynamic(() => import('./Graficos').then(m => m.GraficoPlanejamento),  { ssr: false, loading: skel(330) });
 
 const BRAND       = 'hsl(var(--primary))';
@@ -104,7 +102,6 @@ export default function RelatoriosClient({ phoneInicial, initialData }: { phoneI
   const fmtCru = useDinheiro();
   const moedaBase = useMoedaBase();
   const fmt = useFmt(fmtCru);
-  const temMarca = useTemMarca();
   const { phone: authPhone, perfil } = useAuth();
   const phone = authPhone || phoneInicial || ''; // SSR: phone do servidor até hidratar
   const hoje = new Date();
@@ -120,18 +117,20 @@ export default function RelatoriosClient({ phoneInicial, initialData }: { phoneI
   const criadoPorParam = membroFiltro !== 'todos' ? membroFiltro : undefined;
 
   const mesRef = `${ano}-${String(mes + 1).padStart(2, '0')}`;
-  const mesAntRef = (() => {
-    const d = new Date(ano, mes - 1, 1);
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-  })();
+  // ⚠️ O dado do servidor é do MÊS DE ABERTURA e sem filtro. Como `fallback` de
+  // qualquer chave, ele aparecia por um instante com o nome de outro mês.
+  const [mesAbertura] = useState(mesRef);
+  const inicial = mesRef === mesAbertura && !criadoPorParam ? initialData : undefined;
 
   // Dados via SWR — revisita/troca de mês instantânea (cache em memória).
   const { data: rData, isValidating: refreshing, mutate: mR } =
-    useApi(phone ? chave.resumo(phone, mesRef, criadoPorParam) : null, () => api.transacoes.resumo(phone, mesRef, { criado_por: criadoPorParam }), { fallbackData: initialData?.resumo });
-  const { data: rAntData, mutate: mRAnt } =
-    useApi(phone ? chave.resumo(phone, mesAntRef) : null, () => api.transacoes.resumo(phone, mesAntRef), { fallbackData: initialData?.resumoAnt });
+    useApi(phone ? chave.resumo(phone, mesRef, criadoPorParam) : null, () => api.transacoes.resumo(phone, mesRef, { criado_por: criadoPorParam }), { fallbackData: inicial?.resumo });
+  // Comparação justa, composição, previsão e os seis meses (services/analiseMes.js).
+  const { data: analise, error: erroAnalise, mutate: mA } =
+    useApi(phone && tab === 'graficos' ? chave.analise(phone, mesRef, criadoPorParam) : null,
+      () => api.transacoes.analise(phone, mesRef, { criado_por: criadoPorParam }), { portao: false });
   const { data: tData, mutate: mT } =
-    useApi(phone ? chave.transacoes(phone, { mes: mesRef, limit: 500, criadoPor: criadoPorParam }) : null, () => api.transacoes.listar(phone, { mes: mesRef, limit: 500, criado_por: criadoPorParam }), { fallbackData: initialData?.txs });
+    useApi(phone ? chave.transacoes(phone, { mes: mesRef, limit: 500, criadoPor: criadoPorParam }) : null, () => api.transacoes.listar(phone, { mes: mesRef, limit: 500, criado_por: criadoPorParam }), { fallbackData: inicial?.txs });
   const { data: wData, mutate: mW } =
     useApi(phone ? chave.wallets(phone) : null, () => api.wallets.listar(phone), { fallbackData: initialData?.wallets });
   const { data: cData, mutate: mC } =
@@ -177,7 +176,7 @@ export default function RelatoriosClient({ phoneInicial, initialData }: { phoneI
   // Não busca na aba de pendentes, que não usa nada disso. Como a key do SWR é
   // a mesma nas duas abas, trocar entre elas não refaz a chamada.
   const { data: anualData } = useApi(
-    phone && tab !== 'pendentes' ? chave.anual(phone, ano, criadoPorParam) : null,
+    phone && (tab === 'fluxo' || tab === 'planejamento') ? chave.anual(phone, ano, criadoPorParam) : null,
     () => api.transacoes.anual(phone, ano, { criado_por: criadoPorParam }),
   );
 
@@ -292,23 +291,12 @@ export default function RelatoriosClient({ phoneInicial, initialData }: { phoneI
   }, [gravarPlano]);
 
   const resumo: any       = (rData as any)    ?? { receitas: 0, gastos: 0, por_categoria: [], por_membro: [] };
-  const resumoAnt: any    = (rAntData as any) ?? { receitas: 0, gastos: 0, por_categoria: [] };
   const txs: any[]        = (tData as any)?.transacoes ?? [];
   const wallets: any[]    = (wData as any) ?? [];
   const categorias: any[] = (cData as any) ?? [];
-  const carregar = useCallback(() => Promise.all([mR(), mRAnt(), mT(), mW(), mC()]), [mR, mRAnt, mT, mW, mC]);
-
-  function navMes(dir: number) {
-    let nm = mes + dir;
-    let na = ano;
-    if (nm < 0)  { nm = 11; na--; }
-    if (nm > 11) { nm = 0;  na++; }
-    setMes(nm); setAno(na);
-  }
-
+  const carregar = useCallback(() => Promise.all([mR(), mA(), mT(), mW(), mC()]), [mR, mA, mT, mW, mC]);
 
   // ── Métricas derivadas ─────────────────────────────────────
-  const saldo       = (resumo?.receitas || 0) - (resumo?.gastos || 0);
   const saldoBanco  = contasDoPessoal(wallets).filter(w => w.tipo !== 'Crédito').reduce((s, w) => s + (saldoNaBase(w, moedaBase) ?? 0), 0);
 
   // Humor da baleia: com receita lançada → taxa de economia; sem receita →
@@ -319,17 +307,6 @@ export default function RelatoriosClient({ phoneInicial, initialData }: { phoneI
     gastos:     resumo?.gastos || 0,
     saldoBanco,
   });
-
-  const varReceitas = (() => {
-    const ant = resumoAnt?.receitas || 0;
-    if (!ant) return 0;
-    return Math.round(((resumo?.receitas - ant) / ant) * 100);
-  })();
-  const varGastos = (() => {
-    const ant = resumoAnt?.gastos || 0;
-    if (!ant) return 0;
-    return Math.round(((resumo?.gastos - ant) / ant) * 100);
-  })();
 
   // ── Pendentes ──────────────────────────────────────────────
   //
@@ -463,93 +440,6 @@ export default function RelatoriosClient({ phoneInicial, initialData }: { phoneI
   ).projetado, [wallets, totalReceber, totalPagar, moedaBase]);
 
   // ── Dados para gráficos ────────────────────────────────────
-
-  // ⚠️ O RESTO VIRA UMA FATIA "OUTRAS" — NÃO PODE SUMIR.
-  //
-  // BUG QUE ISTO CORRIGE: o donut mostrava só as 7 maiores e o miolo dizia
-  // "TOTAL" com a soma DELAS. Medido numa conta real: card de despesas
-  // R$ 3.645,84 e donut "TOTAL R$ 3.113,51" — R$ 532,33 em 10 categorias
-  // sumiam sem aviso, e as porcentagens saíam infladas (Facebook Ads aparecia
-  // com 44% quando era 37,6% do gasto do mês).
-  //
-  // 7 fatias continua sendo o limite de LEITURA (mais que isso vira confete),
-  // mas o que passa disso é agrupado, não descartado. Cinza neutro de
-  // propósito: "Outras" não é uma categoria, é um resto — não deve competir
-  // por atenção com as reais.
-  const TOPO = 7;
-  const comOutras = useCallback((lista: { categoria: string; total: number }[]) => {
-    const topo = lista.slice(0, TOPO);
-    const resto = lista.slice(TOPO);
-    const fatias = topo.map((c) => {
-      const theme = getCategoriaTheme(c.categoria || '', categorias);
-      return {
-        name:  nomeCategoria(c.categoria || ''),
-        value: c.total || 0,
-        color: citrico(theme.color),
-        emoji: theme.emoji,
-      };
-    });
-    if (resto.length) {
-      fatias.push({
-        // ⚠️ "Demais categorias", NUNCA "Outras": existe categoria de verdade
-        // chamada "Outros" na taxonomia, e as duas caíam na mesma legenda com
-        // valores diferentes — relato real de cliente. Uma é dado, a outra é o
-        // resto do gráfico.
-        name:  `Demais categorias (${resto.length})`,
-        value: resto.reduce((s, c) => s + (c.total || 0), 0),
-        color: '#71717A',
-        emoji: '•',
-      });
-    }
-    return fatias;
-  }, [categorias]);
-
-  // Pizza por categoria — cor customizada do usuário > catálogo > hash
-  const dadosPie = useMemo(
-    () => comOutras((resumo?.por_categoria || []) as { categoria: string; total: number }[]),
-    [resumo, comOutras],
-  );
-
-  // Pizza receitas — usa o agregado do SERVIDOR (mesma fonte/regra do total de
-  // receitas), igual ao gráfico de despesas. Antes filtrava os `txs` no cliente,
-  // que vêm capados em 500 → com Open Finance as receitas caíam fora do corte e
-  // o gráfico zerava mesmo com receita lançada. Fallback pro cálculo antigo
-  // enquanto o backend novo (por_categoria_receitas) não redeploya.
-  const dadosPieReceitas = useMemo(() => {
-    const serverCats = resumo?.por_categoria_receitas as { categoria: string; total: number }[] | undefined;
-    const base = serverCats
-      ? serverCats.map(c => ({ cat: c.categoria || 'Outros', val: c.total || 0 }))
-      : (() => {
-          return somarPorCategoria(txs.filter(t => t.tipo === 'Recebimento'), { padrao: 'Outros' })
-            .map(({ categoria, total }) => ({ cat: categoria, val: total }));
-        })();
-    // Mesma regra do donut de despesas: o que passa das 7 vira "Outras", nunca
-    // some — senão o TOTAL do miolo mente sobre a receita do mês.
-    return comOutras(
-      base.sort((a, b) => b.val - a.val).map(({ cat, val }) => ({ categoria: cat, total: val })),
-    );
-  }, [resumo, txs, comOutras]);
-
-  // Receitas x Despesas — frequência por dia/mês
-  const dadosFrequencia = useMemo(() => {
-    const dim = new Date(ano, mes + 1, 0).getDate();
-    const byDay: Record<number, { rec: number; gas: number }> = {};
-
-    for (let d = 1; d <= dim; d++) byDay[d] = { rec: 0, gas: 0 };
-
-    txs.forEach(t => {
-      const dia = diaDoMes(t.data);
-      if (!byDay[dia]) byDay[dia] = { rec: 0, gas: 0 };
-      if (t.tipo === 'Recebimento') byDay[dia].rec += t.valor || 0;
-      else byDay[dia].gas += t.valor || 0;
-    });
-
-    return Array.from({ length: dim }, (_, i) => ({
-      name: `${i + 1}`,
-      Receitas: byDay[i + 1]?.rec || 0,
-      Despesas: byDay[i + 1]?.gas || 0,
-    }));
-  }, [txs, ano, mes]);
 
   // Fluxo de caixa — 12 meses (com base no atual)
   // ⚠️ DADO REAL, VINDO DO BANCO — não invente mês.
@@ -728,236 +618,79 @@ export default function RelatoriosClient({ phoneInicial, initialData }: { phoneI
     // um valor não mudava nada na tela — o número voltava sozinho.
   }, [anualData, ano, hoje, sazonais, ajustes]);
 
-  /* ══════════════════════════════════════════════════════════════════════
-     CATEGORIA × LIMITE
-     ══════════════════════════════════════════════════════════════════════ */
-  //
-  // ⚠️ O GASTO DE UMA CATEGORIA-PAI INCLUI AS FILHAS. Limite em "Encomendas"
-  // tem de contar o que foi gasto em "Shein" e "Aliexpress" — foi exatamente a
-  // queixa que originou isto ("tenho 215,19 numa subcategoria e o limite do pai
-  // não conta"). Mesma soma que a aba Categorias faz na árvore.
-  const limitesCats = useMemo(() => {
-    const arr = Array.isArray(limitesData)
-      ? limitesData
-      : ((limitesData as any)?.categorias ?? []);
-    return arr as { categoria?: string; limite_mensal?: number; ativo?: boolean }[];
-  }, [limitesData]);
-
-  const gastoPorNome = useMemo(() => {
-    const m: Record<string, number> = {};
-    for (const c of (resumo?.por_categoria || []) as any[]) {
-      m[nomeCategoria(c.categoria || '').toLowerCase()] = c.total || 0;
-    }
-    return m;
-  }, [resumo]);
-
-  const usoDosLimites = useMemo(() => {
-    return limitesCats
-      .filter(l => (l.limite_mensal || 0) > 0 && l.ativo !== false)
-      .map(l => {
-        const nome = nomeCategoria(l.categoria || '');
-        const chave = nome.toLowerCase();
-        // Gasto próprio + o das filhas desta categoria.
-        const pai = categorias.find((c: any) => nomeCategoria(c.nome).toLowerCase() === chave);
-        const filhas = pai ? categorias.filter((c: any) => c.parent_id === pai.id) : [];
-        const gasto = (gastoPorNome[chave] || 0)
-          + filhas.reduce((s: number, f: any) => s + (gastoPorNome[nomeCategoria(f.nome).toLowerCase()] || 0), 0);
-        const limite = l.limite_mensal || 0;
-        return {
-          nome, limite, gasto,
-          filhas: filhas.length,
-          pct: limite > 0 ? (gasto / limite) * 100 : 0,
-          theme: getCategoriaTheme(l.categoria || '', categorias),
-        };
-      })
-      // O que está pior primeiro: é o que exige ação.
-      .sort((a, b) => b.pct - a.pct);
-  }, [limitesCats, categorias, gastoPorNome]);
-
-  /* ══════════════════════════════════════════════════════════════════════
-     MÉDIA MENSAL E PROJEÇÃO DO MÊS
-     ══════════════════════════════════════════════════════════════════════ */
-  const mediaEProjecao = useMemo(() => {
-    const meses = anualData?.meses;
-    if (!meses) return null;
-
-    const ehMesAtual = mes === hoje.getMonth() && ano === hoje.getFullYear();
-    const gastoDoMes = meses[mes]?.gastos || 0;
-
-    // ⚠️ A MÉDIA SÓ OLHA MÊS PASSADO, FECHADO E COM MOVIMENTO. Três cortes,
-    // cada um por um motivo medido numa conta real:
-    //
-    //  · O MÊS EM CURSO fica fora: incompleto, ele puxaria a média pra baixo e
-    //    a comparação "estou acima da média" mentiria a favor do usuário.
-    //  · MÊS FUTURO fica fora: parcela lançada com data à frente faz setembro
-    //    existir com R$ 79,86 em agosto. Entrando na conta, ele derrubava a
-    //    média de R$ 1.155,78 pra R$ 886,80.
-    //  · MÊS ZERADO fica fora: quem começou a usar a Sora em julho tem seis
-    //    deles, e dividir por 12 dava R$ 322,47 — 3,6× menos que o real, o que
-    //    faria qualquer mês normal parecer um descontrole.
-    const ultimoFechado = ano < hoje.getFullYear() ? 11 : hoje.getMonth() - 1;
-    const base = meses.filter((m, i) => i <= ultimoFechado && i !== mes && m.gastos > 0);
-    const media = base.length ? base.reduce((s, m) => s + m.gastos, 0) / base.length : 0;
-
-    // Projeção: só faz sentido pro mês em curso e a partir do 3º dia — no dia 1
-    // um almoço viraria "projeção de R$ 3.000 no mês".
-    const diaHoje = hoje.getDate();
-    const diasNoMes = new Date(ano, mes + 1, 0).getDate();
-    const podeProjetar = ehMesAtual && diaHoje >= 3 && gastoDoMes > 0;
-    const projecao = podeProjetar ? (gastoDoMes / diaHoje) * diasNoMes : null;
-
-    return {
-      media, mesesNaMedia: base.length, gastoDoMes, projecao, ehMesAtual,
-      diaHoje, diasNoMes,
-      // Comparação contra a média usa a PROJEÇÃO quando existe (mês incompleto
-      // contra média de meses fechados seria comparar coisas diferentes).
-      refComparacao: projecao ?? gastoDoMes,
-      variacao: media > 0 ? (((projecao ?? gastoDoMes) - media) / media) * 100 : null,
-    };
-  }, [anualData, mes, ano, hoje]);
+  // ── Visão do mês ───────────────────────────────────────────
+  const limites = useMemo(() => usoDosLimites(limitesData, resumo?.por_categoria, categorias), [limitesData, resumo, categorias]);
+  const ehIos = useEhAppIos();   // o app de iPhone não imprime (WebView)
+  const mesAntNome = new Date(ano, mes - 1, 1).toLocaleDateString('pt-BR', { month: 'long' });
+  const curtoCru = useCallback((v: number) => Math.round(v).toLocaleString('pt-BR'), []);
+  // O papel mora no <body>: só depois de montar no navegador.
+  const [pronto, setPronto] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setPronto(true), 0); return () => clearTimeout(t); }, []);
+  const visao: VisaoProps = {
+    phone, mes: mesRef, mesNome: MESES[mes].toLowerCase(), mesAntNome, hoje: hojeSP(),
+    resumo, txs, categorias, analise, erroAnalise: !!erroAnalise && !analise,
+    limites, criadoPor: criadoPorParam, humor: humorBaleia, fmt, curto: useFmt(curtoCru),
+    onAbrirMes: (m) => { setAno(Number(m.slice(0, 4))); setMes(Number(m.slice(5, 7)) - 1); window.document.querySelector('main')?.scrollTo({ top: 0, behavior: 'smooth' }); },
+  };
 
   return (
     <>
       <div className="max-w-7xl mx-auto pb-20 space-y-6">
 
-        {/* ═══════════════════════════════════════════════════════
-            HERO HEADER
-        ═══════════════════════════════════════════════════════ */}
-        <div className="relative overflow-hidden rounded-3xl p-6 sm:p-8 animate-fade-in border border-border/60"
-             style={{ background: 'linear-gradient(135deg, hsl(var(--bg-card)) 0%, hsl(var(--bg-subtle)) 100%)' }}>
-
-          <div className="absolute inset-0 pointer-events-none opacity-60"
-               style={{ background: 'radial-gradient(ellipse at top right, hsl(var(--primary) / .12) 0%, transparent 60%), radial-gradient(ellipse at bottom left, hsl(var(--primary) / .10) 0%, transparent 60%)' }} />
-
-          <div className="relative flex flex-col sm:flex-row sm:items-end justify-between gap-5">
-            <div>
-              <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-primary/10 mb-3">
-                <BarChart3 size={12} className="text-primary" />
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-primary">
-                  Análise Financeira
-                </span>
-              </div>
-              <h1 className="text-3xl sm:text-4xl font-bold text-foreground tracking-tight leading-none">
-                Relatórios
-              </h1>
-              <p className="text-muted-foreground text-sm mt-2 max-w-md">
-                Visualize gráficos, lançamentos pendentes e seu fluxo de caixa em tempo real
-              </p>
-            </div>
-
-            <div className="flex items-center gap-2 sm:gap-4 self-end sm:self-auto">
-              <BaleiaHumor estado={humorBaleia} />
-              <BotaoOlhoValores />
-              <button
-                onClick={carregar}
-                className="btn-outline px-3 py-2 text-sm gap-2"
-                disabled={refreshing}
-              >
-                <RefreshCw size={14} className={refreshing ? 'animate-spin' : ''} />
-                Atualizar
-              </button>
-            </div>
+        {/* `pr-14`: o botão de tema é fixo neste canto. */}
+        <div className="flex items-center justify-between gap-3 pr-14">
+          <h1 className="text-[28px] sm:text-4xl font-bold text-foreground tracking-tight leading-none">Relatórios</h1>
+          <div className="flex items-center gap-1">
+            <BotaoOlhoValores />
+            <button type="button" onClick={carregar} disabled={refreshing} aria-label="Atualizar" title="Atualizar" className="btn-ghost w-11 h-11 text-sm">
+              <RefreshCw size={16} className={refreshing ? 'animate-spin' : ''} />
+            </button>
           </div>
         </div>
 
-        {/* ═══════════════════════════════════════════════════════
-            TABS
-        ═══════════════════════════════════════════════════════ */}
-        <div className="flex items-center gap-1 bg-muted/40 rounded-2xl p-1.5 w-fit animate-fade-in" style={{ animationDelay: '60ms' }}>
+        {/* ⚠️ O NOME APARECE SEMPRE. No celular só havia o ícone, e quatro ícones
+            parecidos não dizem em qual deles está o que se procura. */}
+        <div role="tablist" aria-label="Relatórios" className="grid grid-cols-4 sm:flex sm:w-fit gap-1 bg-muted/50 rounded-2xl p-1">
           {([
-            { v: 'graficos',  l: 'Gráficos',              icon: BarChart3   },
-            { v: 'pendentes', l: 'Lançamentos pendentes', icon: ClipboardList },
-            { v: 'fluxo',     l: 'Fluxo de caixa',        icon: Activity    },
-            { v: 'planejamento', l: 'Planejamento anual', icon: CalendarRange },
+            { v: 'graficos',     l: 'Mês',             icon: BarChart3 },
+            { v: 'pendentes',    l: 'Pendentes',       icon: ClipboardList },
+            { v: 'fluxo',        l: 'Ano',             icon: Activity },
+            { v: 'planejamento', l: 'Planejar',        icon: CalendarRange },
           ] as { v: Tab; l: string; icon: any }[]).map(({ v, l, icon: Icon }) => (
-            <button
-              key={v}
-              onClick={() => setTab(v)}
-              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-all ${
-                tab === v
-                  ? 'bg-card text-foreground shadow-sm'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              <Icon size={14} />
-              <span className="hidden sm:inline">{l}</span>
+            <button key={v} type="button" role="tab" aria-selected={tab === v} onClick={() => setTab(v)}
+              className={`flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 px-1 sm:px-5 min-h-[52px] sm:min-h-[44px] rounded-xl text-xs sm:text-sm font-medium transition-all ${
+                tab === v ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}>
+              <Icon size={16} aria-hidden /> {l}
             </button>
           ))}
         </div>
 
-        {/* ═══════════════════════════════════════════════════════
-            BARRA DE PERÍODO
-        ═══════════════════════════════════════════════════════ */}
-        <div className="card rounded-2xl p-3 flex flex-wrap items-center gap-2 animate-fade-in" style={{ animationDelay: '120ms' }}>
-          {/* Navegação de mês */}
-          <div className="flex items-center bg-muted/40 rounded-xl px-1 py-1">
-            <button onClick={() => navMes(-1)}
-                    className="p-1.5 rounded-lg hover:bg-card transition-colors">
-              <ChevronLeft size={14} className="text-muted-foreground" />
-            </button>
-            <span className="text-sm font-semibold text-foreground px-3 min-w-[110px] text-center">
-              {MESES[mes]}
-            </span>
-            <button onClick={() => navMes(1)}
-                    className="p-1.5 rounded-lg hover:bg-card transition-colors">
-              <ChevronRight size={14} className="text-muted-foreground" />
-            </button>
-          </div>
-
-          {/* Seletor de ANO — a navegação de mês sozinha exigia 12 cliques
-              pra trocar de ano. */}
-          <div className="flex items-center bg-muted/40 rounded-xl px-1 py-1">
-            <button onClick={() => setAno(a => a - 1)} aria-label="Ano anterior"
-                    className="p-1.5 rounded-lg hover:bg-card transition-colors">
-              <ChevronLeft size={14} className="text-muted-foreground" />
-            </button>
-            <span className="text-sm font-semibold text-foreground px-2 tabular">{ano}</span>
-            <button onClick={() => setAno(a => a + 1)} aria-label="Próximo ano"
-                    className="p-1.5 rounded-lg hover:bg-card transition-colors">
-              <ChevronRight size={14} className="text-muted-foreground" />
-            </button>
-          </div>
-
-          {/* ⚠️ AQUI HAVIA 4 CHIPS MORTOS: "Hoje", "7 dias", "Este mês" e
-              "Este ano" acendiam e NÃO filtravam nada — o estado `periodo` só
-              era lido no `className` do próprio botão. A tela inteira é
-              mensal (resumo e lista vêm por `mesRef`), então "Hoje" e "7 dias"
-              não tinham como funcionar sem refazer a busca, e "Este ano" só
-              pulava pra janeiro. Controle que finge filtrar é pior que
-              controle nenhum: a pessoa lê o número achando que é de hoje.
-              No lugar ficou o que de fato funciona — e o botão de voltar só
-              aparece quando você NÃO está no mês atual. */}
+        <div className="flex flex-wrap items-center gap-2.5">
+          <SeletorMes ano={ano} mes={mes} onMudar={(a, m) => { setAno(a); setMes(m); }} />
           {(mes !== hoje.getMonth() || ano !== hoje.getFullYear()) && (
-            <button
-              onClick={() => { setMes(hoje.getMonth()); setAno(hoje.getFullYear()); }}
-              className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-primary/10 text-primary hover:bg-primary/20 transition-colors inline-flex items-center gap-1.5"
-            >
-              <Calendar size={12} /> Voltar pra hoje
+            <button type="button" onClick={() => { setMes(hoje.getMonth()); setAno(hoje.getFullYear()); }}
+              className="min-h-[46px] px-3.5 sm:px-4 rounded-2xl text-sm font-semibold bg-primary/10 text-green-700 dark:text-primary hover:bg-primary/20 transition-colors">
+              {/* Curto no celular: com "Mês atual" o PDF caía sozinho pra segunda linha. */}
+              <span className="sm:hidden" aria-hidden>Hoje</span><span className="sr-only sm:not-sr-only">Mês atual</span>
             </button>
           )}
-
           {/* Filtro por membro — só em gestão compartilhada com 2+ membros */}
           {compartilhado && membros.length > 1 && (
-            <select
-              value={membroFiltro}
-              onChange={e => setMembroFiltro(e.target.value)}
-              className="px-3 py-1.5 rounded-lg text-xs font-medium bg-muted/40 text-foreground border border-border focus:outline-none focus:border-primary cursor-pointer"
-              title="Filtrar o relatório por um membro do grupo"
-            >
-              <option value="todos">👥 Todos os membros</option>
+            <select value={membroFiltro} onChange={e => setMembroFiltro(e.target.value)} aria-label="Filtrar por membro"
+              className="card min-h-[46px] flex-1 sm:flex-none px-4 rounded-2xl text-sm font-medium text-foreground cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+              <option value="todos">Todos os membros</option>
               {membros.map(m => {
                 const id = m.user_id || m.users?.id;
                 return <option key={id} value={id}>{m.users?.name || 'Membro'}</option>;
               })}
             </select>
           )}
-
-          <div className="hidden sm:flex items-center gap-2 ml-auto text-xs text-muted-foreground">
-            <Calendar size={13} />
-            <span className="tabular">
-              01/{String(mes + 1).padStart(2, '0')}/{ano} – {String(new Date(ano, mes + 1, 0).getDate())}/{String(mes + 1).padStart(2, '0')}/{ano}
-            </span>
-          </div>
+          {tab === 'graficos' && !ehIos && (
+            <button type="button" onClick={() => window.print()} title="Salvar em PDF ou imprimir"
+              className="card rounded-2xl min-h-[46px] px-3.5 sm:px-4 inline-flex items-center gap-2 text-sm font-semibold text-foreground sm:ml-auto hover:border-primary/50 transition-colors">
+              <FileDown size={16} aria-hidden /> PDF
+            </button>
+          )}
         </div>
 
         {/* Chip do filtro de membro ativo */}
@@ -978,206 +711,8 @@ export default function RelatoriosClient({ phoneInicial, initialData }: { phoneI
         {/* ═══════════════════════════════════════════════════════
             TAB: GRÁFICOS
         ═══════════════════════════════════════════════════════ */}
-        {tab === 'graficos' && (
-          <div className="space-y-5 animate-fade-in">
-
-            {/* Cards de resumo (4) */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-              <PremiumStatCard
-                label="Receitas"
-                value={resumo?.receitas || 0}
-                change={varReceitas}
-                icon={TrendingUp}
-                hue={142}
-                positive
-                delay={0}
-              />
-              <PremiumStatCard
-                label="Despesas"
-                value={resumo?.gastos || 0}
-                change={varGastos}
-                icon={TrendingDown}
-                hue={0}
-                negative
-                delay={60}
-              />
-              <PremiumStatCard
-                label="Saldo do mês"
-                value={saldo}
-                icon={Wallet}
-                hue={saldo >= 0 ? 134 : 0}
-                accent
-                delay={120}
-              />
-              <PremiumStatCard
-                label="Maior gasto"
-                value={resumo?.por_categoria?.[0]?.total || 0}
-                sub={nomeCategoria(resumo?.por_categoria?.[0]?.categoria || '—')}
-                icon={Filter}
-                hue={28}
-                delay={180}
-              />
-            </div>
-
-            {/* Grid 3 colunas: Despesas / Receitas / Frequência */}
-            <div className="grid lg:grid-cols-3 gap-5">
-
-              <ChartCard
-                title="Despesas por categoria"
-                subtitle={`${MESES_CURTO[mes]} ${ano}`}
-                icon={<PieIcon size={14} className="text-red-500" />}
-                badgeColor="red"
-              >
-                {dadosPie.length > 0 ? (
-                  <CategoryDonut data={dadosPie} />
-                ) : (
-                  <EmptyDonut label="Despesas" />
-                )}
-              </ChartCard>
-
-              <ChartCard
-                title="Receitas por categoria"
-                subtitle={`${MESES_CURTO[mes]} ${ano}`}
-                icon={<PieIcon size={14} className="text-green-500" />}
-                badgeColor="green"
-              >
-                {dadosPieReceitas.length > 0 ? (
-                  <CategoryDonut data={dadosPieReceitas} />
-                ) : (
-                  <EmptyDonut label="Receitas" />
-                )}
-              </ChartCard>
-
-              <ChartCard
-                title="Frequência diária"
-                subtitle="Receitas x Despesas"
-                icon={<LineIcon size={14} className="text-blue-500" />}
-                badgeColor="blue"
-              >
-                <GraficoFrequencia data={dadosFrequencia} />
-                <ChartLegend items={[
-                  { label: 'Receitas', color: '#22c55e' },
-                  { label: 'Despesas', color: '#fb7185' },
-                ]} />
-              </ChartCard>
-            </div>
-
-            {/* Barras horizontais — top categorias */}
-            {dadosPie.length > 0 && (
-              <ChartCard
-                title="Top categorias de gastos"
-                subtitle="Detalhamento por valor"
-                icon={<Layers size={14} className="text-purple-500" />}
-                badgeColor="purple"
-                fullWidth
-              >
-                <div className="space-y-3 mt-2">
-                  {dadosPie.map((cat: any, i: number) => {
-                    const total = dadosPie.reduce((s: number, c: any) => s + c.value, 0);
-                    const pct = total ? (cat.value / total) * 100 : 0;
-                    return (
-                      <div key={i} className="animate-fade-in" style={{ animationDelay: `${i * 50}ms` }}>
-                        <div className="flex items-center justify-between mb-1.5">
-                          <div className="flex items-center gap-2">
-                            {temMarca(cat.name)
-                              ? <CategoriaIcon nome={cat.name} icone={cat.emoji} color={cat.color} size={22} />
-                              : <span className="text-base">{cat.emoji}</span>}
-                            <span className="text-sm font-medium text-foreground">{cat.name}</span>
-                            <span className="text-[10px] px-1.5 py-0.5 rounded-full font-bold tabular"
-                                  style={{ background: `color-mix(in srgb, ${cat.color} 13%, transparent)`, color: cat.color }}>
-                              {pct.toFixed(0)}%
-                            </span>
-                          </div>
-                          <span className="text-sm font-bold text-foreground tabular">{fmt(cat.value)}</span>
-                        </div>
-                        <div className="h-2 rounded-full bg-muted/60 overflow-hidden">
-                          <div
-                            className="h-full rounded-full transition-all duration-700"
-                            style={{
-                              width: `${pct}%`,
-                              background: `linear-gradient(90deg, ${cat.color}, color-mix(in srgb, ${cat.color} 87%, transparent))`,
-                              boxShadow: `0 0 12px color-mix(in srgb, ${cat.color} 25%, transparent)`,
-                            }}
-                          />
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </ChartCard>
-            )}
-
-            {/* Média mensal + projeção do mês */}
-            {mediaEProjecao && mediaEProjecao.mesesNaMedia > 0 && (
-              <ChartCard
-                title="Ritmo do mês"
-                subtitle={`Comparado à sua média de ${mediaEProjecao.mesesNaMedia} ${mediaEProjecao.mesesNaMedia === 1 ? 'mês' : 'meses'} em ${ano}`}
-                icon={<Activity size={14} className="text-indigo-500" />}
-                badgeColor="blue"
-                fullWidth
-              >
-                <RitmoDoMes {...mediaEProjecao} mesLabel={MESES[mes]} />
-              </ChartCard>
-            )}
-
-            {/* Categoria × limite */}
-            {usoDosLimites.length > 0 && (
-              <ChartCard
-                title="Limites por categoria"
-                subtitle={`Quanto já foi usado do limite de ${MESES_CURTO[mes]}`}
-                icon={<Target size={14} className="text-amber-500" />}
-                badgeColor="purple"
-                fullWidth
-              >
-                <div className="space-y-3.5 mt-2">
-                  {usoDosLimites.map((l, i) => <LinhaLimite key={l.nome} {...l} i={i} />)}
-                </div>
-              </ChartCard>
-            )}
-
-            {/* Por membro — gastos, receitas e saldo de cada um (só grupo 2+
-                membros e sem filtro por membro ativo) */}
-            {membroFiltro === 'todos' && (resumo?.por_membro || []).length >= 2 && (
-              <ChartCard
-                title="Por membro"
-                subtitle="Gastos, receitas e saldo de cada um neste mês"
-                icon={<Users size={16} className="text-foreground" />}
-              >
-                <div className="space-y-4">
-                  {(resumo.por_membro as any[]).map((m, i) => {
-                    const totalGastos = resumo.gastos || 1;
-                    const gasto = m.gastos ?? m.total ?? 0;
-                    const receita = m.receitas ?? 0;
-                    const saldo = m.saldo ?? (receita - gasto);
-                    const pct = totalGastos > 0 ? (gasto / totalGastos) * 100 : 0;
-                    const cor = `hsl(${(m.user_id || m.name).split('').reduce((h: number, c: string) => c.charCodeAt(0) + ((h << 5) - h), 0) % 360} 65% 50%)`;
-                    return (
-                      <div key={m.user_id || i} className="animate-fade-in" style={{ animationDelay: `${i * 30}ms` }}>
-                        <div className="flex items-center justify-between mb-1.5 gap-2">
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <AvatarMembro name={m.name} size="sm" />
-                            <span className="text-sm font-semibold text-foreground truncate">{m.name}</span>
-                          </div>
-                          <span className="text-sm font-bold text-red-500 dark:text-red-400 tabular flex-shrink-0">−{fmt(gasto)}</span>
-                        </div>
-                        <div className="h-2 rounded-full bg-muted overflow-hidden">
-                          <div className="h-full rounded-full transition-all duration-700"
-                               style={{ width: `${Math.min(pct, 100)}%`, background: cor }} />
-                        </div>
-                        <div className="flex items-center gap-3 mt-1 text-[11px] tabular">
-                          <span className="text-green-600 dark:text-green-400">Receitas +{fmt(receita)}</span>
-                          <span className={saldo >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-500 dark:text-red-400'}>
-                            Saldo {saldo >= 0 ? '+' : '−'}{fmt(Math.abs(saldo))}
-                          </span>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </ChartCard>
-            )}
-          </div>
-        )}
+        {tab === 'graficos' && <VisaoDoMes {...visao} />}
+        {tab === 'graficos' && pronto && !ehIos && <Papel p={visao} titulo={`${visao.mesNome} de ${ano}`} pessoa={perfil?.name || ''} />}
 
         {/* ═══════════════════════════════════════════════════════
             TAB: LANÇAMENTOS PENDENTES
@@ -1406,7 +941,6 @@ export default function RelatoriosClient({ phoneInicial, initialData }: { phoneI
               subtitle="Evolução de receitas, despesas e saldo ao longo do ano"
               icon={<Activity size={14} className="text-blue-500" />}
               badgeColor="blue"
-              fullWidth
             >
               {/* ⚠️ Skeleton de altura IGUAL à do gráfico. Antes o dado era
                   fabricado e sempre existia; agora ele vem da rede, e um
@@ -1433,7 +967,6 @@ export default function RelatoriosClient({ phoneInicial, initialData }: { phoneI
               subtitle="Receitas vs Despesas por mês"
               icon={<BarChart3 size={14} className="text-emerald-500" />}
               badgeColor="green"
-              fullWidth
             >
               {anualCarregando
                 ? <div className="h-[260px] rounded-xl bg-muted/40 animate-pulse"
@@ -1467,7 +1000,6 @@ export default function RelatoriosClient({ phoneInicial, initialData }: { phoneI
                   subtitle="Barra sólida é o que já aconteceu · hachurada é estimativa"
                   icon={<CalendarRange size={14} className="text-indigo-500" />}
                   badgeColor="blue"
-                  fullWidth
                 >
                   <GraficoPlanejamento data={plano.linhas} mesAtual={plano.mesAtualIx} />
                   <LegendaPlano />
@@ -1500,53 +1032,25 @@ export default function RelatoriosClient({ phoneInicial, initialData }: { phoneI
 // SUB-COMPONENTES
 // ─────────────────────────────────────────────────────────────
 
-function PremiumStatCard({
-  label, value, change, sub, icon: Icon, hue, positive, negative, accent, delay = 0,
-}: any) {
+function PremiumStatCard({ label, value, sub, icon: Icon, hue, accent }: any) {
   const fmtCru = useDinheiro();
   const fmt = useFmt(fmtCru);
   return (
-    <div className="card rounded-2xl p-5 relative overflow-hidden animate-fade-in" style={{ animationDelay: `${delay}ms` }}>
-      <div className="absolute -top-8 -right-8 w-28 h-28 rounded-full pointer-events-none opacity-40"
-           style={{ background: `radial-gradient(circle, hsl(${hue} 80% 55% / .2) 0%, transparent 70%)` }} />
-
-      <div className="relative">
-        <div className="flex items-center justify-between mb-3">
-          <span className="text-[10px] uppercase tracking-widest font-bold text-muted-foreground">{label}</span>
-          <div className="w-8 h-8 rounded-xl flex items-center justify-center"
-               style={{ background: `hsl(${hue} 80% 55% / 0.12)` }}>
-            <Icon size={14} style={{ color: `hsl(${hue} 65% 50%)` }} />
-          </div>
-        </div>
-        {/* ValorAuto: no mobile o card tem ~2 colunas e o valor negativo
-            ("-R$ 2.529,92") quebrava a linha depois do hífen. Agora fica em
-            uma linha só e a fonte encolhe só o quanto for preciso. */}
-        <ValorAuto
-          max="1.5rem"
-          className={`font-bold tracking-tight ${
-            accent ? (value >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-500') :
-            positive ? 'text-foreground' :
-            negative ? 'text-foreground' :
-                       'text-foreground'
-          }`}
-        >
-          {fmt(value)}
-        </ValorAuto>
-        {sub && <p className="text-xs text-muted-foreground mt-1 truncate">{sub}</p>}
-        {change !== undefined && (
-          <div className="flex items-center gap-1 mt-1.5">
-            <span className={`inline-flex items-center gap-0.5 text-[11px] font-semibold px-1.5 py-0.5 rounded-full ${
-              (positive ? change >= 0 : change <= 0)
-                ? 'bg-green-100 text-green-700 dark:bg-green-950/40 dark:text-green-400'
-                : 'bg-red-100 text-red-700 dark:bg-red-950/40 dark:text-red-400'
-            }`}>
-              {change >= 0 ? <ArrowUpRight size={10} /> : <ArrowDownRight size={10} />}
-              {Math.abs(change)}%
-            </span>
-            <span className="text-[10px] text-muted-foreground">vs mês anterior</span>
-          </div>
-        )}
+    <div className="card rounded-2xl p-4 sm:p-5 h-full">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[13px] font-medium text-muted-foreground leading-tight">{label}</span>
+        <span className="w-[30px] h-[30px] rounded-[10px] flex items-center justify-center flex-shrink-0"
+              style={{ background: `hsl(${hue} 80% 55% / 0.12)` }}>
+          <Icon size={15} style={{ color: `hsl(${hue} 65% 50%)` }} aria-hidden />
+        </span>
       </div>
+      {/* ValorAuto: no mobile o card tem ~2 colunas e o valor negativo
+          ("-R$ 2.529,92") quebrava a linha depois do hífen. */}
+      <ValorAuto max="1.625rem" className={`font-bold tracking-tight leading-none mt-3 ${
+        accent ? (value >= 0 ? 'text-green-700 dark:text-green-400' : 'text-red-600 dark:text-red-400') : 'text-foreground'}`}>
+        {fmt(value)}
+      </ValorAuto>
+      {sub && <p className="text-xs text-muted-foreground mt-2 truncate">{sub}</p>}
     </div>
   );
 }
@@ -1573,8 +1077,9 @@ function ResumoPlano({ plano, ano }: any) {
   const { totalRec, totalDes, saldoAno, pior, primeiroNegativo } = plano;
   return (
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-      <PremiumStatCard label={`Receitas em ${ano}`} value={totalRec} icon={TrendingUp} hue={142} positive delay={0} />
-      <PremiumStatCard label={`Despesas em ${ano}`} value={totalDes} icon={TrendingDown} hue={0} negative delay={60} />
+      {/* Com o ano em curso, somam também a estimativa: a aba Ano mostra só o que já aconteceu. */}
+      <PremiumStatCard label={ano >= new Date().getFullYear() ? 'Receitas previstas' : `Receitas em ${ano}`} value={totalRec} icon={TrendingUp} hue={142} positive delay={0} />
+      <PremiumStatCard label={ano >= new Date().getFullYear() ? 'Despesas previstas' : `Despesas em ${ano}`} value={totalDes} icon={TrendingDown} hue={0} negative delay={60} />
       <PremiumStatCard label="Sobra no ano" value={saldoAno} icon={PiggyBank}
                        hue={saldoAno >= 0 ? 134 : 0} accent delay={120} />
       {/* ⚠️ "Pior acumulado", NÃO "caixa fica negativo". O acumulado aqui é o
@@ -1933,132 +1438,13 @@ function ContasSazonais({ contas, onSalvar, linhas }: any) {
 /* ═══════════════════════════════════════════════════════════════════════
    RITMO DO MÊS — média × mês atual × projeção
    ═══════════════════════════════════════════════════════════════════════ */
-function RitmoDoMes({
-  media, mesesNaMedia, gastoDoMes, projecao, ehMesAtual, diaHoje, diasNoMes,
-  variacao, mesLabel,
-}: any) {
-  const fmtCru = useDinheiro();
-  const fmt = useFmt(fmtCru);
-  const acima = (variacao ?? 0) > 0;
-  // Faixa morta de ±5%: variação de 2% não é "acima da média", é ruído — e
-  // apontar isso como sinal treina a pessoa a ignorar o card.
-  const relevante = variacao !== null && Math.abs(variacao) >= 5;
-  const cor = !relevante ? 'hsl(var(--muted-foreground))' : acima ? RED : BRAND;
-
-  return (
-    <div className="space-y-4 mt-1">
-      <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
-        <BlocoNum label={`Média mensal`} valor={media}
-                  sub={`${mesesNaMedia} ${mesesNaMedia === 1 ? 'mês fechado' : 'meses fechados'}`} />
-        <BlocoNum label={`${mesLabel} até agora`} valor={gastoDoMes}
-                  sub={ehMesAtual ? `dia ${diaHoje} de ${diasNoMes}` : 'mês fechado'} />
-        {projecao !== null && (
-          <BlocoNum label="Projeção do mês" valor={projecao} cor={cor} destaque
-                    sub="se o ritmo continuar" />
-        )}
-      </div>
-
-      {/* A frase é o produto do card: o número sozinho não diz o que fazer. */}
-      {relevante && (
-        <div className="flex items-start gap-2.5 rounded-xl p-3"
-             style={{ background: `color-mix(in srgb, ${cor} 10%, transparent)` }}>
-          {acima ? <AlertTriangle size={15} style={{ color: cor }} className="flex-shrink-0 mt-0.5" />
-                 : <CheckIcon size={15} style={{ color: cor }} className="flex-shrink-0 mt-0.5" />}
-          <p className="text-xs text-foreground leading-relaxed">
-            {projecao !== null ? 'No ritmo atual, ' : ''}
-            {mesLabel} {projecao !== null ? 'deve fechar' : 'fechou'}{' '}
-            <strong style={{ color: cor }}>{Math.abs(variacao).toFixed(0)}% {acima ? 'acima' : 'abaixo'}</strong>{' '}
-            da sua média — {fmt(Math.abs((projecao ?? gastoDoMes) - media))}{' '}
-            {acima ? 'a mais' : 'a menos'} que os {fmt(media)} de sempre.
-          </p>
-        </div>
-      )}
-
-      {/* ⚠️ A projeção é ESTIMATIVA e diz isso na cara. Foi um número inventado
-          apresentado como fato que quebrou esta aba antes; um rótulo honesto é
-          o que separa as duas coisas. */}
-      {projecao !== null && (
-        <p className="text-[11px] text-muted-foreground flex items-center gap-1.5">
-          <Gauge size={11} />
-          Projeção = o que já saiu ({fmt(gastoDoMes)}) dividido por {diaHoje} dias, vezes {diasNoMes}.
-          Não considera contas que ainda vão vencer.
-        </p>
-      )}
-    </div>
-  );
-}
-
-function BlocoNum({ label, valor, sub, cor, destaque }: any) {
-  const fmtCru = useDinheiro();
-  const fmt = useFmt(fmtCru);
-  return (
-    <div className={`rounded-xl p-3 ${destaque ? 'ring-1' : ''} bg-muted/30`}
-         style={destaque ? { ['--tw-ring-color' as any]: cor, background: `color-mix(in srgb, ${cor} 7%, transparent)` } : undefined}>
-      <p className="text-[10px] uppercase tracking-wider font-bold text-muted-foreground">{label}</p>
-      <p className="text-lg font-bold tabular mt-0.5" style={cor ? { color: cor } : undefined}>{fmt(valor)}</p>
-      {sub && <p className="text-[10px] text-muted-foreground mt-0.5">{sub}</p>}
-    </div>
-  );
-}
-
-/* ═══════════════════════════════════════════════════════════════════════
-   LINHA DE LIMITE
-   ═══════════════════════════════════════════════════════════════════════ */
-function LinhaLimite({ nome, limite, gasto, pct, filhas, theme, i }: any) {
-  const fmtCru = useDinheiro();
-  const fmt = useFmt(fmtCru);
-  const temMarca = useTemMarca();
-  const estourou = pct > 100;
-  const perto    = pct >= 80 && pct <= 100;
-  // Status é ÍCONE + TEXTO, nunca a cor sozinha.
-  const cor = estourou ? RED : perto ? '#f59e0b' : BRAND;
-  const restante = limite - gasto;
-
-  return (
-    <div className="animate-fade-in" style={{ animationDelay: `${i * 40}ms` }}>
-      <div className="flex items-center justify-between gap-2 mb-1.5">
-        <div className="flex items-center gap-2 min-w-0">
-          {temMarca(nome)
-            ? <CategoriaIcon nome={nome} icone={theme.emoji} color={theme.color} size={22} />
-            : <span className="text-base flex-shrink-0">{theme.emoji}</span>}
-          <span className="text-sm font-medium text-foreground truncate">{nome}</span>
-          {/* Diz que o número inclui as filhas — sem isso o usuário estranha
-              um gasto maior do que ele lançou naquela categoria. */}
-          {filhas > 0 && (
-            <span className="text-[10px] text-muted-foreground whitespace-nowrap">
-              +{filhas} sub
-            </span>
-          )}
-        </div>
-        <span className="text-xs font-bold tabular whitespace-nowrap flex-shrink-0" style={{ color: cor }}>
-          {fmt(gasto)} <span className="text-muted-foreground font-medium">/ {fmt(limite)}</span>
-        </span>
-      </div>
-
-      <div className="h-2 rounded-full bg-muted/60 overflow-hidden"
-           role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}
-           aria-label={`${nome}: ${Math.round(pct)}% do limite usado`}>
-        <div className="h-full rounded-full transition-all duration-700"
-             style={{ width: `${Math.min(pct, 100)}%`, background: cor }} />
-      </div>
-
-      <p className="text-[11px] mt-1 flex items-center gap-1.5" style={{ color: estourou || perto ? cor : undefined }}>
-        {estourou ? <><AlertTriangle size={10} /> Estourou {fmt(-restante)} ({pct.toFixed(0)}%)</>
-          : perto ? <><AlertTriangle size={10} /> Faltam {fmt(restante)} ({pct.toFixed(0)}% usado)</>
-          : <span className="text-muted-foreground"><CheckIcon size={10} className="inline mr-1" />Sobram {fmt(restante)} ({pct.toFixed(0)}% usado)</span>}
-      </p>
-    </div>
-  );
-}
-
 function ChartCard({
-  title, subtitle, icon, badgeColor, fullWidth, children,
+  title, subtitle, icon, badgeColor, children,
 }: {
   title:    string;
   subtitle?:string;
   icon?:    React.ReactNode;
   badgeColor?: 'green' | 'red' | 'blue' | 'purple';
-  fullWidth?: boolean;
   children: React.ReactNode;
 }) {
   const bgs: Record<string, string> = {
@@ -2069,31 +1455,17 @@ function ChartCard({
   };
 
   return (
-    <div className={`card rounded-2xl p-5 ${fullWidth ? '' : ''}`}>
+    <div className="card rounded-3xl p-5 sm:p-6">
       <div className="flex items-center justify-between mb-4">
         <div>
           <div className="flex items-center gap-2">
             {icon && <div className={`w-7 h-7 rounded-lg flex items-center justify-center ${badgeColor ? bgs[badgeColor] : 'bg-muted'}`}>{icon}</div>}
-            <h3 className="font-semibold text-foreground">{title}</h3>
+            <h3 className="text-[15px] font-semibold tracking-tight text-foreground">{title}</h3>
           </div>
           {subtitle && <p className="text-xs text-muted-foreground mt-1 ml-9">{subtitle}</p>}
         </div>
       </div>
       {children}
-    </div>
-  );
-}
-
-function EmptyDonut({ label }: { label: string }) {
-  const fmtCru = useDinheiro();
-  return (
-    <div className="relative flex flex-col items-center py-4">
-      <DonutVazio />
-      <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none top-2">
-        <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-bold">Total</p>
-        <p className="text-lg font-bold text-muted-foreground tabular">{fmtCru(0)}</p>
-      </div>
-      <p className="text-xs text-muted-foreground mt-4">Nenhuma {label.toLowerCase()} no período</p>
     </div>
   );
 }

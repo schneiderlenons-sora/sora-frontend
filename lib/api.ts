@@ -474,6 +474,12 @@ export const api = {
     /** Os 12 meses do ano, com a MESMA regra do resumo mensal (fonte única no
      *  backend). Alimenta a aba Fluxo de caixa, que antes desenhava os meses a
      *  partir de uma senoide sobre o mês atual. */
+    /** Comparação justa, composição, previsão e 6 meses (backend: services/analiseMes.js). */
+    analise: (phone: string, mes: string, opts?: { criado_por?: string }) => {
+      const params = new URLSearchParams({ mes });
+      if (opts?.criado_por) params.set('criado_por', opts.criado_por);
+      return req<import('./relatorio-mes').AnaliseMes>(`/api/transacoes/${phone}/analise?${params.toString()}`);
+    },
     anual: (phone: string, ano: number, opts?: { criado_por?: string }) => {
       const params = new URLSearchParams({ ano: String(ano) });
       if (opts?.criado_por) params.set('criado_por', opts.criado_por);

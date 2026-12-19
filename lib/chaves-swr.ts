@@ -74,6 +74,9 @@ export const chave = {
   resumo: (p: string, mes: string, criadoPor?: string) =>
     `d:resumo:${p}:${mes}:${criadoPor || T}`,
 
+  /** `api.transacoes.analise(phone, mes, { criado_por })` */
+  analise: (p: string, mes: string, criadoPor?: string) =>
+    `d:analise:${p}:${mes}:${criadoPor || T}`,
   /** `api.transacoes.anual(phone, ano, { criado_por })` */
   anual: (p: string, ano: number | string, criadoPor?: string) =>
     `d:anual:${p}:${ano}:${criadoPor || T}`,

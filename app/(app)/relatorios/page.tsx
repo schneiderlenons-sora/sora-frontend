@@ -10,17 +10,15 @@ export default async function RelatoriosPage() {
   const ctx = await contextoSSR();
   if (!ctx?.grupoId) return <RelatoriosClient phoneInicial={ctx?.phone} />;
   const mes = mesRefSSR(0);
-  const mesAnt = mesRefSSR(-1);
   let initialData: any;
   try {
-    const [resumo, resumoAnt, txs, wallets, cats] = await Promise.all([
+    const [resumo, txs, wallets, cats] = await Promise.all([
       resumoDireto(ctx.grupoId, mes),
-      resumoDireto(ctx.grupoId, mesAnt),
       transacoesDireto(ctx.grupoId, { mes, limit: 500 }),
       walletsDireto(ctx.grupoId, ctx.moedaBase),
       categoriasDireto(ctx.grupoId),
     ]);
-    initialData = { resumo, resumoAnt, txs, wallets, cats };
+    initialData = { resumo, txs, wallets, cats };
   } catch {
     initialData = undefined;
   }

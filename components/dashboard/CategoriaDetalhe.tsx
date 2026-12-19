@@ -31,6 +31,7 @@ import { ChevronDown } from 'lucide-react';
 import { api } from '@/lib/api';
 import { ehPagamentoFatura, ehAjusteSaldo } from '@/lib/categorizar';
 import { fmtDataBR } from '@/lib/data-br';
+import { semMarca } from '@/lib/relatorio-mes';
 
 type Tx = { id: string; data: string; valor: number; observacao?: string | null; carteira_nome?: string | null;
   categoria?: string | null; transferencia?: boolean | null; ignorar_em?: unknown };
@@ -41,11 +42,11 @@ const MAX_LINHAS = 10;
 const ficaFora = (t: Tx) => !!t.ignorar_em || ehAjusteSaldo(t.categoria || '') || t.transferencia === true
   || ehPagamentoFatura(t.categoria || '') || t.categoria === 'Transferências';
 
-function useLancamentos(phone: string, mes: string, categoria: string, ativo: boolean) {
+function useLancamentos(phone: string, mes: string, categoria: string, ativo: boolean, criadoPor?: string) {
   return useSWR(
-    ativo && phone ? `d:cat-tx:${phone}:${mes}:${categoria}` : null,
+    ativo && phone ? `d:cat-tx:${phone}:${mes}:${categoria}${criadoPor ? `:${criadoPor}` : ''}` : null,
     async () => {
-      const r = await api.transacoes.listar(phone, { mes, categoria, tipo: 'Gasto', limit: 300 });
+      const r = await api.transacoes.listar(phone, { mes, categoria, tipo: 'Gasto', limit: 300, criado_por: criadoPor });
       return ((r?.transacoes ?? []) as Tx[])
         .filter((t) => !ficaFora(t))
         .sort((a, b) => Math.abs(b.valor) - Math.abs(a.valor));
@@ -63,10 +64,10 @@ const assinarMQ = (cb: () => void) => {
 };
 const useTemMouse = () => useSyncExternalStore(assinarMQ, () => window.matchMedia(MQ).matches, () => false);
 
-function Lista({ phone, mes, categoria, total, fmt }: {
-  phone: string; mes: string; categoria: string; total: number; fmt: (v: number) => string;
+function Lista({ phone, mes, categoria, total, fmt, criadoPor }: {
+  criadoPor?: string; phone: string; mes: string; categoria: string; total: number; fmt: (v: number) => string;
 }) {
-  const { data, error, isLoading } = useLancamentos(phone, mes, categoria, true);
+  const { data, error, isLoading } = useLancamentos(phone, mes, categoria, true, criadoPor);
   if (error) return <p className="text-xs text-red-500 py-2">Não consegui carregar os lançamentos agora.</p>;
   if (isLoading || !data) {
     return (
@@ -85,7 +86,7 @@ function Lista({ phone, mes, categoria, total, fmt }: {
         {data.slice(0, MAX_LINHAS).map((t) => (
           <li key={t.id} className="flex items-center gap-3 py-2">
             <div className="min-w-0 flex-1">
-              <p className="text-xs font-medium text-foreground truncate">{t.observacao || 'Sem descrição'}</p>
+              <p className="text-xs font-medium text-foreground truncate">{semMarca(t.observacao) || 'Sem descrição'}</p>
               <p className="text-[11px] text-muted-foreground truncate">
                 {fmtDataBR(t.data)}{t.carteira_nome ? ` · ${t.carteira_nome}` : ''}
               </p>
@@ -112,8 +113,10 @@ function Lista({ phone, mes, categoria, total, fmt }: {
  * por vez, decidida por quem renderiza a lista).
  */
 export default function CategoriaDetalhe({
-  phone, mes, categoria, nome, total, fmt, aberta, onToggle, children,
+  phone, mes, categoria, nome, total, fmt, aberta, onToggle, children, criadoPor,
 }: {
+  /** Relatório filtrado por um membro do grupo. */
+  criadoPor?: string;
   phone: string; mes: string; categoria: string; nome: string; total: number;
   fmt: (v: number) => string; aberta: boolean; onToggle: () => void; children: React.ReactNode;
 }) {
@@ -167,7 +170,7 @@ export default function CategoriaDetalhe({
         onMouseLeave={sair}
         aria-expanded={aberta}
         aria-label={`${nome}: ${fmt(total)}. ${aberta ? 'Esconder' : 'Ver'} os lançamentos`}
-        className="w-full text-left rounded-xl -mx-2 px-2 py-1 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors group/cat"
+        className="w-[calc(100%+1rem)] text-left rounded-xl -mx-2 px-2 py-1 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors group/cat"
       >
         {children}
       </button>
@@ -180,7 +183,7 @@ export default function CategoriaDetalhe({
         <div className="overflow-hidden">
           {aberta && (
             <div className="mt-2 rounded-xl border border-border/50 bg-muted/20 px-3 py-2">
-              <Lista phone={phone} mes={mes} categoria={categoria} total={total} fmt={fmt} />
+              <Lista phone={phone} mes={mes} categoria={categoria} total={total} fmt={fmt} criadoPor={criadoPor} />
             </div>
           )}
         </div>
@@ -201,7 +204,7 @@ export default function CategoriaDetalhe({
             <p className="text-sm font-bold text-foreground truncate">{nome}</p>
             <p className="text-sm font-bold tabular text-foreground">{fmt(total)}</p>
           </div>
-          <Lista phone={phone} mes={mes} categoria={categoria} total={total} fmt={fmt} />
+          <Lista phone={phone} mes={mes} categoria={categoria} total={total} fmt={fmt} criadoPor={criadoPor} />
           <p className="text-[10px] text-muted-foreground mt-2 flex items-center gap-1">
             <ChevronDown size={11} /> Clique na categoria pra fixar a lista
           </p>

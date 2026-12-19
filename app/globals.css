@@ -1098,3 +1098,11 @@ html[data-app-ios]:not([data-app-ios-vende]) .oculto-sem-venda-ios { display: no
 @media (prefers-reduced-motion: reduce) {
   .painel-detalhe > *, .painel-barra, .painel-veu, .painel-folha { animation: none; }
 }
+
+/* ── Relatório do mês em PDF (components/relatorios/visao/Papel.tsx) ── */
+#papel-relatorio { display: none; }
+@media print {
+  body:has(#papel-relatorio) > *:not(#papel-relatorio) { display: none !important; }
+  html:has(#papel-relatorio), body:has(#papel-relatorio) { background: #fff !important; height: auto !important; overflow: visible !important; }
+  #papel-relatorio { display: block; color: #18181b; background: #fff; padding: 4mm; }
+}

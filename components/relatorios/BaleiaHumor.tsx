@@ -49,7 +49,12 @@ const META: Record<HumorBaleia, { cor: string; legenda: string }> = {
   triste:     { cor: '#ef4444', legenda: 'Gastos altos esse mês' },
 };
 
-export default function BaleiaHumor({ estado, size = 108 }: { estado: HumorBaleia; size?: number }) {
+export default function BaleiaHumor({ estado, size = 108, tamanho }: {
+  estado: HumorBaleia; size?: number;
+  /** Classes de largura/altura quando ela muda com a tela. ⚠️ Nunca desenhar duas
+   *  baleias e esconder uma: os degradês do SVG têm id, e o da escondida vence. */
+  tamanho?: string;
+}) {
   const { cor, legenda } = META[estado];
   const feliz = estado === 'radiante' || estado === 'feliz';
 
@@ -57,10 +62,10 @@ export default function BaleiaHumor({ estado, size = 108 }: { estado: HumorBalei
     <div className="flex flex-col items-center gap-1.5 select-none" role="img"
          aria-label={`Baleia da Sora: ${legenda}`}>
       <style>{CSS}</style>
-      <div className="relative" style={{ width: size, height: size }}>
+      <div className={`relative ${tamanho || ''}`} style={tamanho ? undefined : { width: size, height: size }}>
         <div className="absolute inset-0 rounded-full blur-2xl opacity-25"
              style={{ background: cor }} aria-hidden />
-        <svg viewBox="0 0 140 120" width={size} height={size} className="relative bw-float" aria-hidden>
+        <svg viewBox="0 0 140 120" width={tamanho ? '100%' : size} height={tamanho ? '100%' : size} className="relative bw-float" aria-hidden>
           <defs>
             <linearGradient id="bwBody" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%"  stopColor="#7cc4f2" />
@@ -99,7 +104,7 @@ export default function BaleiaHumor({ estado, size = 108 }: { estado: HumorBalei
         </svg>
       </div>
 
-      <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full whitespace-nowrap"
+      <span className={`${tamanho ? 'hidden sm:inline' : ''} text-[11px] font-semibold px-2.5 py-1 rounded-full whitespace-nowrap`}
             style={{ color: cor, background: `color-mix(in srgb, ${cor} 12%, transparent)` }}>
         {legenda}
       </span>
