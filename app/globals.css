@@ -1007,3 +1007,94 @@ html[data-app-ios]:not([data-app-ios-vende]) .oculto-sem-venda-ios { display: no
 @media (hover: none) {
   [class~="lg:opacity-0"][class*="lg:group-hover"] { opacity: 1; }
 }
+
+/* ─────────────────────────────────────────────────────────────
+   PAINEL PERSONALIZÁVEL (components/dashboard/painel/Grade.tsx)
+   Cada card traz ordem e vão das DUAS telas em variáveis; a tela
+   escolhe aqui, sem JS, então nada pula depois de pintado.
+   ⚠️ 1024px é a mesma régua do `useTela` (useLayoutPainel.ts).
+───────────────────────────────────────────────────────────── */
+:root { --painel-roxo: #7c3aed; }
+.dark { --painel-roxo: #a78bfa; }
+.painel-grade {
+  position: relative;   /* offsetLeft/Top dos cards são medidos daqui */
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.painel-item {
+  position: relative;
+  min-width: 0;
+  grid-column: span var(--vc);
+  order: var(--oc);
+}
+.painel-item[data-cel='fora'], .painel-item:empty { display: none; }
+@media (min-width: 640px) { .painel-grade { gap: 16px; } }
+@media (min-width: 1024px) {
+  .painel-grade { grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 20px; }
+  .painel-item { grid-column: span var(--vp); order: var(--op); }
+  .painel-item[data-cel='fora'] { display: block; }
+  .painel-item[data-pc='fora'], .painel-item:empty { display: none; }
+}
+
+@keyframes painel-abrir { from { opacity: 0; transform: translateY(-8px); } }
+.painel-detalhe > * { animation: painel-abrir 260ms cubic-bezier(.2, .8, .2, 1); }
+
+/* ── Edição ── */
+.painel-grade[data-editando] { gap: 20px 16px; padding-bottom: 4rem; }
+.painel-grade[data-editando] .painel-item [data-miolo] { transition: opacity 160ms ease; }
+.painel-alca {
+  position: absolute; inset: 0; border-radius: 20px; cursor: grab;
+  touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  transition: box-shadow 160ms ease;
+}
+.painel-alca:hover { box-shadow: 0 0 0 2px hsl(var(--primary) / .7); }
+.painel-alca:focus-visible { outline: none; box-shadow: 0 0 0 3px hsl(var(--primary)); }
+.painel-item[data-arrastando] [data-miolo] { opacity: 0; }
+.painel-item[data-arrastando] .painel-alca { background: hsl(var(--primary) / .1); box-shadow: 0 0 0 2px hsl(var(--primary) / .55); }
+.painel-item[data-arrastando] .painel-tirar, .painel-item[data-arrastando] .painel-tamanho { visibility: hidden; }
+/* Alvo de 44px com o desenho menor dentro. */
+.painel-tirar { position: absolute; top: -18px; left: -18px; width: 44px; height: 44px; display: grid; place-items: center; }
+.painel-tirar > span {
+  width: 26px; height: 26px; border-radius: 999px; display: grid; place-items: center;
+  color: hsl(var(--fg)); background: hsl(var(--bg-card)); border: 1px solid hsl(var(--border));
+  box-shadow: 0 2px 8px rgb(0 0 0 / .16); transition: background 140ms ease, color 140ms ease;
+}
+.painel-tirar:hover > span, .painel-tirar:focus-visible > span { background: #dc2626; color: #fff; }
+.painel-tamanho { position: absolute; right: -4px; bottom: -14px; min-height: 44px; padding: 8px; display: grid; place-items: center; }
+.painel-tamanho > span {
+  display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px; border-radius: 999px;
+  font-size: 12px; font-weight: 600; color: hsl(var(--fg)); background: hsl(var(--bg-card));
+  border: 1px solid hsl(var(--border)); box-shadow: 0 2px 8px rgb(0 0 0 / .16);
+}
+.painel-tamanho:hover > span { border-color: hsl(var(--primary)); }
+
+.painel-fantasma {
+  position: fixed; top: 0; left: 0; z-index: 80; pointer-events: none; transform-origin: center;
+  filter: drop-shadow(0 18px 32px rgb(0 0 0 / .28)); will-change: transform;
+}
+.painel-fantasma .card { background: hsl(var(--bg-card)) !important; transition: none; }
+
+.painel-barra {
+  position: fixed; z-index: 70; display: flex; align-items: center; gap: 8px;
+  left: 0; right: 0; bottom: 0; padding: 10px 14px calc(env(safe-area-inset-bottom, 0px) + 10px);
+  background: hsl(var(--bg-card) / .96); border-top: 1px solid hsl(var(--border));
+  animation: painel-subir 260ms cubic-bezier(.2, .8, .2, 1);
+}
+@media (min-width: 1024px) {
+  .painel-barra {
+    left: calc(50% + 8rem); right: auto; bottom: 28px; transform: translateX(-50%);
+    padding: 8px; border: 1px solid hsl(var(--border)); border-radius: 24px;
+    box-shadow: 0 18px 48px rgb(0 0 0 / .22); animation-name: painel-subir-centro;
+  }
+}
+@keyframes painel-subir { from { transform: translateY(100%); } }
+@keyframes painel-subir-centro { from { opacity: 0; transform: translate(-50%, 24px); } }
+@keyframes painel-veu { from { opacity: 0; } }
+.painel-veu { animation: painel-veu 200ms ease-out; }
+.painel-folha { animation: painel-subir 320ms cubic-bezier(.2, .85, .25, 1); }
+@media (min-width: 1024px) { .painel-folha { animation: painel-folha-pc 240ms cubic-bezier(.2, .8, .2, 1); } }
+@keyframes painel-folha-pc { from { opacity: 0; transform: scale(.96); } }
+@media (prefers-reduced-motion: reduce) {
+  .painel-detalhe > *, .painel-barra, .painel-veu, .painel-folha { animation: none; }
+}

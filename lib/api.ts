@@ -300,6 +300,12 @@ export const api = {
       set: (body: Partial<AvisosPrefs>) =>
         req<{ ok: boolean }>('/api/user/avisos', { method: 'POST', body: JSON.stringify(body) }),
     },
+    /** Arranjo do painel (lib/painel-layout.ts). `salvo: false` = a migration 232 ainda não rodou. */
+    painel: {
+      get: () => req<{ layout: unknown | null; salvo: boolean }>('/api/user/painel'),
+      salvar: (layout: unknown | null) =>
+        req<{ ok: boolean; salvo: boolean }>('/api/user/painel', { method: 'POST', body: JSON.stringify({ layout }) }),
+    },
     /** Reseta os dados da conta por módulo (sem excluir a conta). */
     resetar: (body: { financas?: boolean; negocios?: boolean; grow?: boolean }) =>
       req<{ ok: boolean; resetado: Record<string, boolean> }>('/api/user/resetar', {

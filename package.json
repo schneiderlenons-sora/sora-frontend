@@ -57,6 +57,7 @@
     "eval:receber": "npx tsx lib/receber.eval.mjs",
     "eval:categoria-divida": "npx tsx lib/categoria-divida.eval.mjs",
     "eval:situacao-transacao": "npx tsx lib/situacao-transacao.eval.mjs",
+    "eval:painel": "npx tsx lib/painel-layout.eval.mjs",
     "eval:por-categoria": "npx tsx lib/por-categoria.eval.mjs",
     "eval:nome-conta": "npx tsx lib/nome-conta.eval.mjs",
     "eval:grafico-faturas": "npx tsx lib/grafico-faturas.eval.mjs",

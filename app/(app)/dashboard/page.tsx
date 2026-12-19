@@ -1,5 +1,5 @@
 import { contextoSSR } from '@/lib/ssr';
-import { dashboardDireto } from '@/lib/ssr-data';
+import { dashboardDireto, layoutDoPainel } from '@/lib/ssr-data';
 import DashboardClient from './DashboardClient';
 
 // SSR: busca o dashboard no SERVIDOR e entrega o HTML já pintado. Agora lê
@@ -18,12 +18,14 @@ export default async function DashboardPage() {
   const ctx = await contextoSSR();
   if (!ctx) return <DashboardClient />;
 
-  let data: any;
-  try {
-    if (ctx.grupoId) data = await dashboardDireto(ctx.grupoId, mesAtual(), mesAnterior(), ctx.moedaBase);
-  } catch {
-    data = undefined;
-  }
+  // O arranjo vem junto: se chegasse depois, o painel pintaria o padrão e os
+  // cards trocariam de lugar na frente da pessoa.
+  const [data, layout] = await Promise.all([
+    ctx.grupoId
+      ? dashboardDireto(ctx.grupoId, mesAtual(), mesAnterior(), ctx.moedaBase).catch(() => undefined)
+      : undefined,
+    layoutDoPainel(ctx.userId).catch(() => undefined),
+  ]);
   // Só usa se veio na forma esperada; senão deixa o cliente buscar.
-  return <DashboardClient phoneInicial={ctx.phone} initialData={data?.resumo ? data : undefined} />;
+  return <DashboardClient phoneInicial={ctx.phone} initialData={data?.resumo ? data : undefined} layoutInicial={layout} />;
 }

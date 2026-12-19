@@ -55,18 +55,15 @@ function GrowHabitosCard({ pronto = true }: { pronto?: boolean }) {
     <div ref={ref} className="card rounded-3xl p-5 sm:p-6 flex flex-col h-full animate-fade-in" style={{ animationDelay: '60ms' }}>
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2.5 min-w-0">
-          <span className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0"
-                style={{ background: 'color-mix(in srgb, hsl(var(--primary)) 14%, transparent)' }}>
-            <Target size={17} className="text-primary" />
+          <span className="w-8 h-8 rounded-[10px] flex items-center justify-center flex-shrink-0"
+                style={{ background: 'color-mix(in srgb, hsl(var(--primary)) 12%, transparent)' }}>
+            <Target size={16} className="text-primary" aria-hidden />
           </span>
-          <div className="min-w-0">
-            <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground leading-none">Hábitos de hoje</p>
-            <p className="text-sm font-bold text-foreground leading-tight mt-0.5">
-              {habitosHoje.length ? `${habFeitos} de ${habitosHoje.length} concluídos` : 'Sem hábitos hoje'}
-            </p>
-          </div>
+          <h2 className="text-[15px] font-semibold text-foreground tracking-tight truncate">Hábitos de hoje</h2>
         </div>
-        <span className="text-base font-bold tabular-nums text-primary flex-shrink-0">{habPct}%</span>
+        <span className="text-xs font-medium text-muted-foreground tabular flex-shrink-0">
+          {habitosHoje.length ? `${habFeitos} de ${habitosHoje.length}` : 'Nenhum hoje'}
+        </span>
       </div>
 
       {habitosHoje.length > 0 && (

@@ -174,7 +174,7 @@ export default function BottomNav({ onPerfil }: { onPerfil: () => void }) {
   return (
     <>
       <nav
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 [body[data-painel-edicao]_&]:hidden"
         aria-label={ehNegocios ? 'Navegação do painel Negócios' : 'Navegação principal'}
       >
         <div className="relative" style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}>

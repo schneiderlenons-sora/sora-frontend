@@ -22,7 +22,9 @@ const BRAND  = 'hsl(var(--primary))';
 const BRAND2 = '#3dd68c';
 
 const fmtShortCru = (v: number, simbolo: string) =>
-  v >= 1000 ? `${simbolo}${(v / 1000).toFixed(0)}k` : v > 0 ? `${simbolo}${v}` : `${simbolo}0`;
+  // Uma casa no "mil": sem ela, 1.350 e 900 viravam "1k" e "900", e duas
+  // marcas seguidas do eixo repetiam o mesmo rótulo.
+  v >= 1000 ? `${simbolo}${(v / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}k` : v > 0 ? `${simbolo}${Math.round(v)}` : `${simbolo}0`;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function ChartTooltip({ active, payload, label }: any) {
@@ -65,14 +67,14 @@ export default function GraficoGastos({ modo, barras, area }: Props) {
         <BarChart data={barras} barSize={28}>
           <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
           <XAxis dataKey="name" tick={{ fontSize: 11, fill: 'hsl(var(--fg-muted))' }} axisLine={false} tickLine={false} />
-          <YAxis tick={{ fontSize: 11, fill: 'hsl(var(--fg-muted))' }} axisLine={false} tickLine={false} tickFormatter={fmtShort} />
+          <YAxis width={50} tick={{ fontSize: 11, fill: 'hsl(var(--fg-muted))' }} axisLine={false} tickLine={false} tickFormatter={fmtShort} />
           <Tooltip content={<ChartTooltip />} cursor={{ fill: 'hsl(var(--bg-muted))' }} />
           <Bar dataKey="gastos" name="Gastos" radius={[6, 6, 0, 0]}>
             {barras.map((b, i) => <Cell key={i} fill={b.color} />)}
           </Bar>
         </BarChart>
       ) : (
-        <AreaChart data={area} margin={{ top: 4, right: 4, left: -24, bottom: 0 }}>
+        <AreaChart data={area} margin={{ top: 4, right: 4, left: 0, bottom: 0 }}>
           <defs>
             <linearGradient id="gFluxoArea" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%"   stopColor={BRAND}  stopOpacity={0.55} />
@@ -83,7 +85,7 @@ export default function GraficoGastos({ modo, barras, area }: Props) {
           <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
           <XAxis dataKey="dia" tick={{ fontSize: 10, fill: 'hsl(var(--fg-muted))' }} axisLine={false} tickLine={false}
                  tickFormatter={v => Number(v) % 5 === 0 ? v : ''} />
-          <YAxis tick={{ fontSize: 10, fill: 'hsl(var(--fg-muted))' }} axisLine={false} tickLine={false} tickFormatter={fmtShort} />
+          <YAxis width={50} tick={{ fontSize: 10, fill: 'hsl(var(--fg-muted))' }} axisLine={false} tickLine={false} tickFormatter={fmtShort} />
           <Tooltip content={<ChartTooltip />} />
           <Area
             type="monotone"
@@ -92,7 +94,7 @@ export default function GraficoGastos({ modo, barras, area }: Props) {
             stroke={BRAND}
             fill="url(#gFluxoArea)"
             strokeWidth={2.5}
-            dot={{ r: 2, fill: BRAND, strokeWidth: 0 }}
+            dot={false}
             activeDot={{ r: 5, fill: BRAND, stroke: 'white', strokeWidth: 2 }}
           />
         </AreaChart>

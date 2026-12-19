@@ -2,9 +2,11 @@ import { supabaseAdmin } from '@/lib/supabase-admin';
 import { limitesDoMes, INICIO_HERANCA } from './limite-heranca';
 import { ehPagamentoFatura, ehPagamentoFaturaLegado, ehAjusteSaldo } from './categorizar';
 import { somarPorCategoria } from './por-categoria';
+import { repartirPorCarteira } from './gasto-por-carteira';
 import { proximoVencimento, hojeSP } from './vencimento-divida';
 import { usaValorPago, saldoDaDivida, proximaParcela } from './saldo-divida';
 import { normalizarMoeda, casasDaMoeda } from './moeda';
+import type { LayoutPainel } from './painel-layout';
 
 // =============================================================================
 // Leitura DIRETA no Supabase para o SSR — corta o hop lento do Render no
@@ -62,6 +64,10 @@ async function arquivadasOk(): Promise<boolean> {
 }
 // Porte fiel de services/resumoTransacoes.calcularResumo.
 export async function resumoDireto(grupoId: string, mes: string, criadoPorId?: string) {
+  // Cartões do grupo, em paralelo: é o que separa "conta" de "cartão".
+  const lendoCartoes = Promise.resolve(
+    supabaseAdmin.from('wallets').select('nome').eq('grupo_id', grupoId).eq('tipo', 'Crédito'),
+  ).catch((error) => ({ data: null, error }));
   // ⚠️ `ignorar_em` (146) precisa vir: `ehTransferencia` a lê. A montagem é
   // uma função porque pode ser refeita SEM a coluna — pedir coluna inexistente
   // reprova o SELECT inteiro e o resumo do mês voltaria vazio pra toda a base
@@ -79,7 +85,7 @@ export async function resumoDireto(grupoId: string, mes: string, criadoPorId?: s
     return q;
   };
 
-  const BASE = 'tipo, categoria, valor, criado_por, transferencia';
+  const BASE = 'tipo, categoria, valor, criado_por, transferencia, carteira_nome';
   let { data: rows, error: errIgnorar } =
     await montar(`${BASE}, ignorar_em`) as { data: any[] | null; error: any };
   if (errIgnorar && /ignorar_em/i.test(errIgnorar.message || '')) {
@@ -116,9 +122,15 @@ export async function resumoDireto(grupoId: string, mes: string, criadoPorId?: s
     (usrs || []).forEach((u: any) => { nomes[u.id] = { name: u.name, phone: u.phone }; });
   }
 
+  // Sem a lista de cartões os campos NÃO saem (espelho do backend).
+  const cartoes = await lendoCartoes;
+  const repartido = cartoes.error ? {}
+    : repartirPorCarteira(linhasGasto, (cartoes.data || []).map((w: any) => w.nome));
+
   return {
     receitas, gastos,
     saldo: receitas - gastos,
+    ...repartido,
     por_categoria: somarPorCategoria(linhasGasto),
     por_categoria_receitas: somarPorCategoria(linhasReceita, { padrao: 'Outros' }),
     por_membro: Object.entries(porMembro)
@@ -437,4 +449,16 @@ export async function dashboardDireto(grupoId: string, mes: string, mesAnt: stri
     categoriasDireto(grupoId),
   ]);
   return { resumo, resumoAnt, wallets, txsRec, txsMes, categorias };
+}
+
+/**
+ * Arranjo do painel da pessoa (users.dash_layout, migration 232).
+ * ⚠️ Leitura SEPARADA de propósito: coluna nova no meio da consulta principal
+ * derrubaria o painel inteiro antes de a migration rodar. `undefined` = não deu
+ * pra saber (o cliente pergunta ao backend); `null` = nunca personalizou.
+ */
+export async function layoutDoPainel(userId: string): Promise<LayoutPainel | null | undefined> {
+  const { data, error } = await supabaseAdmin.from('users').select('dash_layout').eq('id', userId).maybeSingle();
+  if (error) return undefined;
+  return ((data as any)?.dash_layout as LayoutPainel | null) ?? null;
 }
