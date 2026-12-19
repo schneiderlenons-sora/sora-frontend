@@ -580,7 +580,7 @@ Cliente com Banco Inter: **R$ 10.217,60 no painel × R$ 1.995,24 no banco**.
 - ⚠️ **A tela de cartões tinha uma SEGUNDA fonte da verdade.** `CartaoClient`
   calculava a fatura por conta própria e, no cartão de OF, usava `−wallets.saldo`
   direto — então o guard do backend não a alcançava. Agora ela lê o `restante`
-  do payload de `/wallets/faturas`, que já buscava. O `ResumoCards` do dashboard
+  do payload de `/wallets/faturas`, que já buscava. O card Gasto no cartão (`painel/CardsDinheiro.tsx`) do dashboard
   sempre fez certo (`restanteApi ?? local`); era por isso que as duas telas
   mostravam números diferentes pro mesmo cartão.
 

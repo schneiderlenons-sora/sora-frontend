@@ -430,3 +430,48 @@ guardado por aparelho (`sora-contas-ordem`).
 - Vale também pras arquivadas e pra seção "Contas da empresa".
 - Os seletores de conta (transferir, nova transação) e os saldos do WhatsApp
   seguem em ordem alfabética.
+
+## Dashboard editável (19/12/2026, sugestão de cliente)
+
+Pedido: "Saldo em Contas - Receitas - Despesas (sem cartão) - Gasto no cartão".
+Virou a ordem de fábrica no computador **e** um painel que cada um monta. Código em
+`components/dashboard/painel/`; regra pura em `lib/painel-layout.ts` (`eval:painel`).
+
+- **Backup de antes:** tag `backup-painel-2026-12-19` nos dois repositórios (e o
+  branch `backup/painel-2026-12-19` no frontend, commit `38f69cb`).
+- **Computador e celular têm layouts separados**, mas o HTML é um só: cada card leva
+  `--op/--vp` (PC) e `--oc/--vc` (celular) e o `.painel-grade` escolhe em 1024 px.
+- ⚠️ **O layout não passa pelo SWR**: o cache do SWR fica no localStorage e venceria
+  o valor do servidor. Ordem: memória da visita → SSR → localStorage.
+- ⚠️ **Durante a edição a ordem do DOM fica congelada** (só muda o `order` do CSS).
+  Mover o elemento cancela o gesto de toque no meio. Ao concluir, o DOM acompanha,
+  pra leitor de tela e Tab seguirem a ordem visual.
+- Toque: segurar 190 ms começa o arraste; antes disso é rolagem. Dá pra mover com as
+  setas do teclado. A barra de baixo some durante a edição (`body[data-painel-edicao]`).
+- Card novo: entra em `lib/painel-layout.ts` (tamanhos permitidos), em `registro.tsx` e
+  ganha uma `Miniatura`. Quem já tem layout salvo vê o card novo só na galeria.
+- Salva em `users.dash_layout` (**migration 232**). Sem ela a rota responde
+  `salvo:false` e o layout fica só no aparelho.
+- ⚠️ `gastos_conta + gastos_cartao = gastos`, sempre, e o cartão conta pela **data da
+  compra**, nunca pela fatura (`gastoPorCarteira.js` + porte em `lib/gasto-por-carteira.ts`).
+- O "vs mês anterior" do dashboard ainda compara o mês em curso com o anterior INTEIRO;
+  Relatórios compara o mesmo trecho. Decisão do dono pendente.
+
+## Aba Relatórios redesenhada (19/12/2026)
+
+`components/relatorios/visao/` + regra pura em `lib/relatorio-mes.ts`
+(`eval:relatorio-mes`). Comparação, previsão e gasto acumulado vêm de
+`GET /api/transacoes/:phone/analise` (`services/analiseMes.js`, `eval:analise-mes`).
+
+- **Mês em curso × mesmo trecho do mês anterior** (dia 1 até hoje). Comparar 19 dias
+  com 30 dizia "56% a menos" pra quem gastava igual.
+- **Previsão** = já lançado + contas em aberto + ritmo do dia a dia dos últimos 3 meses.
+  Medida em out e nov/2026 (187 casos): erro mediano no dia 14 caiu de 41% pra 23%. Com
+  filtro por membro não há previsão (as contas em aberto são do grupo).
+- `Acumulado.tsx`: ⚠️ o SVG estica; traço é `non-scaling-stroke` e bolinha é HTML.
+- ⚠️ `BaleiaHumor`: nunca desenhar duas e esconder uma. Os degradês têm id e o da
+  escondida vence (a baleia saía sem cor). Usar `tamanho="w-.. sm:w-.."`.
+- ⚠️ Descrição exibida passa por `semMarca()`: "[Recorrente] Aluguel" é marca interna.
+- **PDF**: `Papel.tsx` é um portal que só existe em `@media print`; o botão chama
+  `window.print()` e some no app de iPhone (a WebView não imprime).
+- O erro de console `reading '_id'` é do script da Utmify, aparece em toda página.

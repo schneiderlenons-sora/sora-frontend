@@ -173,7 +173,7 @@ Comunidade 1,9 → 0,8 · demais do Grow 0,28–0,66 s.**
   usada pelo item E pelo aquecimento. Item com cadeado não aquece dado (403).
 - Custo é **uma vez por aparelho**: `aquecer` pula a chave que o cache (salvo no
   aparelho) já tem. Hábitos/Tarefas/Agenda quase sempre já vêm do
-  `GrowResumo` do dashboard.
+  card de hábitos do dashboard.
 - ⚠️ **Tela nova do Grow (ou chave mudada) entra em `DADOS_DO_MENU`**: o
   `eval:prefetch` §5 lê cada página e trava chave E chamada dos dois lados, e
   exige que todo item do Grow no menu tenha o que aquecer.
