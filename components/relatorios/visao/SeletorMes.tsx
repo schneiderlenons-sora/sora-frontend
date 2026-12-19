@@ -27,7 +27,7 @@ export default function SeletorMes({ ano, mes, onMudar }: { ano: number; mes: nu
 
   return (
     <div ref={ref} className="relative flex-1 sm:flex-none">
-      <div className="card rounded-2xl flex items-center justify-between">
+      <div className="card rounded-2xl sm:py-[3px] flex items-center justify-between">
         <button type="button" onClick={() => andar(-1)} aria-label="Mês anterior" className={seta}><ChevronLeft size={18} /></button>
         <button type="button" onClick={() => { setAnoVisto(ano); setAberto((a) => !a); }} aria-expanded={aberto}
           className="h-11 px-2 sm:min-w-[176px] inline-flex items-center justify-center gap-1.5 text-[15px] font-semibold text-foreground rounded-xl hover:bg-muted/60 transition-colors">

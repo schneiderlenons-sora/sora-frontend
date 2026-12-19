@@ -637,59 +637,73 @@ export default function RelatoriosClient({ phoneInicial, initialData }: { phoneI
     <>
       <div className="max-w-7xl mx-auto pb-20 space-y-6">
 
-        {/* `pr-14`: o botão de tema é fixo neste canto. */}
-        <div className="flex items-center justify-between gap-3 pr-14">
-          <h1 className="text-[28px] sm:text-4xl font-bold text-foreground tracking-tight leading-none">Relatórios</h1>
-          <div className="flex items-center gap-1">
-            <BotaoOlhoValores />
-            <button type="button" onClick={carregar} disabled={refreshing} aria-label="Atualizar" title="Atualizar" className="btn-ghost w-11 h-11 text-sm">
-              <RefreshCw size={16} className={refreshing ? 'animate-spin' : ''} />
-            </button>
+        {/* Mesmo card de topo de Metas, Limites e Transações. */}
+        <div className="relative overflow-hidden rounded-3xl p-6 sm:p-8 animate-fade-in border border-border/60"
+             style={{ background: 'linear-gradient(135deg, hsl(var(--bg-card)) 0%, hsl(var(--bg-subtle)) 100%)' }}>
+          <div className="absolute inset-0 pointer-events-none opacity-50"
+               style={{ background: 'radial-gradient(ellipse at top right, hsl(var(--primary) / .12) 0%, transparent 60%)' }} />
+          <div className="relative flex flex-col sm:flex-row sm:items-end justify-between gap-5">
+            <div>
+              <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-primary/10 mb-3">
+                <BarChart3 size={12} style={{ color: BRAND }} aria-hidden />
+                <span className="text-[11px] font-semibold uppercase tracking-wider" style={{ color: BRAND }}>Análise financeira</span>
+              </div>
+              <h1 className="text-3xl sm:text-4xl font-bold text-foreground tracking-tight leading-none">Relatórios</h1>
+              <p className="text-muted-foreground text-sm mt-2 max-w-md">
+                Entenda para onde foi o seu dinheiro e como o mês deve fechar.
+              </p>
+            </div>
+            <div className="flex items-center gap-2 -ml-3.5 sm:ml-0">
+              <BotaoOlhoValores />
+              <button type="button" onClick={carregar} disabled={refreshing} aria-label="Atualizar" title="Atualizar"
+                className="btn-outline w-11 h-11 sm:w-10 sm:h-10 p-0">
+                <RefreshCw size={15} className={refreshing ? 'animate-spin' : ''} />
+              </button>
+              {tab === 'graficos' && !ehIos && (
+                <button type="button" onClick={() => window.print()} title="Salvar em PDF ou imprimir"
+                  className="btn-outline h-11 sm:h-10 px-4 text-sm gap-2">
+                  <FileDown size={15} aria-hidden /> PDF
+                </button>
+              )}
+            </div>
           </div>
         </div>
 
-        {/* ⚠️ O NOME APARECE SEMPRE. No celular só havia o ícone, e quatro ícones
-            parecidos não dizem em qual deles está o que se procura. */}
-        <div role="tablist" aria-label="Relatórios" className="grid grid-cols-4 sm:flex sm:w-fit gap-1 bg-muted/50 rounded-2xl p-1">
-          {([
-            { v: 'graficos',     l: 'Mês',             icon: BarChart3 },
-            { v: 'pendentes',    l: 'Pendentes',       icon: ClipboardList },
-            { v: 'fluxo',        l: 'Ano',             icon: Activity },
-            { v: 'planejamento', l: 'Planejar',        icon: CalendarRange },
-          ] as { v: Tab; l: string; icon: any }[]).map(({ v, l, icon: Icon }) => (
-            <button key={v} type="button" role="tab" aria-selected={tab === v} onClick={() => setTab(v)}
-              className={`flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 px-1 sm:px-5 min-h-[52px] sm:min-h-[44px] rounded-xl text-xs sm:text-sm font-medium transition-all ${
-                tab === v ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}>
-              <Icon size={16} aria-hidden /> {l}
-            </button>
-          ))}
-        </div>
-
+        {/* Abas e mês na mesma linha; onde não cabe, o mês desce inteiro. */}
         <div className="flex flex-wrap items-center gap-2.5">
+          {/* ⚠️ O NOME APARECE SEMPRE. No celular só havia o ícone, e quatro ícones
+              parecidos não dizem em qual deles está o que se procura. */}
+          <div role="tablist" aria-label="Relatórios" className="w-full grid grid-cols-4 sm:flex sm:w-fit gap-1 bg-muted/50 rounded-2xl p-1">
+            {([
+              { v: 'graficos',     l: 'Mês',             icon: BarChart3 },
+              { v: 'pendentes',    l: 'Pendentes',       icon: ClipboardList },
+              { v: 'fluxo',        l: 'Ano',             icon: Activity },
+              { v: 'planejamento', l: 'Planejar',        icon: CalendarRange },
+            ] as { v: Tab; l: string; icon: any }[]).map(({ v, l, icon: Icon }) => (
+              <button key={v} type="button" role="tab" aria-selected={tab === v} onClick={() => setTab(v)}
+                className={`flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 px-1 sm:px-5 min-h-[52px] sm:min-h-[44px] rounded-xl text-xs sm:text-sm font-medium transition-all ${
+                  tab === v ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}>
+                <Icon size={16} aria-hidden /> {l}
+              </button>
+            ))}
+          </div>
           <SeletorMes ano={ano} mes={mes} onMudar={(a, m) => { setAno(a); setMes(m); }} />
           {(mes !== hoje.getMonth() || ano !== hoje.getFullYear()) && (
             <button type="button" onClick={() => { setMes(hoje.getMonth()); setAno(hoje.getFullYear()); }}
-              className="min-h-[46px] px-3.5 sm:px-4 rounded-2xl text-sm font-semibold bg-primary/10 text-green-700 dark:text-primary hover:bg-primary/20 transition-colors">
-              {/* Curto no celular: com "Mês atual" o PDF caía sozinho pra segunda linha. */}
-              <span className="sm:hidden" aria-hidden>Hoje</span><span className="sr-only sm:not-sr-only">Mês atual</span>
+              className="min-h-[46px] sm:min-h-[52px] px-4 rounded-2xl text-sm font-semibold bg-primary/10 text-green-700 dark:text-primary hover:bg-primary/20 transition-colors">
+              Mês atual
             </button>
           )}
           {/* Filtro por membro — só em gestão compartilhada com 2+ membros */}
           {compartilhado && membros.length > 1 && (
             <select value={membroFiltro} onChange={e => setMembroFiltro(e.target.value)} aria-label="Filtrar por membro"
-              className="card min-h-[46px] flex-1 sm:flex-none px-4 rounded-2xl text-sm font-medium text-foreground cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+              className="card min-h-[46px] sm:min-h-[52px] flex-1 sm:flex-none px-4 rounded-2xl text-sm font-medium text-foreground cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
               <option value="todos">Todos os membros</option>
               {membros.map(m => {
                 const id = m.user_id || m.users?.id;
                 return <option key={id} value={id}>{m.users?.name || 'Membro'}</option>;
               })}
             </select>
-          )}
-          {tab === 'graficos' && !ehIos && (
-            <button type="button" onClick={() => window.print()} title="Salvar em PDF ou imprimir"
-              className="card rounded-2xl min-h-[46px] px-3.5 sm:px-4 inline-flex items-center gap-2 text-sm font-semibold text-foreground sm:ml-auto hover:border-primary/50 transition-colors">
-              <FileDown size={16} aria-hidden /> PDF
-            </button>
           )}
         </div>
 

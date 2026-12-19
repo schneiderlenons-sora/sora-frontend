@@ -472,6 +472,8 @@ Virou a ordem de fábrica no computador **e** um painel que cada um monta. Códi
 - ⚠️ `BaleiaHumor`: nunca desenhar duas e esconder uma. Os degradês têm id e o da
   escondida vence (a baleia saía sem cor). Usar `tamanho="w-.. sm:w-.."`.
 - ⚠️ Descrição exibida passa por `semMarca()`: "[Recorrente] Aluguel" é marca interna.
+- Topo: o MESMO card de Metas/Limites/Transações (etiqueta, título, frase, ações à direita).
+  A versão sem card foi recusada pelo dono em 19/12. Abas e seletor de mês na mesma linha.
 - **PDF**: `Papel.tsx` é um portal que só existe em `@media print`; o botão chama
   `window.print()` e some no app de iPhone (a WebView não imprime).
 - O erro de console `reading '_id'` é do script da Utmify, aparece em toda página.
