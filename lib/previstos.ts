@@ -52,6 +52,7 @@ export type FaturaProjetada = {
   /** 'YYYY-MM-DD' do vencimento. */
   venc?: string | null;
   nos_previstos?: boolean | null;
+  a_receber?: AReceber[] | null; previstos_minha_parte?: boolean | null;
 };
 
 /** Um evento que MUDA o mês em relação ao anterior — o miolo da tela. */
@@ -99,6 +100,7 @@ export type MesProjetado = {
 
 import { valorDaParcelaEm } from './planilha-parcelas';
 import { ocorrenciasNoMes } from '@/lib/frequencia-recorrencia';
+import { usaMinhaParte, valorNoPrevisto, type AReceber } from './parte-na-fatura';
 
 const cent = (n: number) => Math.round((Number(n) || 0) * 100) / 100;
 
@@ -203,7 +205,7 @@ export function linhasDoMes(params: {
   // já publicou entra; o resto fica de fora, e a tela diz isso.
   for (const f of faturas || []) {
     if (f.nos_previstos === false) continue;
-    const restante = cent(f.restante);
+    const restante = cent(valorNoPrevisto(f));
     if (!(restante > 0) || !f.venc) continue;
     if (String(f.venc).slice(0, 7) !== ym) continue;
     linhas.push({ origem: 'fatura', tipo: 'Gasto', valor: restante, vezes: 1, estimado: false, ref: f });
@@ -324,12 +326,12 @@ export function projetarMeses(params: {
 
     for (const f of faturas || []) {
       if (f.nos_previstos === false) continue;
-      const restante = cent(f.restante);
+      const restante = cent(valorNoPrevisto(f));
       if (!(restante > 0) || !f.venc) continue;
       if (String(f.venc).slice(0, 7) !== ym) continue;
       eventos.push({
         tipo: 'fatura',
-        texto: `Fatura ${f.nome || 'do cartão'}`,
+        texto: `Fatura ${f.nome || 'do cartão'}${usaMinhaParte(f) ? ' (sua parte)' : ''}`,
         efeito: -restante,
       });
     }

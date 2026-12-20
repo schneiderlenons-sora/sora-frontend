@@ -52,6 +52,7 @@
     "eval:importar-pdf": "npx tsx lib/importar-pdf.eval.mjs",
     "eval:play-billing": "npx tsx lib/play-billing.eval.mjs",
     "eval:ainda-vem-mes": "npx tsx lib/ainda-vem-mes.eval.mjs",
+    "eval:parte-na-fatura": "npx tsx lib/parte-na-fatura.eval.mjs",
     "eval:conta-empresa": "npx tsx lib/conta-empresa.eval.mjs",
     "eval:chamados-admin": "npx tsx lib/chamados-admin.eval.mjs",
     "eval:receber": "npx tsx lib/receber.eval.mjs",

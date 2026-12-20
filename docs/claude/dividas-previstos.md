@@ -848,3 +848,24 @@ provável ao lado.
   da tela: corrigido.
 - Os lançamentos em dobro antigos não foram mexidos; aparecem em "Já chegou do
   banco" (últimos 92 dias) pra pessoa juntar.
+
+## "Só a minha parte" da fatura nos Previstos (20/12/2026) — migration 233
+
+Sugestão do Arisson: fatura de 7.700, com 2.460 da esposa e 532 da mãe; nos
+previstos devia aparecer 4.708. Em Previstos → "Faturas nos previstos", cartão
+com compras divididas ganha a escolha "Fatura inteira | Só a minha parte".
+
+- Coluna `wallets.previstos_minha_parte` (por cartão, padrão `false`). Sem a 233 o
+  PUT responde 400 em texto de cliente e a tela volta a escolha.
+- `GET /wallets/faturas` manda `a_receber: [{pessoa, valor}]` (só quando alguém deve)
+  e `previstos_minha_parte`. Quem deve quanto sai de `divisoesLista.js`, a mesma
+  conta da tela "Divididos". Medido em 229 grupos: nenhum outro campo mudou.
+- ⚠️ **Desconta o que FALTA receber, nunca a parte toda.** Quem já pagou mandou o
+  dinheiro pra conta e ele já está no saldo; descontar de novo contaria duas vezes.
+- ⚠️ **Toda soma de fatura em PREVISÃO passa por `valorNoPrevisto`**
+  (`lib/parte-na-fatura.ts`, espelho de `services/parteNaFatura.js`): está dentro de
+  `ainda-vem-mes`, `previstos` e `extrato-futuro`, então vale em Previstos, card da aba
+  Transações, "Contas a pagar" do dashboard, Pendentes dos Relatórios e widget "Livre".
+- Seguem com o valor do banco: aba Cartões, pagar fatura, relatórios de gasto, "Contas
+  do mês" e o `aPagarPeriodo` do WhatsApp (a conta a pagar é a inteira).
+- Evals: `eval:parte-na-fatura` (nos dois repositórios) e `eval:ainda-vem-mes-back`.

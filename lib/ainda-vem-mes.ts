@@ -22,6 +22,7 @@
 // =============================================================================
 
 import { aindaVemNoMes, diaHojeSP, itemPrevistoDe, vezesQueAindaVem } from './saldo-projetado';
+import { usaMinhaParte, valorNoPrevisto, type AReceber } from './parte-na-fatura';
 import { proximoVencimento } from './vencimento-divida';
 
 export type PrevistoRestante = {
@@ -56,6 +57,7 @@ type Div = {
 type Fat = {
   cartao_id: string; nome?: string | null; restante?: number | string | null;
   venc?: string | null; nos_previstos?: boolean | null;
+  a_receber?: AReceber[] | null; previstos_minha_parte?: boolean | null;
 };
 
 const hojeISO = (agora: Date) => agora.toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
@@ -152,13 +154,14 @@ export function previstosRestantesDoMes(p: {
   // guardar. Quem projeta vários meses (aba Previstos) tem de tirá-la dos meses
   // seguintes — senão ela sai duas vezes do saldo acumulado.
   const faturas = (p.faturas || [])
-    .filter((f) => Number(f.restante) > 0.01 && f.nos_previstos !== false
-      && aindaVemNoMes({ tipo: 'Gasto', valor: Number(f.restante), dia_vencimento: 0, venc: f.venc ? String(f.venc) : undefined }, agora))
+    // `valorNoPrevisto`: a fatura inteira, ou só a parte da pessoa (migration 233).
+    .filter((f) => valorNoPrevisto(f) > 0.01 && f.nos_previstos !== false
+      && aindaVemNoMes({ tipo: 'Gasto', valor: valorNoPrevisto(f), dia_vencimento: 0, venc: f.venc ? String(f.venc) : undefined }, agora))
     .map((f): PrevistoRestante => ({
       chave: `fat:${f.cartao_id}`,
-      titulo: `Fatura ${f.nome || 'do cartão'}`,
+      titulo: `Fatura ${f.nome || 'do cartão'}${usaMinhaParte(f) ? ' (sua parte)' : ''}`,
       tipo: 'Gasto',
-      valor: Number(f.restante) || 0,
+      valor: valorNoPrevisto(f),
       dia: parseInt(String(f.venc || '').slice(8, 10), 10) || 0,
       variavel: false,
       origem: 'Fatura de cartão',

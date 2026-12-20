@@ -265,6 +265,10 @@ export type FaturaCartao = FaturaCiclo & {
   /** Faturas VENCIDAS e não pagas (cartão manual), da mais recente pra mais antiga. */
   atrasadas?: FaturaAtrasada[];
   rollover?: { id: string; valor: number; competencia: string; status: string; confirmar_ate?: string } | null;
+  /** Compras divididas: quem ainda deve nesta fatura. Ausente = ninguém. */
+  a_receber?: { pessoa: string; valor: number }[];
+  /** Nos previstos, conta só a parte da pessoa (migration 233). */
+  previstos_minha_parte?: boolean;
 };
 
 /** Fatura de cartão manual que venceu sem ser paga (services/faturaAtrasada.js). */

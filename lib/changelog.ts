@@ -280,4 +280,16 @@ export const CHANGELOG: NovidadeEntry[] = [
     titulo: 'Tarefas dos compromissos na lista geral',
     descricao: 'As tarefas que você cria dentro de um compromisso agora aparecem também em Tarefas, com o nome do compromisso em cada uma. Dá pra concluir, editar, buscar e reagendar por ali, e o que muda num lugar vale no outro.',
   },
+  {
+    versao: '1.45',
+    data: '2026-12-19',
+    titulo: 'Dashboard do seu jeito e Relatórios nova',
+    descricao: 'Toque no ícone de quadradinhos, ao lado do olho, para arrastar, aumentar, tirar e adicionar cards no dashboard. A aba Relatórios ganhou comparação entre meses, previsão de fechamento, calendário de gastos e PDF.',
+  },
+  {
+    versao: '1.46',
+    data: '2026-12-20',
+    titulo: 'Só a sua parte da fatura nos Previstos',
+    descricao: 'Se você divide compras do cartão com alguém, escolha em Previstos se quer contar a fatura inteira ou só a sua parte. Conforme as pessoas pagam e você registra, o valor se ajusta sozinho.',
+  },
 ];

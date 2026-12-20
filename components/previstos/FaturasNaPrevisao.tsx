@@ -16,6 +16,7 @@
 import { CreditCard, Loader2 } from 'lucide-react';
 import { useDinheiro } from '@/lib/moeda-base';
 import { useFmt } from '@/lib/valores-ocultos';
+import { faltaReceber, minhaParte, usaMinhaParte, valorNoPrevisto, type AReceber } from '@/lib/parte-na-fatura';
 
 export type FaturaPrevisao = {
   cartao_id: string;
@@ -23,13 +24,16 @@ export type FaturaPrevisao = {
   restante?: number | string | null;
   venc?: string | null;
   nos_previstos?: boolean | null;
+  a_receber?: AReceber[] | null;
+  previstos_minha_parte?: boolean | null;
 };
 
-export default function FaturasNaPrevisao({ faturas, ocupado, erro, onAlternar }: {
+export default function FaturasNaPrevisao({ faturas, ocupado, erro, onAlternar, onMinhaParte }: {
   faturas: FaturaPrevisao[];
   ocupado: string | null;
   erro?: string | null;
   onAlternar: (cartaoId: string, considerar: boolean) => void;
+  onMinhaParte: (cartaoId: string, minha: boolean) => void;
 }) {
   const fmt = useFmt(useDinheiro());
   // Só fatura com valor em aberto: a paga não tem o que considerar.
@@ -78,7 +82,7 @@ export default function FaturasNaPrevisao({ faturas, ocupado, erro, onAlternar }
                   </span>
                 </span>
                 <span className={`text-sm font-bold tabular-nums ${considerando ? 'text-foreground' : 'text-muted-foreground line-through decoration-1'}`}>
-                  {fmt(Number(f.restante) || 0)}
+                  {fmt(valorNoPrevisto(f))}
                 </span>
                 {/* O interruptor. Com o rótulo ao lado na linha de cima, o estado
                     nunca depende só da cor. */}
@@ -89,6 +93,9 @@ export default function FaturasNaPrevisao({ faturas, ocupado, erro, onAlternar }
                     : <span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-[left] duration-200 ${considerando ? 'left-[18px]' : 'left-0.5'}`} />}
                 </span>
               </button>
+              {considerando && faltaReceber(f) > 0.009 && (
+                <EscolhaDaParte f={f} fmt={fmt} ocupado={carregando} onEscolher={(m) => onMinhaParte(f.cartao_id, m)} />
+              )}
             </li>
           );
         })}
@@ -97,5 +104,52 @@ export default function FaturasNaPrevisao({ faturas, ocupado, erro, onAlternar }
         <p role="alert" className="px-5 py-2.5 text-xs font-medium text-red-600 dark:text-red-400 border-t border-border/50">{erro}</p>
       )}
     </section>
+  );
+}
+
+/** "Esposa R$ 2.460,00 e Mãe R$ 532,00" (até 3 nomes; o resto vira um número). */
+function listaDePessoas(l: AReceber[], fmt: (v: number) => string): string {
+  const itens = l.slice(0, 3).map((p) => `${p.pessoa} ${fmt(p.valor)}`);
+  if (l.length > 3) itens.push(`mais ${l.length - 3}`);
+  return itens.length > 1 ? `${itens.slice(0, -1).join(', ')} e ${itens[itens.length - 1]}` : itens[0] || '';
+}
+
+/**
+ * Cartão com compras divididas: a fatura inteira ou só a parte da pessoa
+ * (sugestão do Arisson, dez/2026 — migration 233). Só aparece quando alguém
+ * ainda deve nesta fatura: sem isso os dois valores seriam iguais.
+ *
+ * ⚠️ A frase diz SEMPRE que o banco cobra a fatura inteira: "só a minha parte"
+ * conta com um dinheiro que ainda não chegou.
+ */
+function EscolhaDaParte({ f, fmt, ocupado, onEscolher }: {
+  f: FaturaPrevisao; fmt: (v: number) => string; ocupado: boolean; onEscolher: (minha: boolean) => void;
+}) {
+  const minha = usaMinhaParte(f);
+  const quem = listaDePessoas(f.a_receber || [], fmt);
+  const opcoes = [
+    { v: false, rotulo: 'Fatura inteira', valor: Number(f.restante) || 0 },
+    { v: true, rotulo: 'Só a minha parte', valor: minhaParte(f) },
+  ];
+  return (
+    <div className="px-5 pb-4 sm:pl-[68px]">
+      <div role="radiogroup" aria-label={`Quanto da fatura do ${f.nome || 'cartão'} contar`}
+           className="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-muted/50 max-w-md">
+        {opcoes.map((o) => (
+          <button key={String(o.v)} type="button" role="radio" aria-checked={minha === o.v} disabled={ocupado}
+            onClick={() => { if (minha !== o.v) onEscolher(o.v); }}
+            className={`min-h-[52px] px-3 py-1.5 rounded-xl text-left transition-all disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+              minha === o.v ? 'bg-card shadow-sm' : 'hover:bg-muted/60'}`}>
+            <span className={`block text-xs ${minha === o.v ? 'text-foreground font-medium' : 'text-muted-foreground'}`}>{o.rotulo}</span>
+            <span className={`block text-sm font-bold tabular-nums ${minha === o.v ? 'text-foreground' : 'text-muted-foreground'}`}>{fmt(o.valor)}</span>
+          </button>
+        ))}
+      </div>
+      <p className="text-xs text-muted-foreground mt-2 leading-relaxed max-w-md">
+        {minha
+          ? `Contando que você ainda vai receber: ${quem}. O banco vai cobrar a fatura inteira.`
+          : `Você dividiu compras deste cartão e ainda vai receber: ${quem}.`}
+      </p>
+    </div>
   );
 }

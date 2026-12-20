@@ -1,6 +1,7 @@
 import { valorDaParcelaEm } from './planilha-parcelas';
 import { venceEm, type RecorrenciaQuando } from './frequencia-recorrencia';
 import type { ItemRecorrente, ItemParcelado, FaturaProjetada } from './previstos';
+import { usaMinhaParte, valorNoPrevisto } from './parte-na-fatura';
 import { proximoVencimento, ocorrencia } from './vencimento-divida';
 
 // =============================================================================
@@ -386,13 +387,13 @@ export function montarExtrato(params: {
   // aconteceram. Mesma decisão de `linhasDoMes`.
   for (const f of params.faturas || []) {
     if (f.nos_previstos === false) continue;
-    const restante = cent(f.restante);
+    const restante = cent(valorNoPrevisto(f));
     if (!(restante > 0) || !f.venc) continue;
     push({
       data: String(f.venc).slice(0, 10),
       tipo: 'Gasto',
       valor: restante,
-      descricao: ('Fatura ' + (f.nome || '')).trim(),
+      descricao: ('Fatura ' + (f.nome || '')).trim() + (usaMinhaParte(f) ? ' (sua parte)' : ''),
       carteira: f.carteira ?? null,
       cartaoId: f.cartao_id ?? null,
       origem: 'fatura',

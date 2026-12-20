@@ -26,6 +26,7 @@ import { useConexoesOF } from '@/lib/conexao-of';
 import {
   aindaVemNoMes, calcularSaldoProjetado,
 } from '@/lib/saldo-projetado';
+import { usaMinhaParte, valorNoPrevisto } from '@/lib/parte-na-fatura';
 import FaturasNaPrevisao from '@/components/previstos/FaturasNaPrevisao';
 import {
   previstosRestantesDoMes, pendentesDoCaixa, nomesDeCartao, itensDoSaldoProjetado,
@@ -427,15 +428,16 @@ export default function PrevistosClient({ phoneInicial }: { phoneInicial?: strin
   // volta ao que era E diz por quê (antes a falha era silenciosa).
   const [mexendoFatura, setMexendoFatura] = useState<string | null>(null);
   const [erroFatura, setErroFatura] = useState<string | null>(null);
-  async function alternarFatura(cartaoId: string, considerar: boolean) {
+  const alternarFatura = (cartaoId: string, considerar: boolean) => mudarFatura(cartaoId, { nos_previstos: considerar });
+  async function mudarFatura(cartaoId: string, mudanca: { nos_previstos?: boolean; previstos_minha_parte?: boolean }) {
     setMexendoFatura(cartaoId); setErroFatura(null);
     const trocar = (cur: any) => cur && ({
       ...cur,
-      faturas: (cur.faturas || []).map((x: any) => (x.cartao_id === cartaoId ? { ...x, nos_previstos: considerar } : x)),
+      faturas: (cur.faturas || []).map((x: any) => (x.cartao_id === cartaoId ? { ...x, ...mudanca } : x)),
     });
     try {
       await mutFat(trocar, { revalidate: false });
-      await api.wallets.editar(cartaoId, { nos_previstos: considerar });
+      await api.wallets.editar(cartaoId, mudanca);
       await Promise.all([mutFat(), mutWal?.()]);
     } catch (e) {
       await mutFat();
@@ -795,8 +797,8 @@ export default function PrevistosClient({ phoneInicial }: { phoneInicial?: strin
 
   const itemDaFatura = useCallback((f: any): ItemComposicao => ({
     id: `fat:${f.cartao_id}`,
-    titulo: `Fatura ${f.nome || 'do cartão'}`,
-    valor: Number(f.restante) || 0,
+    titulo: `Fatura ${f.nome || 'do cartão'}${usaMinhaParte(f) ? ' (sua parte)' : ''}`,
+    valor: valorNoPrevisto(f),
     legenda: `vence ${String(f.venc || '').slice(8, 10)}/${String(f.venc || '').slice(5, 7)}`,
     icone: '💳',
     grupo: 'fatura',
@@ -860,7 +862,7 @@ export default function PrevistosClient({ phoneInicial }: { phoneInicial?: strin
           totalVezes: 1,
         })),
       ...faturas
-        .filter((f: any) => Number(f.restante) > 0.01 && f.nos_previstos !== false)
+        .filter((f: any) => valorNoPrevisto(f) > 0.01 && f.nos_previstos !== false)
         .map((f: any) => ({
           ...itemDaFatura(f),
           jaVezes: aindaVemNoMes({
@@ -1235,6 +1237,7 @@ export default function PrevistosClient({ phoneInicial }: { phoneInicial?: strin
           ocupado={mexendoFatura}
           erro={erroFatura}
           onAlternar={alternarFatura}
+          onMinhaParte={(id, minha) => mudarFatura(id, { previstos_minha_parte: minha })}
         />
       )}
     </div>

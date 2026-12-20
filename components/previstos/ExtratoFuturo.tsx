@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Check, Clock, CalendarClock, SkipForward, TriangleAlert, Wallet, Plus, Undo2, CreditCard, Link2, History, Pencil } from 'lucide-react';
 import { montarExtrato, type Extrato, type LinhaExtrato } from '@/lib/extrato-futuro';
+import { valorNoPrevisto } from '@/lib/parte-na-fatura';
 import { totalPendente, type Pendencia } from '@/lib/previstos-atrasados';
 import SeletorPagamento from '@/components/previstos/SeletorPagamento';
 
@@ -186,7 +187,7 @@ export default function ExtratoFuturo({
   // Faturas do período que ficam FORA do extrato de uma conta por não terem
   // conta de pagamento — a mesma regra que `montarExtrato` usa pra incluí-las.
   const faturasSemConta = useMemo(() => (dados.faturas || []).filter((f) =>
-    f.nos_previstos !== false && !f.carteira && Number(f.restante) > 0 && f.venc
+    f.nos_previstos !== false && !f.carteira && valorNoPrevisto(f) > 0 && f.venc
     && String(f.venc).slice(0, 10) >= dados.de && String(f.venc).slice(0, 10) <= dados.ate).length,
   [dados]);
   const [aberta, setAberta] = useState<string | null>(null);

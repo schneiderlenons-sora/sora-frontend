@@ -58,6 +58,9 @@ type FaturaPrevista = {
   nome:           string;
   /** Fatura − pago. É o que ainda vai sair. */
   restante:       number;
+  /** Compras divididas: quem ainda deve, e a escolha do cartão (migration 233). */
+  a_receber?:     AReceber[];
+  previstos_minha_parte?: boolean;
   /** Vencimento em ISO (YYYY-MM-DD) — o dia sai daqui. */
   venc?:          string;
   of?:            boolean;
@@ -84,6 +87,7 @@ import {
 import { useFmt } from '@/lib/valores-ocultos';
 import { useDinheiro, useMoedaBase } from '@/lib/moeda-base';
 import { faturaNaBase, saldoNaBase } from '@/lib/moeda';
+import { usaMinhaParte, valorNoPrevisto, type AReceber } from '@/lib/parte-na-fatura';
 import { previstosRestantesDoMes, pendentesDoCaixa, nomesDeCartao, itensDoSaldoProjetado } from '@/lib/ainda-vem-mes';
 
 // `saldo` sempre vem (a rota faz `select('*')`) — o tipo é que não declarava,
@@ -499,7 +503,7 @@ export default function GastosFixosSection({ phone, wallets, mesRef: mesRefProp 
   const cartoesNaPrevisao = useMemo(() => faturas.filter((f) => f.nos_previstos !== false), [faturas]);
   const cartoesDeFora     = useMemo(() => faturas.filter((f) => f.nos_previstos === false), [faturas]);
   const totalCartoes      = useMemo(
-    () => cartoesNaPrevisao.reduce((s, f) => s + (Number(f.restante) || 0), 0), [cartoesNaPrevisao]);
+    () => cartoesNaPrevisao.reduce((s, f) => s + valorNoPrevisto(f), 0), [cartoesNaPrevisao]);
 
   // ⚠️ `× ocorrenciasNoMes`: com a migration 157 a conta fixa pode ser
   // semanal (cai 4 ou 5 vezes) ou anual (não cai neste mês). Somar o valor
@@ -711,7 +715,7 @@ export default function GastosFixosSection({ phone, wallets, mesRef: mesRefProp 
       // vencido: entrava no "Total previsto" e sumia do "ainda falta sair", que
       // é a incoerência que o cliente viu na tela.
       .filter((f) => !f.venc || String(f.venc).slice(0, 10) >= hojeISO)
-      .reduce((s, f) => s + (Number(f.restante) || 0), 0);
+      .reduce((s, f) => s + valorNoPrevisto(f), 0);
     return recs + divs + carts;
   }, [itens, dividas, cartoesNaPrevisao, jaPassou]);
 
@@ -1812,7 +1816,7 @@ function Linha({
 // Linha de uma FATURA de cartão no card de previstos.
 // Espelha a LinhaDivida: leitura + a única ação de tirar da previsão.
 function LinhaCartao({ fatura, idx, mexendo, onTirar }: {
-  fatura: { cartao_id: string; nome: string; restante: number; venc?: string; of?: boolean };
+  fatura: FaturaPrevista;
   idx: number;
   mexendo: boolean;
   onTirar: () => void;
@@ -1846,7 +1850,7 @@ function LinhaCartao({ fatura, idx, mexendo, onTirar }: {
             {fatura.nome}
           </p>
           <span className="flex-shrink-0 text-[12.5px] sm:text-sm font-bold tabular-nums text-foreground ml-auto leading-none">
-            {fmt(Number(fatura.restante) || 0)}
+            {fmt(valorNoPrevisto(fatura))}
           </span>
         </div>
 
@@ -1854,7 +1858,7 @@ function LinhaCartao({ fatura, idx, mexendo, onTirar }: {
             dela — igual às linhas de gasto fixo. `-my-2 p-2` devolve os 40px de
             alvo tocável que um ícone de 11px não tem sozinho. */}
         <div className="flex items-center gap-1.5 mt-1 text-[10px] sm:text-xs text-muted-foreground">
-          <span className="flex-1 min-w-0 truncate">Fatura{dia ? ` · vence dia ${dia}` : ''}</span>
+          <span className="flex-1 min-w-0 truncate">{usaMinhaParte(fatura) ? 'Sua parte da fatura' : 'Fatura'}{dia ? ` · vence dia ${dia}` : ''}</span>
           {/* ⚠️ VISÍVEL E COM RÓTULO (nov/2026). Era um olho de 11px sem texto
               que, no computador, só aparecia com o mouse em cima — o dono pediu
               "a opção de desconsiderar a fatura" sem saber que ela existia. */}
