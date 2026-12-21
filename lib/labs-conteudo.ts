@@ -369,7 +369,7 @@ const DOMINE_VIDA_FINANCEIRA: CursoConteudo = {
           + 'antes de responder — e quando não tem dado suficiente, ele diz isso em vez de '
           + 'chutar um "pode".' },
         { tipo: 'comando', texto: 'posso comprar um celular em 10x de 500?',
-          nota: 'O Oráculo faz parte dos planos Premium e Platinum.' },
+          nota: 'O Oráculo faz parte de todos os planos pagos, a partir do Básico.' },
         { tipo: 'caixa', variante: 'tarefa', titulo: 'Tarefa da aula 6',
           texto:
             'Crie a meta "Reserva de emergência" com valor e data, e faça o primeiro aporte '

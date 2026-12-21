@@ -442,4 +442,5 @@ Aba `/vale-a-pena` (grupo Planejar, ao lado de Metas): passo a passo (o que, qua
 - ⚠️ **À vista na aba = `doCaixa`** (Pix/débito): julgado pelo dinheiro guardado, não como parcela do mês. O WhatsApp NÃO manda `doCaixa` e segue a regra antiga.
 - ⚠️ **Corrigido junto (21/12):** `lerFoto` passava `recorrencias.valor` (REAIS) pra `calcularRenda` (centavos): R$ 5.000 viravam R$ 50. Medido: dos 81 grupos com receita fixa, sem histórico, 74 ficavam sem veredito; agora 24.
 - Frontend: `lib/vale-a-pena.ts` (prévia da parcela = porte fiel, eval `npm run eval:vale-a-pena`, 39 casos, que também confere os planos do backend). Atalho "Pensando numa compra?" no estado vazio do Consultor.
+- **Oráculo no WhatsApp liberado pro Básico (21/12, decisão do dono):** `PLANOS_ORACULO` (backend) e `FEATURES.oraculo` (`lib/plans.ts`) = todo plano pago, menos o grátis; a lista do Básico no paywall ganhou o Oráculo.
 - Fases pendentes oferecidas: cortes por categoria, "decidir amanhã" pelo WhatsApp, perguntar pelo WhatsApp com o mesmo resultado.

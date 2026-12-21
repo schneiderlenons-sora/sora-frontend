@@ -102,10 +102,11 @@ const FEATURES: Record<Feature, ReadonlyArray<Plano>> = {
   export_dados:       ['kit', 'premium', 'platinum'],
   ocr_imagem:         ['premium', 'platinum'],   // foto de nota
   drive:              ['premium', 'platinum'],   // Drive por WhatsApp
-  // ⚠️ Espelha PLANOS_ORACULO em `handlers/oraculo.js`. Ele depende da foto
-  // financeira completa (Open Finance, OFX, cartões, recorrências) — no Básico
-  // cairia em "não sei" quase sempre, o que leria como função quebrada.
-  oraculo:            ['premium', 'platinum'],
+  // ⚠️ Espelha PLANOS_ORACULO em `handlers/oraculo.js`. Todo plano pago, menos
+  // o grátis (decisão do dono, 21/12/2026). Antes era só Premium+ por medo do
+  // "não sei" no Básico; com a renda fixa lida certo (era lida 100× menor), o
+  // Oráculo crava veredito pra quem tem conta fixa cadastrada.
+  oraculo:            ['basico', 'kit', 'premium', 'platinum'],
   // A ABA "Vale a pena?" (dez/2026): todo plano pago, menos o grátis — decisão
   // do dono. Diferente do Oráculo no WhatsApp, a aba PERGUNTA a renda quando a
   // Sora não a conhece, então não cai no "não sei" do Básico sem histórico.

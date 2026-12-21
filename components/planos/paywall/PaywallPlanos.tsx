@@ -46,6 +46,7 @@ const DESTRAVA: Record<PlanoPlay, Destaque[]> = {
     { forte: 'Agenda', resto: ' com contas, faturas e compromissos num só lugar' },
     { forte: 'Agentes', resto: ' que acham lançamento repetido pra você' },
     { forte: 'Drive', resto: ' pra guardar comprovantes e documentos' },
+    { forte: 'Oráculo', resto: ': pergunte se a compra cabe no bolso, no WhatsApp ou no painel' },
     { forte: 'Sora Wrapped', resto: ': a retrospectiva do seu dinheiro' },
   ],
   premium: [
@@ -56,7 +57,6 @@ const DESTRAVA: Record<PlanoPlay, Destaque[]> = {
     { forte: 'Investimentos', resto: ' e reserva de emergência no mesmo painel' },
     { forte: 'Gestão compartilhada', resto: ' pra casal ou família' },
     { forte: 'Sora Grow completo', resto: ': saúde, estudos, casa, viagens e leituras' },
-    { forte: 'Oráculo', resto: ': pergunte se a compra cabe no bolso' },
   ],
   platinum: [
     { forte: 'Tudo do Premium' },
