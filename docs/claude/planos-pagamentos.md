@@ -372,3 +372,32 @@ faz no servidor e **só anda de `inativo` para `gratis`**.
   quebra em duas linhas, e no fim dela (ou no nome) ele cobria o texto.
 - ⚠️ O Premium é mensal: o anúncio diz "no 1º mês", nunca "vitalício".
 - Artes: `C:\Users\jenif\sora-video\src\Natal.tsx` (`sh natal.sh`).
+
+## Consultor financeiro com IA + créditos (21/12/2026) — migration 236
+
+Ideia do dono: renda mensal do vitalício sem mexer no que foi vendido (a lista de
+19 itens de `PricingVitalicio.tsx` é fechada e não fala em funções futuras).
+
+- **Tela:** `/consultor` (`app/(app)/consultor/ConsultorClient.tsx`), ainda SEM link
+  na sidebar. **Backend:** `routes/consultor.js` (estado, mensagem, apagar conversa).
+- **Fase 1 só lê:** agente com as 11 ferramentas de `services/ferramentasIa.js` (as
+  mesmas da Sora no ChatGPT, que pedem as rotas do painel). Não grava nada.
+- **Quem vê:** só `EMAILS_TESTE` (`config/iaConectada.js`). `CONSULTOR_ABERTO=1` no
+  Render abre pra todos; `CONSULTOR_ATIVO=0` desliga.
+- **Modelo:** `CONSULTOR_MODELO` (padrão `gpt-6.2-sol`, pela API **Responses**: na Chat
+  Completions esse modelo recusa ferramenta junto com raciocínio). Claude
+  (`claude-sonnet-5-5`) já tem o caminho pronto, mas a conta da Anthropic estava SEM
+  SALDO em 21/12 (a nutrição usa OpenAI; só confere se a chave existe).
+- **Créditos** (`services/consultorCreditos.js`, eval `eval:consultor-creditos`):
+  Básico 30, Premium 80, Platinum 150 por mês (renovam dia 1º em SP, não acumulam);
+  vitalício, Kit, grátis e sem plano = 0. 1 crédito cobre até R$ 0,10 de custo real;
+  a mensagem gasta o custo arredondado pra cima (1 a 5). Comprados somam por cima.
+  ⚠️ Preço por token tirado de sites de preço, não da página oficial: conferir antes
+  de vender. A tela mostra sempre "≈ N mensagens" pela média da pessoa.
+- **Medido** (`node evals/consultor.bateria.js gpt-6.2-sol`, conta de testes, 14
+  perguntas): 14/14, ~US$ 0,009 (R$ 0,05) e ~4 s por pergunta, sempre 1 crédito.
+- **Pacotes pensados pro vitalício** (não vendidos ainda): 30 créditos R$ 6, 60 por
+  R$ 10,90, 100 por R$ 16,90, como assinatura mensal. Venda só no site (no app de
+  iPhone nada se vende; Android só pela Play).
+- ⚠️ A tela esconde o "+" da barra do celular (`data-rodape-aberto`) e o campo usa
+  `bottom` negativo: o sticky conta a partir do padding do `<main>` do painel.

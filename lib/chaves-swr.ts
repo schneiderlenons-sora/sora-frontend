@@ -71,6 +71,8 @@ export const chave = {
   limitesAno: (p: string, ano: string) => `d:limites-ano:${p}:${ano}`,
   /** `api.limites.renda(phone)` — a divisão da renda do mês corrente. */
   limitesRenda: (p: string) => `d:limites-renda:${p}`,
+  /** `api.consultor.estado()` — saldo de créditos e a conversa (da pessoa, não do grupo). */
+  consultor: () => 'd:consultor',
 
   /** `api.transacoes.resumo(phone, mes, { criado_por })` */
   resumo: (p: string, mes: string, criadoPor?: string) =>

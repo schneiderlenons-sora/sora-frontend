@@ -57,6 +57,20 @@ function qs(params?: Record<string, unknown> | null): string {
 // Faz chamadas ao backend com tratamento de erro centralizado.
 // Autentica com o JWT da sessão do Supabase (Authorization: Bearer) — o
 // backend valida e amarra o request ao próprio usuário.
+export type ConsultorSaldo = {
+  total: number; do_plano: number; comprados: number; mensal: number;
+  /** Média de créditos por mensagem da pessoa (1 sem histórico). */
+  media: number;
+  /** Quantas mensagens o saldo rende, pela média. */
+  rende: number;
+  vitalicio: boolean;
+};
+export type ConsultorMensagem = { id?: number | string; papel: 'pessoa' | 'sora'; texto: string; creditos?: number | null };
+export type ConsultorEstado =
+  | { liberado: false }
+  | { liberado: true; liberando: true }
+  | { liberado: true; liberando?: false; saldo: ConsultorSaldo; mensagens: ConsultorMensagem[] };
+
 async function req<T>(path: string, options: RequestInit = {}): Promise<T> {
   const url = `${BASE}${path}`;
 
@@ -1657,6 +1671,13 @@ export const api = {
   },
 
   // ── METAS E OBJETIVOS (planejamento financeiro) ──────────────
+  // Consultor financeiro com IA (migration 236). Ver sora-backend/src/routes/consultor.js.
+  consultor: {
+    estado: () => req<ConsultorEstado>('/api/consultor/estado'),
+    enviar: (texto: string) =>
+      req<{ texto: string; creditos: number; saldo: ConsultorSaldo }>('/api/consultor/mensagem', { method: 'POST', body: JSON.stringify({ texto }) }),
+    limpar: () => req<{ ok: boolean }>('/api/consultor/conversa', { method: 'DELETE' }),
+  },
   metas: {
     listar: (phone: string) =>
       req<any[]>(`/api/metas/${phone}`),
