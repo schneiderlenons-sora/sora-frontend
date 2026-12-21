@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   Lock, ArrowLeft, Sparkles, Activity, Building2, FolderLock,
-  Gift, CalendarDays, TrendingUp, Home, GraduationCap, Plane,
+  Gift, CalendarDays, TrendingUp, Home, GraduationCap, Plane, Scale,
 } from 'lucide-react';
 import { planoMinimo, PLANO_LABEL, type Feature } from '@/lib/plans';
 import { useAuth } from '@/contexts/AuthContext';
@@ -42,6 +42,7 @@ const CHAMADA: Partial<Record<Feature, string>> = {
   grow_estudos: 'Estudos no ritmo certo',
   grow_colecoes: 'O que você quer viver, guardado',
   whatsapp_sora: 'Mande um áudio e pronto, está lançado',
+  vale_a_pena: 'Saiba se a compra cabe antes de comprar',
 };
 
 /** Copy por feature. Sem entrada = texto genérico (nunca quebra). */
@@ -90,6 +91,11 @@ const COPY: Partial<Record<Feature, { titulo: string; texto: string; icone: Reac
     titulo: 'Estudos',
     texto: 'Matérias, revisões e horas de estudo acompanhadas junto do resto da sua rotina.',
     icone: <GraduationCap size={26} />,
+  },
+  vale_a_pena: {
+    titulo: 'Vale a pena?',
+    texto: 'O Oráculo cruza sua renda, seus gastos, o cartão e as metas e diz se a compra cabe, e como fazer caber.',
+    icone: <Scale size={26} />,
   },
   grow_colecoes: {
     titulo: 'Coleções',

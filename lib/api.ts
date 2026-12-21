@@ -1689,6 +1689,12 @@ export const api = {
       req<{ ok: boolean; texto: string; acao: ConsultorAcao | null }>(`/api/consultor/acoes/${encodeURIComponent(id)}/${oque}`, { method: 'POST' }),
     limpar: () => req<{ ok: boolean }>('/api/consultor/conversa', { method: 'DELETE' }),
   },
+  // Aba "Vale a pena?" (routes/valeAPena.js). Sem IA e sem crédito.
+  valeAPena: {
+    contexto: () => req<import('./vale-a-pena').ContextoVA>('/api/vale-a-pena/contexto'),
+    analisar: (pedido: import('./vale-a-pena').PedidoVA) =>
+      req<import('./vale-a-pena').ResultadoVA>('/api/vale-a-pena/analisar', { method: 'POST', body: JSON.stringify(pedido) }),
+  },
   metas: {
     listar: (phone: string) =>
       req<any[]>(`/api/metas/${phone}`),

@@ -129,6 +129,10 @@ export const GRUPOS: GrupoNav[] = [
           // ANTES de meta e limite — os dois só fazem sentido sabendo quanto sobra.
           { href: '/previstos',         label: 'Previstos',  icone: 'CalendarClock' },
           { href: '/metas',             label: 'Metas',      icone: 'Flag' },
+          // O Oráculo no painel: simula a compra antes de comprar (sem IA,
+          // sem crédito). Ao lado de Metas porque o caminho "guardar e comprar
+          // à vista" termina criando uma.
+          { href: '/vale-a-pena',       label: 'Vale a pena?', icone: 'Scale', gate: 'vale_a_pena', badge: 'Básico' },
           { href: '/limites-de-gastos', label: 'Limites',    icone: 'Target' },
           { href: '/relatorios',        label: 'Relatórios', icone: 'BarChart2' },
         ],

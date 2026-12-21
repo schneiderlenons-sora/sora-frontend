@@ -15,6 +15,8 @@ import { api, type ConsultorAcao, type ConsultorMensagem, type ConsultorSaldo } 
 import { chave } from '@/lib/chaves-swr';
 import { useEhAppIos, useEhAppNativo } from '@/lib/useOrigem';
 import PacotesCreditos from './PacotesCreditos';
+import Link from 'next/link';
+import { useAuth } from '@/contexts/AuthContext';
 import { PACOTES_CREDITOS } from '@/lib/consultor-creditos';
 
 const MAX_TEXTO = 1000;
@@ -453,6 +455,7 @@ export default function ConsultorClient() {
             ))}
           </div>
           )}
+          <AtalhoValeAPena />
         </div>
       ) : (
         <div role="log" aria-live="polite" aria-label="Conversa com a Sora" className="space-y-6 pt-2">
@@ -534,9 +537,36 @@ export default function ConsultorClient() {
   );
 }
 
+/**
+ * "Pensando numa compra?" — leva ao Vale a pena?, onde o Oráculo faz a conta
+ * sem gastar crédito. Só pra quem tem a aba (todo plano pago, menos o grátis).
+ */
+function AtalhoValeAPena() {
+  const { podeUsar } = useAuth();
+  if (!podeUsar('vale_a_pena')) return null;
+  return (
+    <Link href="/vale-a-pena"
+      className="mt-4 flex w-full items-center gap-3 rounded-2xl border border-border/70 bg-card px-4 py-3.5 text-left transition-colors hover:border-primary/50 hover:bg-primary/5">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/agentes/oraculo-thumb.jpg" alt="" width={40} height={40} className="h-10 w-10 shrink-0 rounded-xl object-cover" />
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-semibold text-foreground">Pensando numa compra?</span>
+        <span className="block text-sm text-muted-foreground">No Vale a pena?, o Oráculo diz se cabe no seu bolso. Não gasta créditos.</span>
+      </span>
+      <span aria-hidden className="shrink-0 text-muted-foreground">›</span>
+    </Link>
+  );
+}
+
+// ⚠️ ALINHADA À ESQUERDA, como as outras abas (max-w-7xl mx-auto). Era
+// `mx-auto max-w-3xl`: no PC a coluna inteira ia pro meio da tela e o título
+// ficava longe da barra lateral, diferente de todas as outras abas. A conversa
+// continua numa coluna de leitura (max-w-4xl), só que começando na mesma
+// margem das outras telas.
 function Moldura({ children, direita, acao }: { children: ReactNode; direita?: ReactNode; acao?: ReactNode }) {
   return (
-    <div className="mx-auto max-w-3xl space-y-4 animate-fade-in">
+    <div className="mx-auto max-w-7xl animate-fade-in">
+    <div className="max-w-4xl space-y-4">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <div className="mb-2 inline-flex items-center gap-2 rounded-full bg-primary/10 px-2.5 py-1">
@@ -550,6 +580,7 @@ function Moldura({ children, direita, acao }: { children: ReactNode; direita?: R
       </header>
       {acao && <div className="flex justify-end">{acao}</div>}
       {children}
+    </div>
     </div>
   );
 }

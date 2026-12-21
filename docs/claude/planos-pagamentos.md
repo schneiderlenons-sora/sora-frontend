@@ -432,3 +432,14 @@ Ideia do dono: renda mensal do vitalício sem mexer no que foi vendido (a lista 
   perguntas): 14/14, ~US$ 0,009 (R$ 0,05) e ~4 s por pergunta, sempre 1 crédito.
 - ⚠️ A tela esconde o "+" da barra do celular (`data-rodape-aberto`) e o campo usa
   `bottom` negativo: o sticky conta a partir do padding do `<main>` do painel.
+
+## "Vale a pena?" — o Oráculo no painel (21/12/2026)
+
+Aba `/vale-a-pena` (grupo Planejar, ao lado de Metas): passo a passo (o que, quanto, como paga, parcelas/juros/cartão, por que quer, renda se a Sora não sabe) → veredito com os dados da conta. **Sem IA e sem crédito.** Plano: `vale_a_pena` = básico, kit, premium, platinum (o grátis fica de fora, decisão do dono).
+
+- **Conta no backend:** `routes/valeAPena.js` (GET `/contexto`, POST `/analisar`) usa o `lerFoto` do Oráculo + `services/valeAPena.js` (puro, `eval:vale-a-pena`, 101 casos). ⚠️ O veredito é o do Oráculo (`saudeCompra.avaliarCompra`), nunca uma segunda regra.
+- **Extras da aba:** juros Price (3% ao mês quando "não sei"), comprometimento da renda, "meses de sobra", atraso das metas, plano de guardar (desconta o que já está acima da reserva), "pague à vista hoje" (`vistaHoje`), "até quanto cabe" e "decida você" (à vista × parcelado). Criar a meta usa `POST /api/metas` com `valor_atual` = o que já tem.
+- ⚠️ **À vista na aba = `doCaixa`** (Pix/débito): julgado pelo dinheiro guardado, não como parcela do mês. O WhatsApp NÃO manda `doCaixa` e segue a regra antiga.
+- ⚠️ **Corrigido junto (21/12):** `lerFoto` passava `recorrencias.valor` (REAIS) pra `calcularRenda` (centavos): R$ 5.000 viravam R$ 50. Medido: dos 81 grupos com receita fixa, sem histórico, 74 ficavam sem veredito; agora 24.
+- Frontend: `lib/vale-a-pena.ts` (prévia da parcela = porte fiel, eval `npm run eval:vale-a-pena`, 39 casos, que também confere os planos do backend). Atalho "Pensando numa compra?" no estado vazio do Consultor.
+- Fases pendentes oferecidas: cortes por categoria, "decidir amanhã" pelo WhatsApp, perguntar pelo WhatsApp com o mesmo resultado.

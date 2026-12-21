@@ -49,6 +49,7 @@ export type Feature =
   | 'ocr_imagem'             // Premium+: enviar foto de comprovante
   | 'drive'                  // Premium+: Drive — guardar/buscar arquivos pelo WhatsApp
   | 'oraculo'                // Premium+: "posso comprar isso?" no WhatsApp
+  | 'vale_a_pena'            // Básico+: a aba "Vale a pena?" (simulação de compra, sem IA)
   | 'ia_conectada'           // Premium+: a Sora no ChatGPT/Claude do cliente (leitura)
   | 'suporte_prioritario'    // Platinum: fila de atendimento própria
   // ─── Gates criados junto do plano `gratis` (migration 156) ────────────────
@@ -105,6 +106,11 @@ const FEATURES: Record<Feature, ReadonlyArray<Plano>> = {
   // financeira completa (Open Finance, OFX, cartões, recorrências) — no Básico
   // cairia em "não sei" quase sempre, o que leria como função quebrada.
   oraculo:            ['premium', 'platinum'],
+  // A ABA "Vale a pena?" (dez/2026): todo plano pago, menos o grátis — decisão
+  // do dono. Diferente do Oráculo no WhatsApp, a aba PERGUNTA a renda quando a
+  // Sora não a conhece, então não cai no "não sei" do Básico sem histórico.
+  // ⚠️ Espelha PLANOS em sora-backend/src/routes/valeAPena.js (eval:vale-a-pena).
+  vale_a_pena:        ['basico', 'kit', 'premium', 'platinum'],
   // ⚠️ Espelha PLANOS em sora-backend/src/config/iaConectada.js (eval:ia-conectada).
   ia_conectada:       ['premium', 'platinum'],
   suporte_prioritario: ['platinum'],
