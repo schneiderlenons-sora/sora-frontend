@@ -373,7 +373,7 @@ faz no servidor e **só anda de `inativo` para `gratis`**.
 - ⚠️ O Premium é mensal: o anúncio diz "no 1º mês", nunca "vitalício".
 - Artes: `C:\Users\jenif\sora-video\src\Natal.tsx` (`sh natal.sh`).
 
-## Consultor financeiro com IA + créditos (21/12/2026) — migrations 236 e 237
+## Consultor financeiro com IA + créditos (21/12/2026) — migrations 236, 237 e 238
 
 Ideia do dono: renda mensal do vitalício sem mexer no que foi vendido (a lista de
 19 itens de `PricingVitalicio.tsx` é fechada e não fala em funções futuras).
@@ -399,6 +399,20 @@ Ideia do dono: renda mensal do vitalício sem mexer no que foi vendido (a lista 
   "desfazer" só pega mudança do Consultor dos últimos 15 min (senão é o apagar de
   sempre). Rodapé: "N créditos · restam X (≈ Y mensagens)".
 - Resposta em que TODAS as leituras falharam por erro nosso não cobra (`semCobrar`).
+- ⚠️ A IA vê no histórico o que aconteceu com cada proposta (`comEstadoDasPropostas`).
+  Mesmo assim ela repropunha mudança desfeita, e marcava "pedido de novo" sozinha:
+  a trava é no CÓDIGO (`repeticao` + `pedeDeNovo`, pelo resumo e pelo verbo da
+  mensagem atual). Medido rodando o agente local contra a conta de testes.
+- **Pacotes (238):** 30 / 60 / 100 créditos por R$ 6 / 10,90 / 16,90 por mês
+  (`lib/consultor-creditos.ts`, preços cravados; eval `eval:consultor-creditos`).
+  Assinatura SEPARADA, só no site (rota recusa iPhone; tela some nos apps). Cada
+  fatura PAGA soma os créditos (`invoice.payment_succeeded` → `creditarFaturaPaga`
+  → `consultor_creditar`, uma vez por id de fatura); cortesia, acerto proporcional
+  e fatura de plano não dão crédito. Trocar de pacote cobra o novo INTEIRO hoje
+  (`billing_cycle_anchor: now`, sem proporcional) e os créditos entram na hora.
+  Cancelar só para de renovar. ⚠️ Webhook, sync, vitalício (`addon`), MRR
+  (`tipo: 'creditos'`) e cobrança pendente perguntam "é de créditos?" antes da
+  regra de plano. Só vende pra quem o backend diz que está liberado.
 - **Quem vê:** só `EMAILS_TESTE` (`config/iaConectada.js`). `CONSULTOR_ABERTO=1` no
   Render abre pra todos; `CONSULTOR_ATIVO=0` desliga.
 - **Modelo:** `CONSULTOR_MODELO` (padrão `gpt-6.2-sol`, pela API **Responses**: na Chat
@@ -413,8 +427,5 @@ Ideia do dono: renda mensal do vitalício sem mexer no que foi vendido (a lista 
   de vender. A tela mostra sempre "≈ N mensagens" pela média da pessoa.
 - **Medido** (`node evals/consultor.bateria.js gpt-6.2-sol`, conta de testes, 14
   perguntas): 14/14, ~US$ 0,009 (R$ 0,05) e ~4 s por pergunta, sempre 1 crédito.
-- **Pacotes pensados pro vitalício** (não vendidos ainda): 30 créditos R$ 6, 60 por
-  R$ 10,90, 100 por R$ 16,90, como assinatura mensal. Venda só no site (no app de
-  iPhone nada se vende; Android só pela Play).
 - ⚠️ A tela esconde o "+" da barra do celular (`data-rodape-aberto`) e o campo usa
   `bottom` negativo: o sticky conta a partir do padding do `<main>` do painel.
