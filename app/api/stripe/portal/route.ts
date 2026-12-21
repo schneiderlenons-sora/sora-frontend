@@ -23,7 +23,7 @@ export async function POST(req: NextRequest) {
 
     // De onde a pessoa veio (lista fechada: nunca um endereço do navegador).
     const de = ((await req.json().catch(() => null)) as { de?: string } | null)?.de;
-    const voltar = de === 'drive' ? '/grow/dados' : '/planos';
+    const voltar = de === 'drive' ? '/grow/dados' : de === 'consultor' ? '/consultor' : '/planos';
 
     const origin =
       req.headers.get('origin') ||

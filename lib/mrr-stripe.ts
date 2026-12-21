@@ -5,6 +5,7 @@ import { planoDaAssinatura } from '@/lib/assinatura-vitalicio-stripe';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import { ehAddonConexao } from '@/lib/conexao-of-stripe';
 import { ehAssinaturaDoDrive } from '@/lib/espaco-drive';
+import { ehAssinaturaDeCreditos } from '@/lib/consultor-creditos';
 import { estaCancelando } from '@/lib/cancelamento-stripe';
 import { linhaComDireito } from '@/lib/play-billing';
 import { linhaComDireitoApple } from '@/lib/apple-billing';
@@ -20,7 +21,7 @@ export function lerSubViva(s: Stripe.Subscription): SubViva {
     userId: s.metadata?.supabase_user_id || null,
     status: s.status,
     cancelando: estaCancelando(s),
-    tipo: ehAddonConexao(s) ? 'conexao' : ehAssinaturaDoDrive(s) ? 'drive' : 'plano',
+    tipo: ehAddonConexao(s) ? 'conexao' : ehAssinaturaDoDrive(s) ? 'drive' : ehAssinaturaDeCreditos(s) ? 'creditos' : 'plano',
     plano: planoDaAssinatura(s),
     intervalo: preco?.recurring?.interval === 'year' ? 'anual' : 'mensal',
     valor: ((preco?.unit_amount ?? 0) / 100) * quantidade,

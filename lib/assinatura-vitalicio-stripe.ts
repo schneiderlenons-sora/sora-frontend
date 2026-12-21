@@ -8,6 +8,7 @@ import { estaCancelando } from '@/lib/cancelamento-stripe';
 import { normalizarPlano } from '@/lib/plans';
 import { ehAddonConexao } from '@/lib/conexao-of-stripe';
 import { ehAssinaturaDoDrive } from '@/lib/espaco-drive';
+import { ehAssinaturaDeCreditos } from '@/lib/consultor-creditos';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import { assinaturasAEncerrarNoVitalicio, type AssinaturaResumo, type Encerramento } from '@/lib/assinatura-vitalicio';
 
@@ -25,7 +26,7 @@ export function resumoDaAssinatura(sub: Stripe.Subscription): AssinaturaResumo &
     id: sub.id,
     status: sub.status,
     criadaEm: sub.created,
-    addon: ehAddonConexao(sub) || ehAssinaturaDoDrive(sub),
+    addon: ehAddonConexao(sub) || ehAssinaturaDoDrive(sub) || ehAssinaturaDeCreditos(sub),
     cancelaNoFim: estaCancelando(sub),
     plano: planoDaAssinatura(sub),
     sub,

@@ -9,6 +9,8 @@ import { planoDasAssinaturasApple } from '@/lib/apple-billing';
 import { ehAddonConexao, gravarConexoesPagas, encerrarConexaoCancelada } from '@/lib/conexao-of-stripe';
 import { ehAssinaturaDoDrive } from '@/lib/espaco-drive';
 import { sincronizarEspacoDrive, encerrarDriveSemPlano } from '@/lib/espaco-drive-stripe';
+import { ehAssinaturaDeCreditos } from '@/lib/consultor-creditos';
+import { creditarFaturaPaga } from '@/lib/consultor-creditos-stripe';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import { sendCAPIEvent } from '@/lib/facebook-capi';
 import { sendTikTokEvent } from '@/lib/tiktok-events-api';
@@ -65,6 +67,12 @@ export async function POST(req: NextRequest) {
       // tentando 9× em 14 dias. Ela ganha aviso próprio ("pague com outro
       // cartão"), nunca a recuperação de lead ("faça login e assine" + cupom),
       // que abriria uma SEGUNDA assinatura com a antiga ainda cobrando.
+      // Fatura paga de pacote de créditos do Consultor (compra e cada renovação):
+      // soma os créditos. Faturas de plano passam direto (não são de créditos).
+      case 'invoice.payment_succeeded': {
+        await creditarFaturaPaga(event.data.object as Stripe.Invoice);
+        break;
+      }
       case 'invoice.payment_failed': {
         const inv = event.data.object as Stripe.Invoice;
         if (inv.billing_reason === 'subscription_cycle') {
@@ -112,6 +120,9 @@ async function handleCheckoutCompleted(session: Stripe.Checkout.Session) {
     }
     return;
   }
+
+  // Créditos do Consultor: quem soma é a fatura paga (invoice.payment_succeeded).
+  if (session.metadata?.tipo === 'consultor_creditos') return;
 
   // Espaço extra do Drive: idem, não mexe em plano. Falhou → 500 e o Stripe repete.
   if (userId && session.metadata?.tipo === 'espaco_drive') {
@@ -295,7 +306,7 @@ async function handleRenovacaoRecusada(inv: Stripe.Invoice) {
   const sub = await stripe.subscriptions.retrieve(subId);
   // Só o PLANO. Conexão avulsa e espaço do Drive têm regra própria e não
   // tiram o acesso à Sora.
-  if (ehAddonConexao(sub) || ehAssinaturaDoDrive(sub)) return;
+  if (ehAddonConexao(sub) || ehAssinaturaDoDrive(sub) || ehAssinaturaDeCreditos(sub)) return;
 
   let userId = sub.metadata?.supabase_user_id || null;
   if (!userId) {
@@ -368,6 +379,8 @@ async function handlePagamentoFalhou(customerId: string | null, motivo: string |
 }
 
 async function handleSubscriptionUpdated(sub: Stripe.Subscription) {
+  // Créditos: nada a sincronizar (somam na fatura paga) e nunca mexem no plano.
+  if (ehAssinaturaDeCreditos(sub)) return;
   // Tenta pelo metadata da subscription (mais confiável)
   const userId = sub.metadata?.supabase_user_id;
   if (userId) {
@@ -389,6 +402,8 @@ async function handleSubscriptionUpdated(sub: Stripe.Subscription) {
 }
 
 async function handleSubscriptionDeleted(sub: Stripe.Subscription) {
+  // Créditos: os já comprados ficam; o plano não é tocado.
+  if (ehAssinaturaDeCreditos(sub)) return;
   // Resolve o usuário (metadata da sub ou customer).
   let targetId = sub.metadata?.supabase_user_id || null;
   if (!targetId) {

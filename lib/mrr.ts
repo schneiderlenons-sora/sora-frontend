@@ -28,7 +28,7 @@ export type SubViva = {
   userId: string | null;
   status: string;
   cancelando: boolean;
-  tipo: 'plano' | 'conexao' | 'drive';
+  tipo: 'plano' | 'conexao' | 'drive' | 'creditos';
   plano: string | null;
   intervalo: 'mensal' | 'anual';
   /** Preço cobrado a cada ciclo (já × quantidade). */

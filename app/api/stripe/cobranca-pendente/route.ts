@@ -5,6 +5,7 @@ import { createSupabaseServer } from '@/lib/supabase-server';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import { ehAddonConexao } from '@/lib/conexao-of-stripe';
 import { ehAssinaturaDoDrive } from '@/lib/espaco-drive';
+import { ehAssinaturaDeCreditos } from '@/lib/consultor-creditos';
 
 // =====================================================================
 // Renovação recusada: a fatura que o Stripe ainda está tentando cobrar.
@@ -32,7 +33,7 @@ export async function GET() {
       customer: perfil.stripe_customer_id, status: 'all', limit: 20, expand: ['data.latest_invoice'],
     });
     const sub = subs.data.find((s) =>
-      (s.status === 'past_due' || s.status === 'unpaid') && !ehAddonConexao(s) && !ehAssinaturaDoDrive(s));
+      (s.status === 'past_due' || s.status === 'unpaid') && !ehAddonConexao(s) && !ehAssinaturaDoDrive(s) && !ehAssinaturaDeCreditos(s));
     const fatura = sub?.latest_invoice as Stripe.Invoice | null | undefined;
     if (!sub || !fatura || fatura.status !== 'open' || !fatura.hosted_invoice_url) {
       return NextResponse.json({ pendente: null });

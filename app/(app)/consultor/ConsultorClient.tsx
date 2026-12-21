@@ -5,7 +5,7 @@
 // Os créditos aparecem sempre com "≈ N mensagens". Mudanças na conta (migration
 // 237): a Sora só PROPÕE; o cartão embaixo da resposta confirma, cancela e desfaz.
 
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import useSWR from 'swr';
 import {
   ArrowUp, CalendarDays, Check, CircleAlert, Coins, HandCoins, Lightbulb, Loader2, Pencil, PiggyBank,
@@ -13,6 +13,9 @@ import {
 } from 'lucide-react';
 import { api, type ConsultorAcao, type ConsultorMensagem, type ConsultorSaldo } from '@/lib/api';
 import { chave } from '@/lib/chaves-swr';
+import { useEhAppIos, useEhAppNativo } from '@/lib/useOrigem';
+import PacotesCreditos from './PacotesCreditos';
+import { PACOTES_CREDITOS } from '@/lib/consultor-creditos';
 
 const MAX_TEXTO = 1000;
 
@@ -24,6 +27,8 @@ const SUGESTOES = [
 ];
 
 const plural = (n: number, um: string, varios: string) => `${n.toLocaleString('pt-BR')} ${n === 1 ? um : varios}`;
+const nadaMuda = () => () => {};
+const PACOTES_TEXTO = PACOTES_CREDITOS.map((p) => `${p.creditos} por R$ ${p.preco.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`).join(', ').replace(/, ([^,]*)$/, ' ou $1');
 
 // ── Texto da Sora: **negrito**, listas com "- " e parágrafos. Sem HTML cru. ──
 function Negritos({ texto }: { texto: string }) {
@@ -76,9 +81,9 @@ function AvatarSora({ grande = false }: { grande?: boolean }) {
 }
 
 // ── Saldo de créditos ─────────────────────────────────────────────────────────
-function Saldo({ saldo }: { saldo: ConsultorSaldo }) {
+function Saldo({ saldo, onComprar }: { saldo: ConsultorSaldo; onComprar?: () => void }) {
   return (
-    <div className="flex items-center gap-3 rounded-2xl border border-border/70 bg-card px-4 py-3">
+    <div className="flex items-center gap-3 rounded-2xl border border-border/70 bg-card py-3 pl-4 pr-3">
       <span aria-hidden className="grid h-9 w-9 place-items-center rounded-xl bg-primary/12 text-primary">
         <Coins size={17} />
       </span>
@@ -86,11 +91,17 @@ function Saldo({ saldo }: { saldo: ConsultorSaldo }) {
         <p className="text-sm font-semibold text-foreground tabular-nums">{plural(saldo.total, 'crédito', 'créditos')}</p>
         <p className="text-xs text-muted-foreground tabular-nums">≈ {plural(saldo.rende, 'mensagem', 'mensagens')}</p>
       </div>
+      {onComprar && (
+        <button type="button" onClick={onComprar}
+          className="ml-auto inline-flex min-h-10 items-center rounded-full px-3.5 text-sm font-semibold text-primary transition-colors hover:bg-primary/10">
+          Comprar
+        </button>
+      )}
     </div>
   );
 }
 
-function ComoFunciona({ saldo }: { saldo: ConsultorSaldo }) {
+function ComoFunciona({ saldo, vende }: { saldo: ConsultorSaldo; vende: boolean }) {
   return (
     <details className="group rounded-2xl border border-border/60 bg-card/60 px-4 py-3 text-sm">
       <summary className="cursor-pointer list-none font-medium text-foreground marker:hidden [&::-webkit-details-marker]:hidden">
@@ -107,23 +118,31 @@ function ComoFunciona({ saldo }: { saldo: ConsultorSaldo }) {
         {saldo.mensal > 0
           ? <li>Seu plano inclui {plural(saldo.mensal, 'crédito', 'créditos')} por mês. Eles renovam no dia 1º e não acumulam.</li>
           : saldo.vitalicio
-            ? <li>O acesso vitalício não inclui créditos do Consultor. Em breve você vai poder comprar pacotes de créditos.</li>
+            ? <li>O acesso vitalício não inclui créditos do Consultor.{vende && ' Você pode assinar um pacote de créditos por mês.'}</li>
             : <li>Seu plano atual não inclui créditos do Consultor.</li>}
+        {vende && <li>Pacotes: {PACOTES_TEXTO}, por mês. Os créditos comprados não vencem.</li>}
         {saldo.comprados > 0 && <li>Você tem {plural(saldo.comprados, 'crédito comprado', 'créditos comprados')}, que não vencem na virada do mês.</li>}
       </ul>
     </details>
   );
 }
 
-function SemCredito({ saldo }: { saldo: ConsultorSaldo }) {
+// Nos apps (iPhone/Android) nada se vende: o texto não fala em compra.
+function SemCredito({ saldo, onComprar }: { saldo: ConsultorSaldo; onComprar?: () => void }) {
   const texto = saldo.mensal > 0
-    ? 'Seus créditos deste mês acabaram. Eles renovam no dia 1º.'
+    ? `Seus créditos deste mês acabaram. Eles renovam no dia 1º.${onComprar ? ' Se precisar antes, assine um pacote de créditos.' : ''}`
     : saldo.vitalicio
-      ? 'O acesso vitalício não inclui créditos do Consultor. Em breve você vai poder comprar pacotes de créditos.'
+      ? `O acesso vitalício não inclui créditos do Consultor.${onComprar ? ' Assine um pacote para conversar com a Sora.' : ''}`
       : 'Seu plano atual não inclui créditos do Consultor.';
   return (
-    <div role="status" className="rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-foreground">
-      {texto}
+    <div role="status" className="flex flex-col gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-foreground sm:flex-row sm:items-center">
+      <p className="flex-1">{texto}</p>
+      {onComprar && (
+        <button type="button" onClick={onComprar}
+          className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90 active:scale-[0.98]">
+          Ver pacotes
+        </button>
+      )}
     </div>
   );
 }
@@ -263,6 +282,42 @@ export default function ConsultorClient() {
 
   const semCredito = !!saldo && saldo.total < 1;
 
+  // Venda de créditos: só no site (no app de iPhone nada se vende; no Android, só pela Play).
+  const ios = useEhAppIos(), android = useEhAppNativo();
+  // No servidor ainda não dá pra saber se é o app: sem botão de compra até montar.
+  const montado = useSyncExternalStore(nadaMuda, () => true, () => false);
+  const vende = montado && !ios && !android && !!saldo;
+  const [pacotesAberto, setPacotesAberto] = useState(false);
+  const abrirPacotes = vende ? () => setPacotesAberto(true) : undefined;
+  const [avisoCompra, setAvisoCompra] = useState('');
+
+  // Voltou do pagamento: os créditos entram pela fatura paga (webhook). Confere
+  // algumas vezes, sem depender de a pessoa recarregar.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get('creditos') !== 'ok') return;
+    url.searchParams.delete('creditos');
+    window.history.replaceState(null, '', url.pathname + url.search);
+    let vivo = true;
+    (async () => {
+      setAvisoCompra('Pagamento recebido. Seus créditos entram em instantes…');
+      const antes = (await api.consultor.estado().catch(() => null));
+      const base = antes && antes.liberado && !antes.liberando ? antes.saldo.comprados : 0;
+      for (let i = 0; i < 6 && vivo; i++) {
+        await new Promise((r) => setTimeout(r, 2500));
+        const e = await api.consultor.estado().catch(() => null);
+        if (!vivo) return;
+        if (e && e.liberado && !e.liberando && e.saldo.comprados > base) {
+          setSaldo(null); void mutate(e, { revalidate: false });
+          setAvisoCompra(`Pronto! Agora você tem ${plural(e.saldo.total, 'crédito', 'créditos')}.`);
+          return;
+        }
+      }
+      if (vivo) { setSaldo(null); void mutate(); setAvisoCompra('Seu pagamento está sendo confirmado. Os créditos aparecem aqui em alguns minutos.'); }
+    })();
+    return () => { vivo = false; };
+  }, [mutate]);
+
   async function enviar(pergunta: string) {
     const t = pergunta.trim();
     if (!t || enviando || semCredito) return;
@@ -355,7 +410,7 @@ export default function ConsultorClient() {
 
   return (
     <Moldura
-      direita={saldo && <Saldo saldo={saldo} />}
+      direita={saldo && <Saldo saldo={saldo} onComprar={abrirPacotes} />}
       acao={mensagens.length > 0 && (
         confirmarLimpar ? (
           <span className="inline-flex items-center gap-2 text-sm">
@@ -371,7 +426,14 @@ export default function ConsultorClient() {
         )
       )}
     >
-      {saldo && vazio && <ComoFunciona saldo={saldo} />}
+      {avisoCompra && (
+        <p role="status" className="rounded-2xl border border-primary/30 bg-primary/10 px-4 py-3 text-sm font-medium text-foreground">{avisoCompra}</p>
+      )}
+      {saldo && vazio && <ComoFunciona saldo={saldo} vende={vende} />}
+      {pacotesAberto && saldo && (
+        <PacotesCreditos media={saldo.media} vitalicio={saldo.vitalicio}
+          onFechar={() => setPacotesAberto(false)} onMudou={() => { setSaldo(null); void mutate(); }} />
+      )}
 
       {vazio ? (
         <div className="flex flex-col items-center px-2 pb-6 pt-8 text-center sm:pt-12">
@@ -380,7 +442,7 @@ export default function ConsultorClient() {
           <p className="mt-1.5 max-w-md text-sm text-muted-foreground">
             A Sora lê a sua conta para responder com os seus números: gastos, faturas, dívidas, metas e mais.
           </p>
-          {semCredito && saldo ? <div className="mt-6 w-full text-left"><SemCredito saldo={saldo} /></div> : (
+          {semCredito && saldo ? <div className="mt-6 w-full text-left"><SemCredito saldo={saldo} onComprar={abrirPacotes} /></div> : (
           <div className="mt-7 grid w-full gap-2.5 sm:grid-cols-2">
             {SUGESTOES.map(({ icone: Icone, texto: s }) => (
               <button key={s} onClick={() => enviar(s)}
@@ -429,7 +491,7 @@ export default function ConsultorClient() {
         </div>
       )}
 
-      {semCredito && saldo && !vazio && <div className="mt-6"><SemCredito saldo={saldo} /></div>}
+      {semCredito && saldo && !vazio && <div className="mt-6"><SemCredito saldo={saldo} onComprar={abrirPacotes} /></div>}
 
       {falha && (
         <div role="alert" className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-foreground">
