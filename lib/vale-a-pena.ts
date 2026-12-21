@@ -47,7 +47,12 @@ export type AnaliseVA = {
   ateQuanto: number | null;
   /** Parcelado que não passa, mas o dinheiro já está nas contas acima da reserva. */
   vistaHoje: { economia: number; sobraAcimaDaReserva: number } | null;
+  /** Onde cortar pra parcela caber na sobra (services/valeAPena.ondeCortar). Centavos. */
+  cortes: { falta: number; total: number; cortes: { nome: string; media: number; corte: number }[] } | null;
 };
+
+/** "Me lembra amanhã": vira compromisso de amanhã às 10h na Agenda. Valores em REAIS. */
+export type PedidoLembreteVA = { item: string; preco: number; parcelas: number; parcela: number; veredito: Veredito };
 
 export type ResultadoVA = {
   ok: true;

@@ -1694,6 +1694,8 @@ export const api = {
     contexto: () => req<import('./vale-a-pena').ContextoVA>('/api/vale-a-pena/contexto'),
     analisar: (pedido: import('./vale-a-pena').PedidoVA) =>
       req<import('./vale-a-pena').ResultadoVA>('/api/vale-a-pena/analisar', { method: 'POST', body: JSON.stringify(pedido) }),
+    lembrar: (pedido: import('./vale-a-pena').PedidoLembreteVA) =>
+      req<{ ok: true; id: string; data: string; hora: string; repetido?: boolean }>('/api/vale-a-pena/lembrar', { method: 'POST', body: JSON.stringify(pedido) }),
   },
   metas: {
     listar: (phone: string) =>

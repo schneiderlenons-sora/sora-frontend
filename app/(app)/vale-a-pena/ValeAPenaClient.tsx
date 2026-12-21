@@ -16,7 +16,7 @@ import useSWR from 'swr';
 import {
   ArrowLeft, Banknote, Car, Check, CircleCheck, CircleX, CreditCard, Hourglass, Laptop,
   Minus, Package, Plane, Plus, RotateCcw, Shirt, Smartphone, Sofa, Sparkles, MessagesSquare,
-  TriangleAlert, WandSparkles, PiggyBank, ChevronDown, Loader2,
+  TriangleAlert, WandSparkles, PiggyBank, ChevronDown, Loader2, Scissors, BellRing,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import AbaBloqueada from '@/components/planos/AbaBloqueada';
@@ -605,6 +605,7 @@ function Resultado({ r, f, fmt, titulo, emoji, motivo, phone, onRecomecar, onInf
 
       <div className="min-w-0 space-y-6">
         {a.vistaHoje && <VistaHoje v={a.vistaHoje} f={f} />}
+        {a.cortes && <OndeCortar c={a.cortes} parcela={f(c.parcela)} f={f} />}
         {a.guardar && <Caminho a={a} f={f} titulo={titulo} emoji={emoji} phone={phone} />}
         {a.ateQuanto != null && a.veredito !== 'pode' && a.ateQuanto > 0 && (
           <section className="rounded-3xl border border-border/70 bg-card p-5 text-sm leading-relaxed">
@@ -613,6 +614,7 @@ function Resultado({ r, f, fmt, titulo, emoji, motivo, phone, onRecomecar, onInf
           </section>
         )}
         <Conselho motivo={motivo} veredito={a.veredito} preco={f(c.totalPago)} />
+        <DecidirAmanha item={titulo} a={a} />
         <ComoCheguei a={a} r={r} f={f} />
         <div className="flex flex-col gap-2">
           <button type="button" onClick={onRecomecar}
@@ -802,6 +804,77 @@ function VistaHoje({ v, f }: { v: NonNullable<AnaliseVA['vistaHoje']>; f: (c: nu
         Pagando à vista, no Pix ou no débito,{v.economia > 0 ? <> você não paga os <strong className="tabular-nums">{f(v.economia)}</strong> de juros e</> : ''} a compra não ocupa o limite do cartão.
         {' '}Ainda sobram <strong className="tabular-nums">{f(v.sobraAcimaDaReserva)}</strong> além da sua reserva de 1 mês.
       </p>
+    </section>
+  );
+}
+
+/**
+ * Onde cortar pra parcela caber. Só aparece quando cortar resolve (até 30% de
+ * até 4 categorias que dá pra reduzir) — a regra é do backend, com eval.
+ */
+function OndeCortar({ c, parcela, f }: { c: NonNullable<AnaliseVA['cortes']>; parcela: string; f: (c: number | null | undefined) => string }) {
+  return (
+    <section className="rounded-3xl border border-border/70 bg-card p-6" aria-labelledby="onde-cortar">
+      <Scissors size={22} style={{ color: ORACULO }} />
+      <h3 id="onde-cortar" className="mt-3 text-lg font-semibold text-foreground">Onde cortar</h3>
+      <p className="mt-1.5 text-sm leading-relaxed text-foreground/85">
+        Gastando <strong className="tabular-nums">{f(c.total)}</strong> a menos por mês nisto, a parcela de {parcela} cabe com folga na sua sobra:
+      </p>
+      <ul className="mt-4 divide-y divide-border/60 text-sm">
+        {c.cortes.map((x) => (
+          <li key={x.nome} className="flex items-baseline justify-between gap-3 py-2.5">
+            <span className="min-w-0">
+              <span className="font-medium text-foreground">{x.nome}</span>
+              <span className="block text-xs text-muted-foreground tabular-nums">hoje, {f(x.media)} por mês</span>
+            </span>
+            <span className="shrink-0 font-semibold tabular-nums text-foreground">−{f(x.corte)}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-3 text-xs leading-relaxed text-muted-foreground">Média dos últimos 3 meses. Nunca mais que 30% do que você gasta em cada uma.</p>
+    </section>
+  );
+}
+
+/** "Decidir amanhã": compromisso de amanhã às 10h, com aviso no WhatsApp. */
+function DecidirAmanha({ item, a }: { item: string; a: AnaliseVA }) {
+  const [estado, setEstado] = useState<'livre' | 'marcando' | 'marcado'>('livre');
+  const [erro, setErro] = useState<string | null>(null);
+  const c = a.compra;
+  if (!a.veredito) return null;
+  const veredito = a.veredito;
+  const marcar = async () => {
+    setEstado('marcando'); setErro(null);
+    try {
+      await api.valeAPena.lembrar({
+        item: item.slice(0, 60), preco: c.preco / 100, parcelas: c.parcelas, parcela: c.parcela / 100, veredito,
+      });
+      setEstado('marcado');
+    } catch (e: unknown) {
+      setErro(e instanceof Error && e.message ? e.message : 'Não consegui marcar o lembrete agora.');
+      setEstado('livre');
+    }
+  };
+  return (
+    <section className="rounded-3xl border border-border/70 bg-card p-5 text-sm leading-relaxed">
+      {estado === 'marcado' ? (
+        <p className="flex gap-2 text-foreground">
+          <CircleCheck size={18} className="mt-0.5 shrink-0 text-emerald-500" />
+          <span>Combinado: amanhã às 10h te chamo no WhatsApp. Ficou na sua <Link href="/grow/agenda" className="underline underline-offset-2">Agenda</Link>.</span>
+        </p>
+      ) : (
+        <>
+          <p className="flex gap-2 text-foreground">
+            <BellRing size={18} className="mt-0.5 shrink-0" style={{ color: ORACULO }} />
+            <span>Ainda na dúvida? Durma com a ideia e decida amanhã, com a cabeça fria.</span>
+          </p>
+          <button type="button" onClick={marcar} disabled={estado === 'marcando'}
+            className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-border px-5 text-sm font-semibold text-foreground transition hover:bg-muted active:scale-[0.98] disabled:opacity-60">
+            {estado === 'marcando' && <Loader2 size={15} className="animate-spin" />} Me lembra amanhã no WhatsApp
+          </button>
+          {erro && <p className="mt-2 text-xs text-rose-600 dark:text-rose-400" role="alert">{erro}</p>}
+        </>
+      )}
     </section>
   );
 }
