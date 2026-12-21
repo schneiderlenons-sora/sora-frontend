@@ -1660,7 +1660,7 @@ export const api = {
   metas: {
     listar: (phone: string) =>
       req<any[]>(`/api/metas/${phone}`),
-    criar: (body: { phone: string; titulo: string; descricao?: string; valor_objetivo: number; valor_atual?: number; data_alvo?: string | null; imagem_url?: string | null; cor?: string; icone?: string }) =>
+    criar: (body: { phone: string; titulo: string; descricao?: string; valor_objetivo: number; valor_atual?: number; data_alvo?: string | null; imagem_url?: string | null; cor?: string; icone?: string; itens?: { id: string; nome: string; valor: number }[] }) =>
       req<any>('/api/metas', { method: 'POST', body: JSON.stringify(body) }),
     editar: (id: string, body: any) =>
       req<any>(`/api/metas/${id}`, { method: 'PUT', body: JSON.stringify(body) }),

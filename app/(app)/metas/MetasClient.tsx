@@ -12,7 +12,7 @@ import PermissaoGuard from '@/components/ui/PermissaoGuard';
 import ContaDebitoSelect from '@/components/ui/ContaDebitoSelect';
 import {
   Plus, Sparkles, Pencil, Trash2, ArrowUpRight, ArrowDownLeft,
-  AlertCircle, Loader2, Check, X as XIcon, Flag, Calendar, Target as TargetIcon, TrendingUp as TrendingUpIcon, Shield as ShieldIcon, Trophy } from 'lucide-react';
+  AlertCircle, Loader2, Check, X as XIcon, Flag, Calendar, Target as TargetIcon, TrendingUp as TrendingUpIcon, Shield as ShieldIcon, Trophy, ListChecks } from 'lucide-react';
 import { useDinheiro, useSimboloMoeda, useMoedaBase } from '@/lib/moeda-base';
 import { valorDasUnidades, textoDasUnidades } from '@/lib/moeda';
 // recharts sob demanda: fora do bundle inicial da página.
@@ -433,6 +433,9 @@ function CardMeta({ meta, delay, onEditar, onExcluir, onAplicar, onResgatar, onA
           </div>
         )}
 
+        {/* Itens do orçamento (migration 235) — "Viagem: hospedagem, refeições…" */}
+        <ItensDaMeta itens={meta.itens} cor={cor} />
+
         {/* Composição do valor — só aparece quando há investimento atrelado.
 
 
@@ -675,7 +678,8 @@ function AporteResgateModal({ phone, meta, tipo, onClose, onSuccess }: AportePro
           </div>
 
           {/* Aporte: descontar de uma conta. Resgate: devolver pra uma conta. */}
-          <ContaDebitoSelect value={walletId} onChange={setWalletId} modo={ehAporte ? 'debito' : 'credito'} />
+          <ContaDebitoSelect value={walletId} onChange={setWalletId} modo={ehAporte ? 'debito' : 'credito'}
+            ajudaDesligado={ehAporte ? 'Desligado, o valor só fica registrado na meta, sem sair de nenhuma conta.' : 'Desligado, o valor só sai da meta, sem voltar pra nenhuma conta.'} />
 
           {erro && (
             <div className="rounded-xl p-3 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/60 flex items-start gap-2.5">
@@ -696,6 +700,47 @@ function AporteResgateModal({ phone, meta, tipo, onClose, onSuccess }: AportePro
             {ehAporte ? 'Aplicar' : 'Resgatar'}
           </button>
         </div>
+      </div>
+    </div>
+  );
+}
+
+
+// Itens do orçamento da meta (migration 235). Cada barrinha é o peso do item
+// no orçamento geral — não é progresso: o guardado continua na barra da meta.
+function ItensDaMeta({ itens, cor }: { itens?: { id: string; nome: string; valor: number }[] | null; cor: string }) {
+  const fmt = useDinheiro({ entrada: 'ouZero' });
+  const [todos, setTodos] = useState(false);
+  if (!Array.isArray(itens) || !itens.length) return null;
+  const total = itens.reduce((s, i) => s + (Number(i.valor) || 0), 0);
+  const lista = todos ? itens : itens.slice(0, 4);
+  return (
+    <div className="rounded-xl p-3 bg-muted/40 border border-border/60">
+      <div className="flex items-center justify-between gap-2 text-[11px] mb-2.5">
+        <span className="font-semibold text-foreground flex items-center gap-1.5"><ListChecks size={12} /> Orçamento</span>
+        <span className="text-muted-foreground">{itens.length} {itens.length === 1 ? 'item' : 'itens'}</span>
+      </div>
+      <ul className="space-y-2">
+        {lista.map((i) => (
+          <li key={i.id}>
+            <div className="flex items-center justify-between gap-3 text-[11px]">
+              <span className="text-muted-foreground truncate">{i.nome}</span>
+              <span className="font-semibold text-foreground tabular shrink-0">{fmt(Number(i.valor) || 0)}</span>
+            </div>
+            <div className="h-1 rounded-full bg-muted mt-1 overflow-hidden" aria-hidden>
+              <div className="h-full rounded-full" style={{ width: `${total > 0 ? ((Number(i.valor) || 0) / total) * 100 : 0}%`, background: cor }} />
+            </div>
+          </li>
+        ))}
+      </ul>
+      {itens.length > 4 && (
+        <button type="button" onClick={() => setTodos(!todos)} className="text-[11px] font-semibold text-primary mt-2 min-h-[32px]">
+          {todos ? 'Mostrar menos' : `Ver os ${itens.length} itens`}
+        </button>
+      )}
+      <div className="flex items-center justify-between gap-3 text-[11px] mt-2.5 pt-2 border-t border-border/60">
+        <span className="font-semibold text-foreground">Orçamento geral</span>
+        <span className="font-bold text-foreground tabular">{fmt(total)}</span>
       </div>
     </div>
   );

@@ -298,4 +298,10 @@ export const CHANGELOG: NovidadeEntry[] = [
     titulo: 'Divida sua renda em potes',
     descricao: 'Em Limites, a nova aba "Pela renda" divide o que entra no mês em potes, por porcentagem ou por valor: gastos do mês, viagem, investimentos, poupança, imprevistos. Comece por um modelo pronto, escolha as categorias de cada pote e acompanhe quanto já usou. A Sora avisa no WhatsApp quando um pote chegar a 80% e a 100%.',
   },
+  {
+    versao: '1.48',
+    data: '2026-12-21',
+    titulo: 'Orçamento por itens nas metas',
+    descricao: 'Ao criar uma meta, divida o valor em itens, como hospedagem, refeições e lazer. O valor da meta vira a soma deles, o orçamento geral, e o cartão da meta mostra quanto vai para cada parte.',
+  },
 ];

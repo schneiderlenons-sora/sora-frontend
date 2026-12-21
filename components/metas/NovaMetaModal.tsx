@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useState, useEffect } from 'react';
-import { X, Loader2, AlertCircle, Check, Flag, Upload, Camera, Trash2 } from 'lucide-react';
+import { X, Loader2, AlertCircle, Check, Flag, Upload, Camera, Trash2, Plus, ListChecks } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useSimboloMoeda, useMoedaBase } from '@/lib/moeda-base';
 import { valorDasUnidades, textoDasUnidades, unidadesDoValor } from '@/lib/moeda';
@@ -67,6 +67,22 @@ export default function NovaMetaModal({ phone, edicao, onClose, onSuccess }: Pro
   const [cor,           setCor]           = useState(edicao?.cor || 'hsl(var(--primary))');
   const [icone,         setIcone]         = useState(edicao?.icone || '🎯');
 
+  // Itens do orçamento (migration 235): "Viagem: hospedagem, refeições, lazer".
+  // Com itens, o valor da meta é a SOMA — o backend recalcula ao gravar
+  // (services/itensMeta.js); aqui é só a prévia. `raw` = unidades da moeda
+  // (centavos), no mesmo formato do campo "Meta".
+  const [itens, setItens] = useState<{ id: string; nome: string; raw: string }[]>(
+    () => (Array.isArray(edicao?.itens) ? (edicao.itens as { id: string; nome: string; valor: number }[]) : []).map((i) => ({
+      id: String(i.id), nome: String(i.nome || ''), raw: i.valor ? String(unidadesDoValor(Number(i.valor), moeda)) : '',
+    })),
+  );
+  const tinhaItens = Array.isArray(edicao?.itens) && edicao.itens.length > 0;
+  const totalItens = itens.reduce((s, i) => s + (parseInt(i.raw || '0', 10) || 0), 0);
+  const usaItens = totalItens > 0;
+  const novoItem = () => setItens((xs) => [...xs, { id: `i${Date.now().toString(36)}${xs.length}`, nome: '', raw: '' }]);
+  const mudarItem = (id: string, m: Partial<{ nome: string; raw: string }>) =>
+    setItens((xs) => xs.map((x) => (x.id === id ? { ...x, ...m } : x)));
+
   const [uploading, setUploading] = useState(false);
   const [loading,   setLoading]   = useState(false);
   const [erro,      setErro]      = useState('');
@@ -92,13 +108,20 @@ export default function NovaMetaModal({ phone, edicao, onClose, onSuccess }: Pro
   async function salvar() {
     setErro('');
     if (!titulo.trim()) { setErro('Dê um nome pra meta.'); return; }
-    if (!valorObjRaw || valorObjRaw === '0') { setErro('Informe o valor objetivo.'); return; }
+    const semNome = itens.findIndex((i) => !i.nome.trim() && parseInt(i.raw || '0', 10) > 0);
+    if (semNome >= 0) { setErro(`Dê um nome ao item ${semNome + 1} do orçamento.`); return; }
+    if (!usaItens && (!valorObjRaw || valorObjRaw === '0')) { setErro('Informe o valor objetivo ou some os itens do orçamento.'); return; }
     setLoading(true);
     try {
+      const itensLimpos = itens.filter((i) => i.nome.trim())
+        .map((i) => ({ id: i.id, nome: i.nome.trim(), valor: valorDasUnidades(parseInt(i.raw || '0', 10) || 0, moeda) }));
       const payload = {
         titulo: titulo.trim(),
         descricao: descricao.trim() || undefined,
-        valor_objetivo: valorDasUnidades(parseInt(valorObjRaw, 10), moeda),
+        valor_objetivo: valorDasUnidades(usaItens ? totalItens : parseInt(valorObjRaw, 10), moeda),
+        // Só manda a lista quando há itens (ou havia, pra poder limpar):
+        // meta sem itens não depende da migration 235.
+        ...(itensLimpos.length || tinhaItens ? { itens: itensLimpos } : {}),
         valor_atual:    valorDasUnidades(parseInt(valorAtualRaw || '0', 10), moeda),
         data_alvo:      dataAlvo || null,
         imagem_url:     imagem || null,
@@ -119,7 +142,7 @@ export default function NovaMetaModal({ phone, edicao, onClose, onSuccess }: Pro
   }
 
   const corPreview = cor;
-  const valorObjPreview = valorDasUnidades(parseFloat(valorObjRaw || '0'), moeda);
+  const valorObjPreview = valorDasUnidades(usaItens ? totalItens : parseFloat(valorObjRaw || '0'), moeda);
   const valorAtualPreview = valorDasUnidades(parseFloat(valorAtualRaw || '0'), moeda);
   const pctPreview = valorObjPreview > 0 ? Math.min((valorAtualPreview / valorObjPreview) * 100, 100) : 0;
 
@@ -243,11 +266,14 @@ export default function NovaMetaModal({ phone, edicao, onClose, onSuccess }: Pro
                 <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-xs font-medium">{simbolo}</span>
                 <input
                   inputMode="numeric"
-                  value={fmtBR(valorObjRaw)}
+                  value={usaItens ? fmtBR(String(totalItens)) : fmtBR(valorObjRaw)}
                   onChange={e => setValorObjRaw(e.target.value.replace(/\D/g, ''))}
-                  className="input pl-9 tabular text-right font-bold"
+                  readOnly={usaItens}
+                  aria-describedby={usaItens ? 'meta-soma-itens' : undefined}
+                  className={`input pl-9 tabular text-right font-bold ${usaItens ? 'bg-muted/40 cursor-not-allowed' : ''}`}
                 />
               </div>
+              {usaItens && <p id="meta-soma-itens" className="text-[11px] text-muted-foreground mt-1">Soma dos itens abaixo</p>}
             </div>
             <div>
               <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2 block">
@@ -263,6 +289,55 @@ export default function NovaMetaModal({ phone, edicao, onClose, onSuccess }: Pro
                 />
               </div>
             </div>
+          </div>
+
+          {/* Itens do orçamento */}
+          <div>
+            <div className="flex items-center justify-between gap-3 mb-2">
+              <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                <ListChecks size={13} /> Itens do orçamento <span className="text-muted-foreground/60 normal-case font-normal">(opcional)</span>
+              </label>
+            </div>
+            {itens.length === 0 ? (
+              <p className="text-xs text-muted-foreground leading-relaxed mb-2.5">
+                Divida a meta em partes, como hospedagem, refeições e lazer. O valor da meta vira a soma delas.
+              </p>
+            ) : (
+              <ul className="space-y-2 mb-2.5">
+                {itens.map((it, n) => (
+                  // No celular o nome ganha a linha inteira (lado a lado, aos 340px, sobravam 70px).
+                  <li key={it.id} className="flex flex-wrap sm:flex-nowrap items-center gap-2 rounded-xl bg-muted/30 p-2 sm:p-0 sm:bg-transparent">
+                    <input value={it.nome} onChange={(e) => mudarItem(it.id, { nome: e.target.value })}
+                           placeholder={['Ex.: Hospedagem', 'Ex.: Refeições', 'Ex.: Lazer'][n] || 'Nome do item'}
+                           aria-label={`Nome do item ${n + 1}`} maxLength={40} className="input basis-full sm:basis-auto sm:flex-1 min-w-0" />
+                    <div className="relative flex-1 sm:flex-none sm:w-36 min-w-0">
+                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-xs font-medium pointer-events-none">{simbolo}</span>
+                      <input inputMode="numeric" value={it.raw ? fmtBR(it.raw) : ''} placeholder={fmtBR('0')}
+                             onChange={(e) => mudarItem(it.id, { raw: e.target.value.replace(/\D/g, '') })}
+                             aria-label={`Valor do item ${n + 1}`} className="input pl-9 tabular text-right" />
+                    </div>
+                    <button type="button" onClick={() => setItens((xs) => xs.filter((x) => x.id !== it.id))}
+                            aria-label={`Remover item ${n + 1}`}
+                            className="w-10 h-10 shrink-0 rounded-xl flex items-center justify-center text-muted-foreground hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors">
+                      <Trash2 size={15} />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {itens.length < 20 && (
+              <button type="button" onClick={novoItem}
+                      className="w-full min-h-[44px] rounded-xl text-sm font-semibold text-muted-foreground hover:text-foreground hover:bg-muted/40 transition-colors flex items-center justify-center gap-2"
+                      style={{ border: '1.5px dashed hsl(var(--border))' }}>
+                <Plus size={15} /> Adicionar item
+              </button>
+            )}
+            {usaItens && (
+              <div className="flex items-center justify-between mt-3 px-1">
+                <span className="text-sm font-semibold text-foreground">Orçamento geral</span>
+                <span className="text-base font-bold text-foreground tabular">{simbolo} {fmtBR(String(totalItens))}</span>
+              </div>
+            )}
           </div>
 
           {/* Preview de progresso */}

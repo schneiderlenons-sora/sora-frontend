@@ -439,3 +439,19 @@ limite, fatura nem relatório.
   por lançamento de quem não usa; salvar/apagar limpa o cache.
 - ⚠️ As rotas `PUT/DELETE /api/limites/renda` ficam ANTES do `DELETE /:id`.
 
+## Itens do orçamento da meta (Fernando, 21/12/2026) — migration 235
+
+"Meta Viagem: hospedagem, refeições, lazer, cada um com valor, e no final o
+orçamento geral." `metas.itens` (jsonb `[{id, nome, valor}]`). **Com itens, o
+valor da meta É a soma**: o backend recalcula `valor_objetivo` no POST/PUT
+(`services/itensMeta.js`, eval `npm run eval:itens-meta`); o modal só mostra a
+prévia e deixa o campo "Meta" somente leitura. A barrinha de cada item no
+cartão é o PESO no orçamento, não progresso.
+- ⚠️ A tela só manda `itens` quando há itens (ou havia, pra limpar): meta sem
+  itens não depende da 235. Sem a coluna, salvar COM itens dá 400 amigável.
+- O resto do pedido já existia: aporte com "Descontar do saldo de uma conta"
+  (transferir da conta) ou desligado (só registra = "depósito simbólico"); o
+  texto do desligado agora aparece (`ContaDebitoSelect.ajudaDesligado`). Conta
+  em espécie = tipo `Dinheiro`, exibido como "Dinheiro (espécie)" (valor
+  gravado não mudou).
+

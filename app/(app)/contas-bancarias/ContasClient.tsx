@@ -1046,7 +1046,8 @@ function ContaModal({
                            style={{ background: isActive ? `hsl(${hue} 70% 50% / .15)` : 'hsl(var(--bg-card))' }}>
                         <Icon size={14} style={{ color: isActive ? `hsl(${hue} 65% 50%)` : 'hsl(var(--fg-muted))' }} />
                       </div>
-                      <span>{t}</span>
+                      {/* Só o rótulo muda: o tipo gravado continua 'Dinheiro'. */}
+                      <span>{t === 'Dinheiro' ? 'Dinheiro (espécie)' : t}</span>
                       {isActive && <CheckCircle2 size={14} className="ml-auto text-primary" />}
                     </button>
                   );

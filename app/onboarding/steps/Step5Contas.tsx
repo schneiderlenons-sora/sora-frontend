@@ -204,7 +204,7 @@ export default function Step5Contas() {
                     className="px-3.5 h-11 rounded-xl bg-background border border-border text-sm placeholder:text-muted-foreground/60 focus:outline-none focus:border-primary"
                   />
                   <select value={tipo} onChange={(e) => setTipo(e.target.value as TipoBanco)} className="px-3 h-11 rounded-xl bg-background border border-border text-sm focus:outline-none focus:border-primary">
-                    {TIPOS_BANCO.map((t) => <option key={t} value={t}>{t}</option>)}
+                    {TIPOS_BANCO.map((t) => <option key={t} value={t}>{t === 'Dinheiro' ? 'Dinheiro (espécie)' : t}</option>)}
                   </select>
                   <input
                     inputMode="decimal"

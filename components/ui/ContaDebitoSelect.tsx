@@ -24,12 +24,15 @@ export default function ContaDebitoSelect({
   excluirCredito = true,
   modo = 'debito',
   label,
+  ajudaDesligado,
 }: {
   value: string | null;
   onChange: (walletId: string | null) => void;
   excluirCredito?: boolean;
   modo?: 'debito' | 'credito';
   label?: string;
+  /** O que acontece com a chave desligada (ex.: aporte de meta só registrado). */
+  ajudaDesligado?: string;
 }) {
   const t = TEXTOS[modo];
   const { phone } = useAuth();
@@ -63,6 +66,10 @@ export default function ContaDebitoSelect({
           <span className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform ${on ? 'translate-x-5' : ''}`} />
         </button>
       </label>
+
+      {!on && ajudaDesligado && (
+        <p className="text-[11px] text-muted-foreground -mt-1">{ajudaDesligado}</p>
+      )}
 
       {on && (
         <div className="animate-fade-in">
