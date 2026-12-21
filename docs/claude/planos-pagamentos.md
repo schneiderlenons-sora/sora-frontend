@@ -373,15 +373,32 @@ faz no servidor e **só anda de `inativo` para `gratis`**.
 - ⚠️ O Premium é mensal: o anúncio diz "no 1º mês", nunca "vitalício".
 - Artes: `C:\Users\jenif\sora-video\src\Natal.tsx` (`sh natal.sh`).
 
-## Consultor financeiro com IA + créditos (21/12/2026) — migration 236
+## Consultor financeiro com IA + créditos (21/12/2026) — migrations 236 e 237
 
 Ideia do dono: renda mensal do vitalício sem mexer no que foi vendido (a lista de
 19 itens de `PricingVitalicio.tsx` é fechada e não fala em funções futuras).
 
 - **Tela:** `/consultor` (`app/(app)/consultor/ConsultorClient.tsx`), ainda SEM link
-  na sidebar. **Backend:** `routes/consultor.js` (estado, mensagem, apagar conversa).
-- **Fase 1 só lê:** agente com as 11 ferramentas de `services/ferramentasIa.js` (as
-  mesmas da Sora no ChatGPT, que pedem as rotas do painel). Não grava nada.
+  na sidebar. **Backend:** `routes/consultor.js` → `services/consultorAtender.js`
+  (o mesmo atendimento serve painel e WhatsApp).
+- **Lê** com as 11 ferramentas de `services/ferramentasIa.js` (as mesmas da Sora no
+  ChatGPT, que pedem as rotas do painel).
+- **Mudanças (237, `services/consultorAcoes.js`, eval `eval:consultor-acoes`):** a IA
+  só PROPÕE (`propor_*`: lançar, editar, apagar lançamento, criar meta) — grava uma
+  linha `pendente` em `consultor_acoes` (vence em 30 min). Quem executa é a pessoa:
+  cartão Confirmar/Cancelar na tela, ou "sim"/"não" no WhatsApp; depois, Desfazer
+  por 24 h. A execução passa pelas rotas do painel via `chamadaInterna.pedirInterno`
+  (lista FECHADA de escritas). Travas: conta do banco (só categoria/descrição, nunca
+  apagar), parcela, conta fixa (não apaga), transferência (só descrição), outra
+  moeda (valor pelo painel), edição que mudou desde a proposta. Sem a 237 rodada, só lê.
+  ⚠️ Erro técnico fica no log; a pessoa só vê motivo que entende.
+- **WhatsApp** (`handlers/consultorWhatsapp.js`): a ação `conversa` vai pro
+  Consultor só pra quem está liberado, com crédito e numa pergunta de verdade
+  ("oi"/"obrigado" não gastam); senão, a resposta de sempre. Lançamentos e comandos
+  seguem grátis pelo caminho local. "sim"/"não" respondem às propostas abertas;
+  "desfazer" só pega mudança do Consultor dos últimos 15 min (senão é o apagar de
+  sempre). Rodapé: "N créditos · restam X (≈ Y mensagens)".
+- Resposta em que TODAS as leituras falharam por erro nosso não cobra (`semCobrar`).
 - **Quem vê:** só `EMAILS_TESTE` (`config/iaConectada.js`). `CONSULTOR_ABERTO=1` no
   Render abre pra todos; `CONSULTOR_ATIVO=0` desliga.
 - **Modelo:** `CONSULTOR_MODELO` (padrão `gpt-6.2-sol`, pela API **Responses**: na Chat
