@@ -412,3 +412,30 @@ e os limites de Relatórios liam só uma delas (mostravam MENOS do que se gastou
 - ⚠️ Não bloquear nome repetido ao criar categoria: nomes iguais sob pais
   diferentes são permitidos (migration 087, 48 grupos usam).
 - A baixa da conta fixa do dia (`jaLancadoHoje`) reconhece a outra grafia.
+
+## Divisão da renda em potes (Fernando, 21/12/2026) — migration 234
+
+Aba **Limites → "Pela renda"** (só no modo Mensal). A pessoa divide a renda do
+mês em potes ("50% gastos do mês, 15% viagem, 20% investimentos…") e vê quanto
+usou de cada um. É só um plano por cima dos lançamentos: não muda saldo,
+limite, fatura nem relatório.
+
+- **Regras e cálculo:** `sora-backend/src/services/divisaoRenda.js` (cabeçalho
+  explica as 5 regras) + `evals/divisaoRenda.eval.js` (`npm run eval:divisao-renda`).
+  O painel não recalcula: `lib/divisao-renda.ts` só tem modelos, cores e o
+  "faltam X%" do editor.
+- **Renda automática** = receitas do mês (`calcularResumo`, o número do
+  dashboard) + receitas fixas que ainda vêm (`previstosRestantesDoMes`, a conta
+  dos Previstos, lida por `widgetResumo.lerRecorrenciasAtivas`). Ou valor fixo.
+- **Qual pote recebe o gasto:** o nome mais específico vence (Viagem no pote
+  Viagem, o resto do Lazer onde estiver Lazer) → pote "recebe o resto" → "fora
+  dos potes" (a tela mostra). Categoria em dois potes é recusada ao salvar.
+- **Pote de guardar** mede os aportes: categorias `Investimentos` e `Metas`
+  são as que `routes/investimentos.js` e `routes/metas.js` gravam.
+- ⚠️ **Alerta 80%/100%** roda dentro do `verificarLimite` (os 3 caminhos de
+  gasto), com o MESMO `divisaoDoMes` da tela, template `limite_atingido`
+  (alvo "Nome (divisão da renda)"). Dedup em `alertas_enviados` por mês.
+  Cache em memória de "grupo sem plano" (10 min) pra não pagar uma ida ao banco
+  por lançamento de quem não usa; salvar/apagar limpa o cache.
+- ⚠️ As rotas `PUT/DELETE /api/limites/renda` ficam ANTES do `DELETE /:id`.
+

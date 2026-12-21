@@ -292,4 +292,10 @@ export const CHANGELOG: NovidadeEntry[] = [
     titulo: 'Só a sua parte da fatura nos Previstos',
     descricao: 'Se você divide compras do cartão com alguém, escolha em Previstos se quer contar a fatura inteira ou só a sua parte. Conforme as pessoas pagam e você registra, o valor se ajusta sozinho.',
   },
+  {
+    versao: '1.47',
+    data: '2026-12-21',
+    titulo: 'Divida sua renda em potes',
+    descricao: 'Em Limites, a nova aba "Pela renda" divide o que entra no mês em potes, por porcentagem ou por valor: gastos do mês, viagem, investimentos, poupança, imprevistos. Comece por um modelo pronto, escolha as categorias de cada pote e acompanhe quanto já usou. A Sora avisa no WhatsApp quando um pote chegar a 80% e a 100%.',
+  },
 ];

@@ -12,8 +12,9 @@ import { gastoComFilhas, indexarGastos, chaveCategoria } from '@/lib/limite-cate
 import CategoriaIcon from '@/components/ui/CategoriaIcon';
 import {
   Plus, Sparkles, Pencil, Trash2, Target, Bell, BellOff,
-  AlertCircle, Wallet, ChevronRight, CalendarDays, CalendarRange, TrendingUp,
+  AlertCircle, Wallet, ChevronRight, CalendarDays, CalendarRange, TrendingUp, Layers,
 } from 'lucide-react';
+import DivisaoRenda from '@/components/limites/renda/DivisaoRenda';
 import { useValores } from '@/lib/valores-ocultos';
 import BotaoOlhoValores from '@/components/ui/BotaoOlhoValores';
 import { useDinheiro } from '@/lib/moeda-base';
@@ -70,7 +71,8 @@ interface CategoryLimit {
   mes_referencia?:     string;
 }
 
-type Tab = 'geral' | 'categoria';
+// 'renda' = divisão da renda em potes (dez/2026). Só no modo mensal.
+type Tab = 'geral' | 'categoria' | 'renda';
 
 export default function LimitesClient({ phoneInicial, initialData }: { phoneInicial?: string; initialData?: any } = {}) {
   const fmt = useDinheiro();
@@ -259,14 +261,14 @@ export default function LimitesClient({ phoneInicial, initialData }: { phoneInic
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <BotaoOlhoValores />
-              <button
+              {tab !== 'renda' && <button
                 onClick={() => tab === 'geral' ? setEditGeralOpen(true) : setCatModal({})}
                 className="btn btn-primary px-4 py-2.5 text-sm gap-2 shadow-glow-sm"
               >
                 <Plus size={16} /> {tab === 'geral'
                   ? (periodo === 'anual' ? 'Editar teto do ano' : 'Editar limite geral')
                   : (periodo === 'anual' ? 'Novo teto anual' : 'Novo limite')}
-              </button>
+              </button>}
             </div>
           </div>
         </div>
@@ -292,7 +294,8 @@ export default function LimitesClient({ phoneInicial, initialData }: { phoneInic
               const ativo = periodo === v;
               return (
                 <button
-                  key={v} role="radio" aria-checked={ativo} onClick={() => setPeriodo(v)}
+                  key={v} role="radio" aria-checked={ativo}
+                  onClick={() => { setPeriodo(v); if (v === 'anual' && tab === 'renda') setTab('geral'); }}
                   // min-h-[44px] é o alvo de toque mínimo; sem ele o controle
                   // fica com ~36px e vira mira no celular.
                   className={`flex items-center gap-2 px-4 min-h-[44px] rounded-xl text-sm font-semibold transition-all ${
@@ -314,23 +317,30 @@ export default function LimitesClient({ phoneInicial, initialData }: { phoneInic
         {/* ═══════════════════════════════════════════════════════
             TABS
         ═══════════════════════════════════════════════════════ */}
-        <div className="relative inline-flex items-center gap-1 bg-muted/40 rounded-2xl p-1.5 animate-fade-in"
+        {/* ⚠️ No celular vira um seletor de largura total, com rótulo curto e sem
+            ícone: com três abas, os rótulos longos quebravam em duas linhas aos
+            390px e passavam da tela aos 340px. Do sm pra cima, como sempre foi. */}
+        <div className="relative flex w-full sm:inline-flex sm:w-auto items-center gap-1 bg-muted/40 rounded-2xl p-1.5 animate-fade-in"
              style={{ animationDelay: '60ms' }}>
           {([
-            { v: 'geral', l: 'Limite geral', icon: Target, count: null as number | null },
-            { v: 'categoria', l: 'Por categoria', icon: Wallet, count: limitesAtivos.length },
-          ] as { v: Tab; l: string; icon: any; count: number | null }[]).map(({ v, l, icon: Icon, count }) => {
+            { v: 'geral', l: 'Limite geral', lc: 'Geral', icon: Target, count: null as number | null },
+            { v: 'categoria', l: 'Por categoria', lc: 'Categorias', icon: Wallet, count: limitesAtivos.length },
+            // A divisão da renda é um plano DO MÊS: no modo anual a aba some.
+            ...(periodo === 'mensal' ? [{ v: 'renda', l: 'Pela renda', lc: 'Pela renda', icon: Layers, count: null }] : []),
+          ] as { v: Tab; l: string; lc: string; icon: any; count: number | null }[]).map(({ v, l, lc, icon: Icon, count }) => {
             const ativo = tab === v;
             return (
               <button
                 key={v}
                 onClick={() => setTab(v)}
-                className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-all ${
+                aria-pressed={ativo}
+                className={`flex-auto sm:flex-none flex items-center justify-center gap-1.5 sm:gap-2 px-2 sm:px-4 min-h-[44px] sm:min-h-0 sm:py-2 rounded-xl text-[13px] sm:text-sm font-medium whitespace-nowrap transition-all ${
                   ativo ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
                 }`}
               >
-                <Icon size={14} />
-                <span>{l}</span>
+                <Icon size={14} className="hidden sm:block" />
+                <span className="sm:hidden">{lc}</span>
+                <span className="hidden sm:inline">{l}</span>
                 {count !== null && (
                   <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${
                     ativo ? 'bg-primary/15 text-primary' : 'bg-muted-foreground/15 text-muted-foreground'
@@ -732,6 +742,15 @@ export default function LimitesClient({ phoneInicial, initialData }: { phoneInic
         {/* ═══════════════════════════════════════════════════════
             TAB CATEGORIA
         ═══════════════════════════════════════════════════════ */}
+        {periodo === 'mensal' && tab === 'renda' && (
+          <DivisaoRenda
+            phone={phone}
+            categorias={categorias as any}
+            receitasDoMes={resumo?.receitas || 0}
+            rotuloMes={rotuloMes(mesRef).split(' ')[0].toLowerCase()}
+          />
+        )}
+
         {periodo === 'mensal' && tab === 'categoria' && (
           <div className="space-y-4 animate-fade-in" style={{ animationDelay: '120ms' }}>
             {limites.length === 0 ? (

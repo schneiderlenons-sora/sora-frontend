@@ -69,6 +69,8 @@ export const chave = {
 
   /** `api.limites.ano(phone, ano)` — os 12 meses do orçamento anual. */
   limitesAno: (p: string, ano: string) => `d:limites-ano:${p}:${ano}`,
+  /** `api.limites.renda(phone)` — a divisão da renda do mês corrente. */
+  limitesRenda: (p: string) => `d:limites-renda:${p}`,
 
   /** `api.transacoes.resumo(phone, mes, { criado_por })` */
   resumo: (p: string, mes: string, criadoPor?: string) =>

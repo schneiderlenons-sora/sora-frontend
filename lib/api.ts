@@ -811,6 +811,12 @@ export const api = {
         categorias: { categoria: string; realizado: number; teto_ano: number; teto_meses: number }[];
         total: { realizado: number; previsto: number };
       }>(`/api/limites/${phone}/ano${ano ? `?ano=${ano}` : ''}`),
+    /** Divisão da renda em potes do mês (null = sem plano). Ver lib/divisao-renda.ts. */
+    renda: (phone: string) =>
+      req<{ plano: import('./divisao-renda').DivisaoDoMes | null; mes?: string; indisponivel?: boolean }>(`/api/limites/${phone}/renda`),
+    salvarRenda: (body: import('./divisao-renda').PlanoParaSalvar) =>
+      req<{ plano: import('./divisao-renda').DivisaoDoMes; mes: string }>('/api/limites/renda', { method: 'PUT', body: JSON.stringify(body) }),
+    apagarRenda: () => req('/api/limites/renda', { method: 'DELETE' }),
     setGeral: (body: { phone: string; valor: number; ativo?: boolean; alerta_ativo?: boolean; alerta_pct?: number; periodo?: 'mensal' | 'anual' }) =>
       req('/api/limites/geral', { method: 'POST', body: JSON.stringify(body) }),
     setCategoria: (body: any) =>
