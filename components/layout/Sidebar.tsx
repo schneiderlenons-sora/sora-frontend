@@ -11,7 +11,7 @@ import {
   Beaker, ArrowLeft, Wallet, Check, Gift,
   Plane, Clapperboard, BookOpen, Bug, Shield, Building2,
   Percent, CalendarRange, FolderLock, CalendarClock,
-  Palette, Lightbulb, Share2, Megaphone, Bot, LayoutGrid,
+  Palette, Lightbulb, Share2, Megaphone, Bot, LayoutGrid, MessagesSquare,
   // Painel Negócios (resolvidos por nome a partir de lib/negocios-nav)
   HandCoins, FileBarChart, ShoppingCart, Package, Boxes, Truck,
   IdCard, Plug, CheckCheck, Store, KeyRound,
@@ -120,7 +120,7 @@ const ICONES_APP: Record<string, IconeLucide> = {
   Receipt, Flag, Target, BarChart2, Tag, TrendingUp, Percent, ListChecks,
   CalendarDays, GraduationCap, Activity, Heart, Home: HomeIcon, Plane,
   Clapperboard, BookOpen, Users, Zap, Bug, Palette, Gift, Lightbulb, Share2,
-  Megaphone, Shield, CalendarClock, Sparkles, MessageCircle, Bot, LayoutGrid, Trophy,
+  Megaphone, Shield, CalendarClock, Sparkles, MessageCircle, Bot, LayoutGrid, Trophy, MessagesSquare,
 };
 
 const ICONES_NEGOCIOS: Record<string, IconeLucide> = {

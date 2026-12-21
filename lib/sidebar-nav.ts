@@ -100,6 +100,9 @@ export const NAV_TOPO: ItemNav[] = [
   // `badge: 'Básico'` porque é o MENOR plano que tem a feature — dizer
   // "Premium" mandaria a pessoa pagar mais do que precisa.
   { href: '/whatsapp',  label: 'WhatsApp',  icone: 'MessageCircle', gate: 'whatsapp_sora', badge: 'Básico' },
+  // Consultor com IA (dez/2026): aberto pra todos. Sem gate de plano de propósito:
+  // quem decide é o saldo de créditos (vitalício começa com 0 e compra no site).
+  { href: '/consultor', label: 'Consultor', icone: 'MessagesSquare' },
 ];
 
 export const GRUPOS: GrupoNav[] = [

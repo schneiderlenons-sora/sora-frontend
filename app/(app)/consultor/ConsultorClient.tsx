@@ -396,7 +396,7 @@ export default function ConsultorClient() {
         <div className="rounded-2xl border border-border/70 bg-card p-6 text-center">
           <div className="mx-auto mb-3 w-fit"><AvatarSora grande /></div>
           <p className="font-medium text-foreground">
-            {estado.liberado ? 'O Consultor está sendo liberado.' : 'O Consultor está em teste e logo chega para você.'}
+            {estado.liberado ? 'O Consultor está sendo liberado.' : 'O Consultor não está disponível na sua conta agora.'}
           </p>
           <p className="mt-1 text-sm text-muted-foreground">
             {estado.liberado ? 'Tente de novo em alguns minutos.' : 'Assim que estiver pronto, ele aparece aqui.'}
@@ -541,7 +541,7 @@ function Moldura({ children, direita, acao }: { children: ReactNode; direita?: R
         <div>
           <div className="mb-2 inline-flex items-center gap-2 rounded-full bg-primary/10 px-2.5 py-1">
             <Sparkles size={12} className="text-primary" />
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-primary">Em teste</span>
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-primary">Novo</span>
           </div>
           <h1 className="text-3xl font-bold leading-none tracking-tight text-foreground sm:text-4xl">Consultor</h1>
           <p className="mt-2 max-w-md text-sm text-muted-foreground">Converse com a Sora sobre a sua vida financeira.</p>
