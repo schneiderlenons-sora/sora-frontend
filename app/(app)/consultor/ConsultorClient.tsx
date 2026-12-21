@@ -2,14 +2,16 @@
 
 // Consultor financeiro com IA — conversa com a Sora sobre a conta da pessoa.
 // Backend: sora-backend/src/routes/consultor.js (créditos: migration 236).
-// Fase 1: só consulta. Os créditos aparecem sempre com "≈ N mensagens".
+// Os créditos aparecem sempre com "≈ N mensagens". Mudanças na conta (migration
+// 237): a Sora só PROPÕE; o cartão embaixo da resposta confirma, cancela e desfaz.
 
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import useSWR from 'swr';
 import {
-  ArrowUp, CalendarDays, Coins, HandCoins, Lightbulb, Loader2, PiggyBank, RotateCcw, Sparkles,
+  ArrowUp, CalendarDays, Check, CircleAlert, Coins, HandCoins, Lightbulb, Loader2, Pencil, PiggyBank,
+  Plus, RotateCcw, Sparkles, Target, Trash2, Undo2,
 } from 'lucide-react';
-import { api, type ConsultorMensagem, type ConsultorSaldo } from '@/lib/api';
+import { api, type ConsultorAcao, type ConsultorMensagem, type ConsultorSaldo } from '@/lib/api';
 import { chave } from '@/lib/chaves-swr';
 
 const MAX_TEXTO = 1000;
@@ -127,6 +129,91 @@ function SemCredito({ saldo }: { saldo: ConsultorSaldo }) {
 }
 
 // ── Tela ─────────────────────────────────────────────────────────────────────
+// ── Mudança proposta pela Sora: nada acontece até a pessoa confirmar. ──
+const ICONE_ACAO = { lancar: Plus, editar_lancamento: Pencil, apagar_lancamento: Trash2, criar_meta: Target } as const;
+
+function CartaoAcao({ acao, onMudou }: { acao: ConsultorAcao; onMudou: (a: ConsultorAcao) => void }) {
+  const [ocupado, setOcupado] = useState<null | 'confirmar' | 'cancelar' | 'desfazer'>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
+  const Icone = ICONE_ACAO[acao.tipo] ?? Sparkles;
+  const apagar = acao.tipo === 'apagar_lancamento';
+
+  async function fazer(oque: 'confirmar' | 'cancelar' | 'desfazer') {
+    if (ocupado) return;
+    setOcupado(oque); setAviso(null);
+    try {
+      const r = await api.consultor.acao(acao.id, oque);
+      if (r.acao) onMudou(r.acao);
+    } catch (err) {
+      const e = err as Error & { body?: { acao?: ConsultorAcao | null } };
+      if (e.body?.acao) onMudou(e.body.acao);
+      setAviso(e.message || 'Não consegui fazer isso agora.');
+    } finally {
+      setOcupado(null);
+    }
+  }
+
+  const pendente = acao.estado === 'pendente';
+  const status = {
+    pendente: null,
+    executando: { icone: Loader2, texto: 'Fazendo…', cor: 'text-muted-foreground', gira: true },
+    feita: { icone: Check, texto: 'Feito', cor: 'text-primary' },
+    cancelada: { icone: null, texto: 'Cancelado. Nada mudou.', cor: 'text-muted-foreground' },
+    desfeita: { icone: Undo2, texto: 'Desfeito. A conta voltou como estava.', cor: 'text-muted-foreground' },
+    expirada: { icone: null, texto: 'Venceu sem confirmação. Se ainda quiser, peça de novo.', cor: 'text-muted-foreground' },
+    erro: { icone: CircleAlert, texto: 'Não deu certo, e nada mudou. Tente de novo pedindo à Sora.', cor: 'text-destructive' },
+  }[acao.estado];
+  const apagada = acao.estado === 'cancelada' || acao.estado === 'expirada' || acao.estado === 'desfeita';
+
+  return (
+    <div className={`mt-3 rounded-2xl p-3.5 sm:p-4 ${pendente ? 'border border-primary/35 bg-card shadow-sm' : 'border border-border/50 bg-muted/40'}`}>
+      <div className="flex items-start gap-3">
+        <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full ${apagar ? 'bg-destructive/10 text-destructive' : 'bg-primary/12 text-primary'} ${apagada ? 'opacity-50' : ''}`} aria-hidden>
+          <Icone className="h-4 w-4" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className={`text-sm font-medium leading-snug ${apagada ? 'text-muted-foreground line-through decoration-muted-foreground/40' : 'text-foreground'}`}>
+            {acao.resumo}
+          </p>
+          {pendente && <p className="mt-1 text-xs text-muted-foreground">Nada foi feito ainda. Confira e confirme.</p>}
+          {/* Com o motivo do servidor (aviso), o texto genérico de erro sobra. */}
+          {status && !(aviso && acao.estado === 'erro') && (
+            <p className={`mt-1 inline-flex items-center gap-1.5 text-xs font-medium ${status.cor}`} role="status">
+              {status.icone && <status.icone className={`h-3.5 w-3.5 ${'gira' in status && status.gira ? 'animate-spin' : ''}`} aria-hidden />}
+              {status.texto}
+            </p>
+          )}
+        </div>
+      </div>
+      {(pendente || (acao.estado === 'feita' && acao.pode_desfazer)) && (
+        <div className="mt-3 flex flex-wrap gap-2 pl-11">
+          {pendente ? (
+            <>
+              <button type="button" onClick={() => fazer('confirmar')} disabled={!!ocupado}
+                className={`inline-flex min-h-10 items-center gap-1.5 rounded-full px-4 text-sm font-semibold transition active:scale-[0.97] disabled:opacity-60 ${apagar ? 'bg-destructive text-white hover:bg-destructive/90' : 'bg-primary text-primary-foreground hover:bg-primary/90'}`}>
+                {ocupado === 'confirmar' ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Check className="h-4 w-4" aria-hidden />}
+                {apagar ? 'Apagar' : 'Confirmar'}
+              </button>
+              <button type="button" onClick={() => fazer('cancelar')} disabled={!!ocupado}
+                className="inline-flex min-h-10 items-center rounded-full px-4 text-sm font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground disabled:opacity-60">
+                {ocupado === 'cancelar' ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : 'Cancelar'}
+              </button>
+            </>
+          ) : (
+            <button type="button" onClick={() => fazer('desfazer')} disabled={!!ocupado}
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground disabled:opacity-60"
+              style={{ border: '1px solid var(--border)' }}>
+              {ocupado === 'desfazer' ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Undo2 className="h-4 w-4" aria-hidden />}
+              Desfazer
+            </button>
+          )}
+        </div>
+      )}
+      {aviso && <p className="mt-2 pl-11 text-xs text-destructive" role="alert">{aviso}</p>}
+    </div>
+  );
+}
+
 export default function ConsultorClient() {
   const { data: estado, error, mutate } = useSWR(chave.consultor(), () => api.consultor.estado(), {
     revalidateOnFocus: false,
@@ -186,7 +273,7 @@ export default function ConsultorClient() {
     setEnviando(true);
     try {
       const r = await api.consultor.enviar(t);
-      setMensagens((m) => [...m, { id: `s${Date.now()}`, papel: 'sora', texto: r.texto, creditos: r.creditos }]);
+      setMensagens((m) => [...m, { id: `s${Date.now()}`, papel: 'sora', texto: r.texto, creditos: r.creditos, acoes: r.acoes }]);
       setSaldo(r.saldo);
     } catch (err) {
       const e = err as Error & { status?: number; body?: { saldo?: ConsultorSaldo } };
@@ -197,6 +284,12 @@ export default function ConsultorClient() {
     } finally {
       setEnviando(false);
     }
+  }
+
+  // Uma proposta mudou de estado (confirmada, cancelada, desfeita).
+  function acaoMudou(nova: ConsultorAcao) {
+    setMensagens((ms) => ms.map((m) => (m.acoes?.some((a) => a.id === nova.id)
+      ? { ...m, acoes: m.acoes.map((a) => (a.id === nova.id ? nova : a)) } : m)));
   }
 
   async function limpar() {
@@ -312,6 +405,7 @@ export default function ConsultorClient() {
               <AvatarSora />
               <div className="min-w-0 flex-1 pt-1 text-[15px] leading-relaxed text-foreground/90">
                 <TextoSora texto={m.texto} />
+                {m.acoes?.map((a) => <CartaoAcao key={a.id} acao={a} onMudou={acaoMudou} />)}
                 {!!m.creditos && (
                   <p className="mt-2 text-xs text-muted-foreground tabular-nums">{plural(m.creditos, 'crédito', 'créditos')}</p>
                 )}

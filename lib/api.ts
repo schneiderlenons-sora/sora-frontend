@@ -65,7 +65,15 @@ export type ConsultorSaldo = {
   rende: number;
   vitalicio: boolean;
 };
-export type ConsultorMensagem = { id?: number | string; papel: 'pessoa' | 'sora'; texto: string; creditos?: number | null };
+// Mudança que a Sora PROPÔS (migration 237): só acontece quando a pessoa confirma.
+export type ConsultorAcao = {
+  id: string;
+  tipo: 'lancar' | 'editar_lancamento' | 'apagar_lancamento' | 'criar_meta';
+  resumo: string;
+  estado: 'pendente' | 'executando' | 'feita' | 'cancelada' | 'desfeita' | 'erro' | 'expirada';
+  pode_desfazer?: boolean;
+};
+export type ConsultorMensagem = { id?: number | string; papel: 'pessoa' | 'sora'; texto: string; creditos?: number | null; acoes?: ConsultorAcao[] };
 export type ConsultorEstado =
   | { liberado: false }
   | { liberado: true; liberando: true }
@@ -1675,7 +1683,10 @@ export const api = {
   consultor: {
     estado: () => req<ConsultorEstado>('/api/consultor/estado'),
     enviar: (texto: string) =>
-      req<{ texto: string; creditos: number; saldo: ConsultorSaldo }>('/api/consultor/mensagem', { method: 'POST', body: JSON.stringify({ texto }) }),
+      req<{ texto: string; creditos: number; saldo: ConsultorSaldo; acoes?: ConsultorAcao[] }>('/api/consultor/mensagem', { method: 'POST', body: JSON.stringify({ texto }) }),
+    // Confirmar / cancelar / desfazer uma proposta. Não gastam crédito.
+    acao: (id: string, oque: 'confirmar' | 'cancelar' | 'desfazer') =>
+      req<{ ok: boolean; texto: string; acao: ConsultorAcao | null }>(`/api/consultor/acoes/${encodeURIComponent(id)}/${oque}`, { method: 'POST' }),
     limpar: () => req<{ ok: boolean }>('/api/consultor/conversa', { method: 'DELETE' }),
   },
   metas: {
