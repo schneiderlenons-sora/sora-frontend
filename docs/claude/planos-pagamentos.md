@@ -378,8 +378,8 @@ faz no servidor e **só anda de `inativo` para `gratis`**.
 Ideia do dono: renda mensal do vitalício sem mexer no que foi vendido (a lista de
 19 itens de `PricingVitalicio.tsx` é fechada e não fala em funções futuras).
 
-- **Tela:** `/consultor` (`app/(app)/consultor/ConsultorClient.tsx`), ainda SEM link
-  na sidebar. **Backend:** `routes/consultor.js` → `services/consultorAtender.js`
+- **Tela:** `/consultor` (`app/(app)/consultor/ConsultorClient.tsx`), link no topo do
+  menu, abaixo do WhatsApp (sem gate de plano: quem decide é o saldo). **Backend:** `routes/consultor.js` → `services/consultorAtender.js`
   (o mesmo atendimento serve painel e WhatsApp).
 - **Lê** com as 11 ferramentas de `services/ferramentasIa.js` (as mesmas da Sora no
   ChatGPT, que pedem as rotas do painel).
@@ -413,8 +413,11 @@ Ideia do dono: renda mensal do vitalício sem mexer no que foi vendido (a lista 
   Cancelar só para de renovar. ⚠️ Webhook, sync, vitalício (`addon`), MRR
   (`tipo: 'creditos'`) e cobrança pendente perguntam "é de créditos?" antes da
   regra de plano. Só vende pra quem o backend diz que está liberado.
-- **Quem vê:** só `EMAILS_TESTE` (`config/iaConectada.js`). `CONSULTOR_ABERTO=1` no
-  Render abre pra todos; `CONSULTOR_ATIVO=0` desliga.
+- **Quem vê:** TODOS desde 21/12/2026 (OK do dono). `CONSULTOR_ABERTO=0` no Render
+  volta ao teste fechado (`EMAILS_TESTE`); `CONSULTOR_ATIVO=0` desliga.
+  ⚠️ No app de iPhone aparece também (o app abre o site), sem a venda. Antes de
+  mandar a 1.3.0 à Apple: citar o Consultor na descrição e nas notas, e a conta da
+  revisão (vitalícia, 0 créditos) precisa de créditos pra a Apple conseguir usar.
 - **Modelo:** `CONSULTOR_MODELO` (padrão `gpt-6.2-sol`, pela API **Responses**: na Chat
   Completions esse modelo recusa ferramenta junto com raciocínio). Claude
   (`claude-sonnet-5-5`) já tem o caminho pronto, mas a conta da Anthropic estava SEM
