@@ -506,6 +506,9 @@ export const api = {
       if (opts?.criado_por) params.set('criado_por', opts.criado_por);
       return req<import('./relatorio-mes').AnaliseMes>(`/api/transacoes/${phone}/analise?${params.toString()}`);
     },
+    /** O que já sai da conta no mês `mes` (faturas, fixas, parcelas). Backend: services/comprometidoMes.js. */
+    comprometido: (phone: string, mes: string) =>
+      req<import('./relatorio-mes').ComprometidoMes>(`/api/transacoes/${phone}/comprometido?mes=${encodeURIComponent(mes)}`),
     anual: (phone: string, ano: number, opts?: { criado_por?: string }) => {
       const params = new URLSearchParams({ ano: String(ano) });
       if (opts?.criado_por) params.set('criado_por', opts.criado_por);

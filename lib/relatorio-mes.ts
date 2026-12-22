@@ -121,6 +121,22 @@ export function porque(a: AnaliseMes, mesAntNome: string, fmt: (v: number) => st
   return out;
 }
 
+/** O que já sai da conta no mês que vem (backend: services/comprometidoMes.js). */
+export type ItemComprometido = {
+  data: string; descricao: string; origem: 'fatura' | 'fixa' | 'divida' | 'agendado';
+  /** Na moeda do grupo; null = sem valor definido ou sem câmbio. */
+  valor: number | null;
+  moeda?: string; valor_moeda?: number | null;
+  variavel?: boolean; detalhe?: string | null;
+  /** Fatura com o ciclo ainda aberto: recebe compras até `fecha`. */
+  aberta?: boolean; fecha?: string | null;
+};
+export type ComprometidoMes = {
+  mes: string; total: number;
+  por_origem: { fatura: number; fixa: number; divida: number; agendado: number };
+  itens: ItemComprometido[]; sem_valor: number; sem_cambio: number; faturas_abertas: number;
+};
+
 /** Média dos outros meses com movimento (o mês aberto não entra na própria média). */
 export function mediaDosOutros(a: AnaliseMes): { media: number; meses: number } {
   const l = a.meses.filter((m) => m.mes !== a.mes && m.gastos > 0);

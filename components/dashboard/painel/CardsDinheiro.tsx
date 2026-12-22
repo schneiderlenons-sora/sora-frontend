@@ -1,13 +1,14 @@
 'use client';
 
 import { useMemo } from 'react';
-import { CalendarRange, CreditCard, PiggyBank, Receipt, TrendingDown, TrendingUp, Trophy, Wallet } from 'lucide-react';
+import { CalendarClock, CalendarRange, CreditCard, PiggyBank, Receipt, TrendingDown, TrendingUp, Trophy, Wallet } from 'lucide-react';
 import IconeMarca from '@/components/ui/IconeMarca';
 import CategoriaIcon from '@/components/ui/CategoriaIcon';
 import {
   acumuladoDe, BarraContas, fatiasDeContas, gastoPorContaDe, IconesContas, saldoPorContaDe, Sparkline,
 } from '@/components/dashboard/stat-visuais';
 import { getCategoriaTheme, nomeCategoria } from '@/lib/categorias';
+import { linhaDasFaturas, somarProximasFaturas } from '@/lib/proximas-faturas';
 import { usePainel } from './contexto';
 import { useFaturas } from './useFaturas';
 import { Barra, CardNumero, Linhas, pct, ROXO, Variacao, VERDE, VERMELHO } from './pecas';
@@ -149,15 +150,49 @@ export function DetalheCartao() {
       <Painel titulo={`Compras de ${mesNome}`}>
         <Linhas itens={useLinhasDeGasto(true)} vazio="Nenhuma compra no cartão neste mês." />
       </Painel>
-      <Painel titulo="Fatura atual"><ListaFaturas /></Painel>
+      <Painel titulo="Fatura atual"><ListaFaturas comTotal /></Painel>
     </div>
   );
 }
 
-/** Fatura atual, limite e disponível de cada cartão (na moeda DELE). */
-export function ListaFaturas({ max }: { max?: number }) {
-  const { phone, wallets, txsMes } = usePainel();
+// ── Próximas faturas (pedido do Breno, dez/2026) ───────────────────────────
+// A soma da MESMA fatura que o card Faturas mostra de cada cartão. Regra pura e
+// avisos em lib/proximas-faturas.ts. Não é o "Gasto no cartão" (compras do mês).
+const ddmm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+
+export function ProximasFaturas() {
+  const { phone, wallets, txsMes, fmt } = usePainel();
   const { cartoes, fmtCartao } = useFaturas({ phone, wallets, txsMes });
+  const soma = useMemo(() => somarProximasFaturas(cartoes), [cartoes]);
+  const linhas = useMemo(
+    () => cartoes.filter((c) => (c.fatura ?? 0) > 0.009).map((c) => ({ nome: c.nome, valor: fmtCartao(c.fatura as number, c.moeda) })),
+    [cartoes, fmtCartao],
+  );
+  const temCartao = cartoes.length > 0;
+  const uso = soma.usoLimite;
+  return (
+    <CardNumero id="prox_faturas" titulo="Próximas faturas" valor={temCartao ? fmt(soma.total) : '—'} corValor={ROXO}
+      icon={CalendarClock} cor={ROXO}
+      linha={linhaDasFaturas(soma, temCartao, ddmm)}
+      pe={uso !== null && soma.qtd > 0 && (
+        <>
+          <span className="block text-[11px] text-muted-foreground mb-1.5 tabular truncate">{uso}% do limite dos cartões</span>
+          <Barra valor={uso} cor={uso >= 90 ? VERMELHO : ROXO} />
+        </>
+      )}
+      detalhe={temCartao}
+      aoLado={temCartao && <Linhas itens={linhas} max={4} vazio="Nenhuma fatura a pagar." />} />
+  );
+}
+export function DetalheProximasFaturas() {
+  return <Painel titulo="Fatura de cada cartão"><ListaFaturas comTotal /></Painel>;
+}
+
+/** Fatura atual, limite e disponível de cada cartão (na moeda DELE). */
+export function ListaFaturas({ max, comTotal = false }: { max?: number; comTotal?: boolean }) {
+  const { phone, wallets, txsMes, fmt } = usePainel();
+  const { cartoes, fmtCartao } = useFaturas({ phone, wallets, txsMes });
+  const soma = useMemo(() => somarProximasFaturas(cartoes), [cartoes]);
   if (!cartoes.length) return <p className="text-sm text-muted-foreground">Nenhum cartão cadastrado.</p>;
   return (
     <div className="space-y-4">
@@ -183,6 +218,13 @@ export function ListaFaturas({ max }: { max?: number }) {
           </div>
         );
       })}
+      {/* Só com 2+ cartões: com um, o total repetiria a linha de cima. */}
+      {comTotal && cartoes.length > 1 && (
+        <div className="flex items-center justify-between gap-3 pt-3 border-t border-border/60">
+          <span className="text-sm text-muted-foreground">Total a pagar{soma.fora ? ' (sem os que faltam calcular)' : ''}</span>
+          <span className="text-sm font-bold tabular whitespace-nowrap">{fmt(soma.total)}</span>
+        </div>
+      )}
     </div>
   );
 }

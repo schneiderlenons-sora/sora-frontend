@@ -61,6 +61,7 @@
     "eval:categoria-divida": "npx tsx lib/categoria-divida.eval.mjs",
     "eval:situacao-transacao": "npx tsx lib/situacao-transacao.eval.mjs",
     "eval:painel": "npx tsx lib/painel-layout.eval.mjs",
+    "eval:proximas-faturas": "npx tsx lib/proximas-faturas.eval.mjs",
     "eval:relatorio-mes": "npx tsx lib/relatorio-mes.eval.mjs",
     "eval:por-categoria": "npx tsx lib/por-categoria.eval.mjs",
     "eval:nome-conta": "npx tsx lib/nome-conta.eval.mjs",

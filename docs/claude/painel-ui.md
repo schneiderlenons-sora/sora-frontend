@@ -477,3 +477,22 @@ Virou a ordem de fábrica no computador **e** um painel que cada um monta. Códi
 - **PDF**: `Papel.tsx` é um portal que só existe em `@media print`; o botão chama
   `window.print()` e some no app de iPhone (a WebView não imprime).
 - O erro de console `reading '_id'` é do script da Utmify, aparece em toda página.
+
+## Próximas faturas + "Já comprometido no mês que vem" (22/12/2026, Breno)
+
+Dois pedidos do Breno depois da linha Saldo/Receitas/Despesas/Cartão.
+
+- **Card "Próximas faturas"** (`prox_faturas`, `lib/proximas-faturas.ts`,
+  `eval:proximas-faturas`): soma a MESMA fatura que o card Faturas mostra de cada
+  cartão (`useFaturas`), na moeda do grupo; vencimento mais próximo e % do limite.
+  ⚠️ **Fora do layout padrão de propósito**: entra pela galeria. O padrão do PC é
+  uma linha de 4 cards; um 5º quebraria a linha de todo mundo.
+  `ListaFaturas comTotal` mostra o total no detalhe (só com 2+ cartões).
+- **Relatórios → "Já comprometido em <mês>"** (`GET /api/transacoes/:phone/comprometido`,
+  backend `services/comprometidoMes.js`, `eval:comprometido`): faturas que VENCEM
+  no mês seguinte + fixas + parcelas + agendados. Só no mês em curso, sem filtro
+  de membro. ⚠️ **Não mexe em total nenhum** do Relatório: a compra no cartão
+  continua no mês da compra; pôr a fatura também como gasto do mês seguinte
+  contaria duas vezes. ⚠️ Conta fixa lançada num cartão NÃO entra como fixa (vai
+  pela fatura) — 63 de 744 fixas ativas em 22/12. Fatura conferida contra a tela
+  de cartões em 41 grupos: 0 divergências.

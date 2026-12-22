@@ -18,7 +18,7 @@ const planejar = (nome: 'Livre' | 'APagar' | 'Faturas' | 'Limites' | 'Metas' | '
 const Habitos = () => <GrowHabitosCard pronto={usePainel().pronto} />;
 
 export const COMPONENTES: Record<IdCard, ComponentType> = {
-  saldo: D.Saldo, receitas: D.Receitas, despesas: D.Despesas, cartao: D.Cartao,
+  saldo: D.Saldo, receitas: D.Receitas, despesas: D.Despesas, cartao: D.Cartao, prox_faturas: D.ProximasFaturas,
   gastos: D.Gastos, sobra: D.Sobra, comparacao: D.Comparacao, maior: D.Maior,
   fluxo: B.Fluxo, categorias: B.Categorias, recentes: B.Recentes,
   habitos: Habitos, eventos: R.Eventos, tarefas: R.Tarefas, bem_estar: R.BemEstar,
@@ -29,6 +29,6 @@ export const COMPONENTES: Record<IdCard, ComponentType> = {
 
 /** O que abre abaixo da linha quando o card é tocado. */
 export const DETALHES: Partial<Record<IdCard, ComponentType>> = {
-  saldo: D.DetalheSaldo, despesas: D.DetalheDespesas, cartao: D.DetalheCartao,
+  saldo: D.DetalheSaldo, despesas: D.DetalheDespesas, cartao: D.DetalheCartao, prox_faturas: D.DetalheProximasFaturas,
   gastos: D.DetalheGastos, comparacao: D.DetalheComparacao, maior: D.DetalheMaior,
 };

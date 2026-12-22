@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { ArrowDownRight, ArrowUpRight, ChevronDown, GitCompareArrows, Layers, PieChart, Receipt, Store, Target, TrendingUp, Users } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, CalendarClock, ChevronDown, GitCompareArrows, Layers, PieChart, Receipt, Store, Target, TrendingUp, Users } from 'lucide-react';
 import BaleiaHumor, { type HumorBaleia } from '@/components/relatorios/BaleiaHumor';
 import AvatarMembro from '@/components/ui/AvatarMembro';
 import CategoriaIcon from '@/components/ui/CategoriaIcon';
@@ -16,7 +16,7 @@ import { reparticaoDoResumo } from '@/lib/gasto-por-carteira';
 import { fmtDataBR } from '@/lib/data-br';
 import {
   assinaturasDoMes, manchete, maioresGastos, mediaDosOutros, nomeDaLoja, porDia, porLoja, porque,
-  type AnaliseMes, type TxRel,
+  type AnaliseMes, type ComprometidoMes, type ItemComprometido, type TxRel,
 } from '@/lib/relatorio-mes';
 import type { UsoDoLimite } from '@/lib/uso-limites';
 import { BarraRepartida } from './pecas';
@@ -45,6 +45,8 @@ const PETROLEO = '#0d9488';
 export type VisaoProps = {
   phone: string; mes: string; mesNome: string; mesAntNome: string; hoje: string;
   resumo: any; txs: TxRel[]; categorias: any[]; analise: AnaliseMes | undefined; erroAnalise: boolean;
+  /** Mostra o "Já comprometido no mês que vem" (só no mês em curso e sem filtro de membro). */
+  verComprometido?: boolean; comprometido?: ComprometidoMes; erroComprometido?: boolean;
   limites: UsoDoLimite[]; criadoPor?: string; humor: HumorBaleia;
   fmt: (v: number) => string; curto: (v: number) => string; onAbrirMes: (mes: string) => void;
 };
@@ -57,6 +59,7 @@ export default function VisaoDoMes(p: VisaoProps) {
       <div className="lg:col-span-12 min-w-0"><Abertura {...p} /></div>
       <div className="lg:col-span-6 min-w-0"><OQueMudou {...p} /></div>
       <div className="lg:col-span-6 min-w-0"><ComoFecha {...p} /></div>
+      {p.verComprometido && <div className="lg:col-span-12 min-w-0"><Comprometido {...p} /></div>}
       <div className="lg:col-span-12 min-w-0"><ParaOndeFoi {...p} /></div>
       <div className="lg:col-span-7 min-w-0"><Calendario key={mes} dias={dias} mes={mes} hoje={p.hoje} fmt={fmt} curto={p.curto} /></div>
       <div className="lg:col-span-5 min-w-0"><MaioresELojas {...p} /></div>
@@ -219,6 +222,102 @@ function ComoFecha({ analise, erroAnalise, resumo, mesNome, mesAntNome, criadoPo
     );
   };
   return <CardBloco titulo={analise && !analise.em_curso ? 'Comparado à sua média' : 'Como o mês deve fechar'} icon={TrendingUp}>{corpo()}</CardBloco>;
+}
+
+// ── 3b. O que já está comprometido no mês que vem ──────────────────────────
+// Pedido do Breno (dez/2026): "o cartão deveria entrar como projeção para
+// janeiro". ⚠️ NÃO mexe em total nenhum: este Relatório conta a compra no cartão
+// no mês da COMPRA; aqui é o que SAI DA CONTA no mês seguinte (a fatura que vence
+// nele, as fixas, as parcelas). Pôr a compra nos dois meses contaria duas vezes.
+// Regra e avisos em sora-backend/src/services/comprometidoMes.js.
+const ORIGENS = {
+  fatura: { nome: 'Faturas', item: 'Fatura', cor: ROXO },
+  fixa: { nome: 'Contas fixas', item: 'Conta fixa', cor: AMBAR },
+  divida: { nome: 'Parcelas', item: 'Parcela', cor: PETROLEO },
+  agendado: { nome: 'Agendados', item: 'Agendado', cor: AZUL },
+} as const;
+const MAX_COMPROMETIDOS = 6;
+const ddmm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+
+function detalheDoItem(i: ItemComprometido): string {
+  const base = ORIGENS[i.origem]?.item || 'Conta';
+  if (i.origem === 'fatura' && i.aberta && i.fecha) return `Fatura aberta até ${ddmm(i.fecha)}`;
+  // "parcela 23/48" já diz o que é: vira "Parcela 23/48", sem repetir a palavra.
+  if (i.detalhe) return i.origem === 'divida' && /^parcela\b/i.test(i.detalhe)
+    ? i.detalhe.replace(/^parcela/i, 'Parcela') : `${base}, ${i.detalhe}`;
+  if (i.variavel) return `${base}, o valor varia`;
+  return base;
+}
+
+function Comprometido({ comprometido: c, erroComprometido, fmt }: VisaoProps) {
+  const [todos, setTodos] = useState(false);
+  const nomeMes = c ? new Date(`${c.mes}-15T12:00:00`).toLocaleDateString('pt-BR', { month: 'long' }) : '';
+  const corpo = () => {
+    if (!c) return erroComprometido ? <Vazio texto="Não consegui calcular agora. Atualize a página para tentar de novo." /> : <Esqueleto linhas={5} />;
+    if (!c.itens.length) return <Vazio texto={`Nada com data marcada para ${nomeMes} ainda. Faturas, contas fixas e parcelas aparecem aqui.`} />;
+    const chaves = Object.keys(ORIGENS) as (keyof typeof ORIGENS)[];
+    const partes = chaves.filter((k) => c.por_origem[k] > 0).map((k) => ({ nome: ORIGENS[k].nome, valor: c.por_origem[k], cor: ORIGENS[k].cor }));
+    const abertas = c.itens.filter((i) => i.aberta);
+    const lista = todos ? c.itens : c.itens.slice(0, MAX_COMPROMETIDOS);
+    const fora = c.sem_valor + c.sem_cambio;
+    return (
+      <div className="grid gap-6 @3xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] @3xl:gap-10">
+        {/* @container próprio: a legenda se arruma pela largura DESTA coluna. */}
+        <div className="@container min-w-0 flex flex-col">
+          <p className="text-sm text-muted-foreground -mt-1">Sai da sua conta em {nomeMes}, com data marcada</p>
+          <ValorAuto max="2.25rem" min="1.5rem" className="font-bold tracking-[-0.03em] leading-tight mt-1">{fmt(c.total)}</ValorAuto>
+          {abertas.length > 0 && (
+            <p className="text-sm text-muted-foreground mt-1.5">
+              {abertas.length === 1
+                ? `${abertas[0].descricao} ainda recebe compras${abertas[0].fecha ? ` até ${ddmm(abertas[0].fecha)}` : ''}, então pode crescer.`
+                : `${abertas.length} faturas ainda recebem compras, então o valor pode crescer.`}
+            </p>
+          )}
+          {partes.length > 0 && <div className="mt-5"><BarraRepartida partes={partes} fmt={fmt} /></div>}
+          <p className="text-xs text-muted-foreground mt-4 leading-relaxed">
+            Não muda os gastos deste relatório: a compra no cartão continua contando no mês em que foi feita.
+            {fora > 0 && ` ${fora} ${fora === 1 ? 'conta ficou' : 'contas ficaram'} fora do total por ainda não ter valor.`}
+          </p>
+        </div>
+        <div className="min-w-0">
+          <ul className="divide-y divide-border/50">
+            {lista.map((i, n) => (
+              <li key={`${i.data}-${i.descricao}-${n}`} className="flex items-center gap-3 py-2.5 first:pt-0">
+                <span className="w-11 flex-shrink-0 rounded-lg bg-muted/60 py-1 text-center" aria-hidden>
+                  <span className="block text-[15px] font-semibold tabular leading-none text-foreground">{i.data.slice(8, 10)}</span>
+                  <span className="block text-[10px] text-muted-foreground mt-0.5">{new Date(`${i.data}T12:00:00`).toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '')}</span>
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center gap-2 min-w-0">
+                    <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: ORIGENS[i.origem]?.cor }} aria-hidden />
+                    <span className="text-sm text-foreground truncate">{i.descricao}</span>
+                  </span>
+                  <span className="block text-xs text-muted-foreground truncate mt-0.5">
+                    <span className="sr-only">Vence em {ddmm(i.data)}. </span>{detalheDoItem(i)}
+                  </span>
+                </span>
+                <span className="text-sm font-semibold tabular whitespace-nowrap">
+                  {i.valor === null ? <span className="font-normal text-muted-foreground">sem valor</span> : fmt(i.valor)}
+                </span>
+              </li>
+            ))}
+          </ul>
+          {c.itens.length > MAX_COMPROMETIDOS && (
+            <button type="button" onClick={() => setTodos((v) => !v)} aria-expanded={todos}
+                    className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline py-2">
+              {todos ? 'Mostrar menos' : `Ver todas as ${c.itens.length}`}
+              <ChevronDown size={14} aria-hidden className={`transition-transform duration-200 ${todos ? 'rotate-180' : ''}`} />
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  };
+  return (
+    <CardBloco titulo={c ? `Já comprometido em ${nomeMes}` : 'Já comprometido no mês que vem'} icon={CalendarClock} cor={ROXO}>
+      {corpo()}
+    </CardBloco>
+  );
 }
 
 // ── 4. Para onde foi ────────────────────────────────────────────────────────

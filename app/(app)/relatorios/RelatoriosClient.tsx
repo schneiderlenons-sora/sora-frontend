@@ -35,6 +35,7 @@ import { usoDosLimites } from '@/lib/uso-limites';
 import { hojeSP } from '@/lib/ciclo-fatura';
 import VisaoDoMes, { type VisaoProps } from '@/components/relatorios/visao/VisaoDoMes';
 import Papel from '@/components/relatorios/visao/Papel';
+import type { ComprometidoMes } from '@/lib/relatorio-mes';
 import SeletorMes from '@/components/relatorios/visao/SeletorMes';
 import { useTemMarca } from '@/contexts/MarcasCustomContext';
 // recharts sob demanda: os gráficos (e o CategoryDonut, que também usa recharts)
@@ -129,6 +130,14 @@ export default function RelatoriosClient({ phoneInicial, initialData }: { phoneI
   const { data: analise, error: erroAnalise, mutate: mA } =
     useApi(phone && tab === 'graficos' ? chave.analise(phone, mesRef, criadoPorParam) : null,
       () => api.transacoes.analise(phone, mesRef, { criado_por: criadoPorParam }), { portao: false });
+  // O que já sai da conta no mês que vem (pedido do Breno, dez/2026). Só no mês
+  // em curso e sem filtro de membro: as contas e faturas são do grupo todo.
+  const ymHojeRel = hojeSP().slice(0, 7);
+  const mesQueVem = (() => { const [Y, M] = ymHojeRel.split('-').map(Number); return M === 12 ? `${Y + 1}-01` : `${Y}-${String(M + 1).padStart(2, '0')}`; })();
+  const verComprometido = tab === 'graficos' && mesRef === ymHojeRel && !criadoPorParam;
+  const { data: comprometido, error: erroComprometido } =
+    useApi(phone && verComprometido ? chave.comprometido(phone, mesQueVem) : null,
+      () => api.transacoes.comprometido(phone, mesQueVem), { portao: false });
   const { data: tData, mutate: mT } =
     useApi(phone ? chave.transacoes(phone, { mes: mesRef, limit: 500, criadoPor: criadoPorParam }) : null, () => api.transacoes.listar(phone, { mes: mesRef, limit: 500, criado_por: criadoPorParam }), { fallbackData: inicial?.txs });
   const { data: wData, mutate: mW } =
@@ -629,6 +638,8 @@ export default function RelatoriosClient({ phoneInicial, initialData }: { phoneI
   const visao: VisaoProps = {
     phone, mes: mesRef, mesNome: MESES[mes].toLowerCase(), mesAntNome, hoje: hojeSP(),
     resumo, txs, categorias, analise, erroAnalise: !!erroAnalise && !analise,
+    verComprometido, comprometido: comprometido as ComprometidoMes | undefined,
+    erroComprometido: !!erroComprometido && !comprometido,
     limites, criadoPor: criadoPorParam, humor: humorBaleia, fmt, curto: useFmt(curtoCru),
     onAbrirMes: (m) => { setAno(Number(m.slice(0, 4))); setMes(Number(m.slice(5, 7)) - 1); window.document.querySelector('main')?.scrollTo({ top: 0, behavior: 'smooth' }); },
   };

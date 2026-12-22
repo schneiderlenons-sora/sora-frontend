@@ -50,6 +50,8 @@ export const CARDS = {
   receitas:    { nome: 'Receitas',            descricao: 'O que entrou no mês', grupo: 'dinheiro', forma: 'numero', ...NUMERO },
   despesas:    { nome: 'Despesas sem cartão', descricao: 'O que saiu direto das contas', grupo: 'dinheiro', forma: 'numero', ...NUMERO },
   cartao:      { nome: 'Gasto no cartão',     descricao: 'As compras do mês no crédito', grupo: 'dinheiro', forma: 'barra', ...NUMERO },
+  // Fora do padrão de propósito (dez/2026): quem quer, adiciona pela galeria.
+  prox_faturas: { nome: 'Próximas faturas',   descricao: 'A soma das faturas a pagar', grupo: 'dinheiro', forma: 'barra', ...NUMERO },
   gastos:      { nome: 'Gastos do mês',       descricao: 'Contas e cartão somados', grupo: 'dinheiro', forma: 'grafico', ...NUMERO },
   sobra:       { nome: 'Sobra do mês',        descricao: 'Receitas menos gastos', grupo: 'dinheiro', forma: 'numero', ...NUMERO },
   comparacao:  { nome: 'Mês anterior',        descricao: 'Quanto mudou de um mês para o outro', grupo: 'dinheiro', forma: 'numero', ...NUMERO },

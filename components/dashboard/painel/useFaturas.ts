@@ -23,6 +23,8 @@ const mesmaCarteira = (t: any, w: any) =>
 export type FaturaDoCartao = {
   id: string; nome: string; moeda: string | null | undefined;
   fatura: number | null; limite: number; disponivel: number | null; faturaBase: number | null;
+  /** Vencimento da fatura mostrada ('YYYY-MM-DD'), ou null. */
+  venc: string | null;
 };
 
 export function useFaturas({ phone, wallets, txsMes }: { phone: string; wallets: any[]; txsMes: any[] }) {
@@ -58,9 +60,10 @@ export function useFaturas({ phone, wallets, txsMes }: { phone: string; wallets:
     { revalidateOnFocus: false, keepPreviousData: true, dedupingInterval: 4000 },
   );
   // Fatura do emissor por cartão (mesma resposta do restante — sem chamada nova).
-  const { restanteApi, billApi } = useMemo(() => {
+  const { restanteApi, billApi, vencApi } = useMemo(() => {
     const acc: Record<string, number> = {};
     const bills: Record<string, string | null> = {};
+    const vencs: Record<string, string | null> = {};
     const r = faturasResp as { faturas?: any[] } | undefined;
     if (r) {
       for (const f of r.faturas || []) {
@@ -71,15 +74,16 @@ export function useFaturas({ phone, wallets, txsMes }: { phone: string; wallets:
         // EQI BLACK em 19/08, R$ 0,00 aqui e R$ 2.083,92 lá.
         // `proxima` vem pronta do endpoint em lote, então as duas telas
         // passam a ler o mesmo campo em vez de cada uma decidir a sua.
-        const f2 = f as typeof f & { fechada?: boolean; quitada?: boolean; proxima?: { restante: number } | null };
-        acc[f.cartao_id] = (f2.fechada && f2.quitada && f2.proxima)
-          ? f2.proxima.restante
-          : f.restante;
+        const f2 = f as typeof f & { fechada?: boolean; quitada?: boolean; proxima?: { restante: number; venc?: string } | null };
+        const pula = !!(f2.fechada && f2.quitada && f2.proxima);
+        acc[f.cartao_id] = pula ? f2.proxima!.restante : f.restante;
+        // O vencimento acompanha a fatura mostrada (a seguinte, quando pula).
+        vencs[f.cartao_id] = (pula ? f2.proxima!.venc : f.venc) || null;
         bills[f.cartao_id] = f.of_bill_id || null;
       }
     }
     // Sem resposta (ou erro): mapas vazios → o card mantém o cálculo local.
-    return { restanteApi: acc, billApi: bills };
+    return { restanteApi: acc, billApi: bills, vencApi: vencs };
   }, [faturasResp]);
 
   // Fatura por cartão: OF → −saldo (o banco manda); manual → soma dos Gasto do
@@ -117,10 +121,11 @@ export function useFaturas({ phone, wallets, txsMes }: { phone: string; wallets:
           disponivel: fatura === null ? null : Math.max(limite - fatura, 0),
           // "Maior fatura" compara cartões: na moeda do grupo. Na base, é a própria.
           faturaBase: fatura === null ? null : valorDoCartaoNaBase(fatura, w, moedaBase),
+          venc: vencApi[w.id] ?? (ciclo?.venc || null),
         };
       })
       .sort((a, b) => (b.faturaBase ?? 0) - (a.faturaBase ?? 0));
-  }, [wallets, txsMes, restanteApi, billApi, moedaBase]);
+  }, [wallets, txsMes, restanteApi, billApi, vencApi, moedaBase]);
 
   return { cartoes: cartoes as FaturaDoCartao[], fmtCartao };
 }
