@@ -35,7 +35,11 @@ export default function AtualizarValorModal({
   const atual = Number(investimento.valor_atual) || 0;
   const aportado = Number(investimento.valor_aportado) || 0;
 
-  const [texto, setTexto] = useState(String(atual.toFixed(2)).replace('.', ','));
+  const textoOriginal = String(atual.toFixed(2)).replace('.', ',');
+  const [texto, setTexto] = useState(textoOriginal);
+  /** Nome (Melissa, dez/2026: "seria legal conseguir editar o nome do cofrinho").
+   *  O PUT genérico já aceitava `nome`; faltava a tela. */
+  const [nome, setNome] = useState(investimento.nome || '');
   /** Código do ativo. Editável aqui porque, sem isto, quem cadastrou sem ele
    *  só tinha a saída de EXCLUIR e recadastrar — perdendo o histórico. */
   const [ticker, setTicker] = useState(String(investimento.ticker || '').trim());
@@ -45,22 +49,32 @@ export default function AtualizarValorModal({
 
   const novo = parseValorBR(texto);
   const valido = Number.isFinite(novo) && novo > 0;
+  // Só manda o que MUDOU: trocar o nome de uma caixinha em R$ 0,00 não pode
+  // esbarrar na regra "valor maior que zero" do valor de hoje.
+  const nomeLimpo = nome.trim();
+  const nomeMudou = nomeLimpo !== '' && nomeLimpo !== String(investimento.nome || '').trim();
+  const valorMexido = texto.trim() !== textoOriginal;
+  const valorMudou = valorMexido && valido && Math.abs(novo - atual) > 0.005;
+  const tickerMudou = ticker !== tickerOriginal;
+  const podeSalvar = nomeLimpo !== '' && !(valorMexido && !valido) && (valorMudou || nomeMudou || tickerMudou);
   // Prévia do resultado: é o que responde "ficou lucro ou prejuízo?" antes de
   // salvar, sem a pessoa precisar fazer a conta de cabeça.
   const lucro = valido ? novo - aportado : 0;
   const pct = valido && aportado > 0 ? (lucro / aportado) * 100 : 0;
 
   async function salvar() {
-    if (!valido || salvando) return;
+    if (!podeSalvar || salvando) return;
     setSalvando(true);
     setErro('');
     try {
-      await api.investimentos.atualizarValor(investimento.id, novo);
-      // ⚠️ Só chama o PUT genérico quando o código MUDOU: ele é outra rota e
-      // outro risco, e não há razão de tocá-lo quando a pessoa só quis
-      // atualizar o valor. `null` (não undefined) para poder APAGAR o código.
-      if (ticker !== tickerOriginal) {
-        await api.investimentos.editar(investimento.id, { ticker: ticker || null });
+      if (valorMudou) await api.investimentos.atualizarValor(investimento.id, novo);
+      // ⚠️ Só chama o PUT genérico quando o código ou o nome MUDOU: ele é outra
+      // rota e outro risco. `null` (não undefined) para poder APAGAR o código.
+      if (tickerMudou || nomeMudou) {
+        await api.investimentos.editar(investimento.id, {
+          ...(tickerMudou ? { ticker: ticker || null } : {}),
+          ...(nomeMudou ? { nome: nomeLimpo } : {}),
+        });
       }
       onSuccess();
       onClose();
@@ -86,13 +100,28 @@ export default function AtualizarValorModal({
                       space-y-4 max-h-[90vh] overflow-y-auto">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <h2 id="av-titulo" className="text-lg font-bold text-foreground">Atualizar valor</h2>
+            <h2 id="av-titulo" className="text-lg font-bold text-foreground">Editar investimento</h2>
             <p className="text-xs text-muted-foreground truncate">{investimento.nome}</p>
           </div>
           <button onClick={onClose} aria-label="Fechar"
                   className="w-11 h-11 -mr-2 -mt-2 flex items-center justify-center rounded-xl hover:bg-muted flex-shrink-0">
             <X size={18} className="text-muted-foreground" />
           </button>
+        </div>
+
+        <div>
+          <label htmlFor="av-nome" className="block text-xs font-semibold text-muted-foreground mb-1.5">
+            Nome
+          </label>
+          <input
+            id="av-nome" type="text" value={nome} maxLength={80}
+            onChange={(e) => setNome(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter' && podeSalvar) salvar(); }}
+            className="w-full h-12 px-3 rounded-xl border border-border bg-background
+                       text-base sm:text-sm outline-none focus:border-primary"
+            placeholder="Ex.: Cofrinho da viagem"
+          />
+          {nomeLimpo === '' && <p className="text-[11px] text-red-600 dark:text-red-400 mt-1.5">O nome não pode ficar vazio.</p>}
         </div>
 
         <div>
@@ -104,9 +133,9 @@ export default function AtualizarValorModal({
             {/* ⚠️ 16px no mobile (`text-base`): abaixo disso o iOS dá zoom ao
                 focar e a tela salta. */}
             <input
-              id="av-valor" type="text" inputMode="decimal" autoFocus
+              id="av-valor" type="text" inputMode="decimal"
               value={texto} onChange={(e) => setTexto(e.target.value)}
-              onKeyDown={(e) => { if (e.key === 'Enter' && valido) salvar(); }}
+              onKeyDown={(e) => { if (e.key === 'Enter' && podeSalvar) salvar(); }}
               className="flex-1 min-w-0 h-12 px-3 rounded-xl border border-border bg-background
                          text-base tabular outline-none focus:border-primary"
               placeholder="0,00"
@@ -184,7 +213,7 @@ export default function AtualizarValorModal({
 
         <div className="flex items-center gap-2 pt-1">
           <button
-            type="button" onClick={salvar} disabled={!valido || salvando}
+            type="button" onClick={salvar} disabled={!podeSalvar || salvando}
             className="flex-1 h-12 rounded-xl text-white text-sm font-bold disabled:opacity-40
                        active:scale-[0.99] transition-all inline-flex items-center justify-center gap-2"
             style={{ background: 'linear-gradient(135deg, #61D17B, #3FA85A)' }}

@@ -1005,7 +1005,7 @@ export const api = {
        * a rentabilidade não virar prejuízo depois de um saque parcial.
        * `wallet_id` opcional: credita o valor de volta numa conta.
        */
-      resgatar: (body: { investimento_id: string; valor: number; descricao?: string; wallet_id?: string }) =>
+      resgatar: (body: { investimento_id: string; valor: number; descricao?: string; wallet_id?: string; data?: string }) =>
         req<any>('/api/investimentos/resgates', { method: 'POST', body: JSON.stringify(body) }),
     },
 

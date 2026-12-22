@@ -6,6 +6,7 @@ import { X, Loader2, ArrowDownCircle, ArrowUpCircle, Check, Landmark } from 'luc
 import { api } from '@/lib/api';
 import { useDinheiro } from '@/lib/moeda-base';
 import { parseNumeroDigitado } from '@/lib/formato-br';
+import { hojeSP } from '@/lib/ciclo-fatura';
 
 // =============================================================================
 // Aporte e RESGATE de investimento — o mesmo modal, dois sentidos.
@@ -30,11 +31,14 @@ type Investimento = {
   /** Cotas/unidades. É ela que o aporte passou a somar (ver `quantidade` abaixo). */
   quantidade?:     number | null;
   ticker?:         string | null;
+  tipo?:           string | null;
   /** Veio do Open Finance? Então a posição é do banco e não se mexe aqui. */
   of_id?:          string | null;
   origem?:         string | null;
 };
 type Conta        = { id: string; nome: string; tipo?: string | null };
+/** Tipos em que "cota" não significa nada (mesma divisão da Carteira: renda fixa e caixa). */
+const SEM_COTA = new Set(['Tesouro Direto', 'CDB', 'RDB', 'LCI', 'LCA', 'LC', 'Debênture', 'CRI', 'CRA', 'Renda Fixa', 'Poupança', 'Reserva', 'Caixa']);
 
 const qtdFmt = (n: number) =>
   n.toLocaleString('pt-BR', { maximumFractionDigits: 8 });
@@ -58,6 +62,9 @@ export default function MovimentoModal({
   const [valor, setValor]     = useState('');
   const [qtd, setQtd]         = useState('');
   const [obs, setObs]         = useState('');
+  // Data em que o dinheiro mudou de lugar (Melissa, dez/2026). Hoje = agora.
+  const hoje = hojeSP();
+  const [dia, setDia]         = useState(hoje);
   const [walletId, setWalletId] = useState('');
   const [contas, setContas]   = useState<Conta[]>([]);
   const [loading, setLoading] = useState(false);
@@ -98,7 +105,10 @@ export default function MovimentoModal({
   // Só faz sentido falar em cota onde existe cota: ação, FII, ETF, cripto,
   // fundo. Em CDB/LCI/Tesouro o campo não aparece — metade da base é isso, e
   // um campo "quantidade de cotas" ali só geraria dúvida.
-  const temCota = !!inv?.ticker || (Number(inv?.quantidade) || 0) > 0;
+  // ⚠️ Investimento criado à mão nasce com `quantidade = 1` (rota POST), então
+  // "tem quantidade" não basta: um cofrinho mostrava "Hoje você tem 1" cota.
+  // Renda fixa e caixa só têm cota se tiverem código (ticker).
+  const temCota = !!inv?.ticker || ((Number(inv?.quantidade) || 0) > 0 && !SEM_COTA.has(String(inv?.tipo || '')));
   // Cota não é dinheiro: "0,125" é fração, não 125.
   const q = parseNumeroDigitado(qtd, { dinheiro: false });
   const qtdValida = Number.isFinite(q) && q > 0;
@@ -120,11 +130,13 @@ export default function MovimentoModal({
     if (ehAporte && temCota && qtd.trim() && !qtdValida) {
       setErro('A quantidade de cotas precisa ser maior que zero.'); return;
     }
+    if (!dia || dia > hoje) { setErro('Escolha hoje ou uma data que já passou.'); return; }
 
     setLoading(true);
     try {
       const body: Record<string, unknown> = { phone, investimento_id: invId, valor: v };
       if (obs.trim()) body.descricao = obs.trim();
+      if (dia !== hoje) body.data = dia;
       if (walletId) body.wallet_id = walletId;
       // Só vai quando o usuário informou: sem o campo, o backend mantém o
       // comportamento antigo (só dinheiro), que é o certo pra renda fixa.
@@ -295,6 +307,20 @@ export default function MovimentoModal({
                     ? 'Escolhendo uma conta, a Sora debita o saldo e registra a saída nas transações.'
                     : 'Escolhendo uma conta, a Sora credita o saldo e registra a entrada — marcada como transferência, porque resgate não é renda nova.'}
                 </p>
+              </div>
+
+              <div className="space-y-1.5">
+                <label htmlFor="mov-data" className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">
+                  {ehAporte ? 'Data do aporte' : 'Data do resgate'}
+                </label>
+                <input id="mov-data" type="date" value={dia} max={hoje} onChange={(e) => setDia(e.target.value)}
+                       className="w-full px-3.5 rounded-xl bg-background border border-border text-sm text-foreground focus:outline-none focus:border-primary"
+                       style={{ minHeight: 48 }} />
+                {dia !== hoje && walletId && (
+                  <p className="text-[11.5px] leading-snug text-muted-foreground">
+                    A transação na conta também fica com essa data.
+                  </p>
+                )}
               </div>
 
               <div className="space-y-1.5">

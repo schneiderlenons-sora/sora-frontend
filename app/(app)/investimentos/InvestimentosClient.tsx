@@ -360,6 +360,8 @@ export default function InvestimentosClient({ phoneInicial, initialData }: { pho
               <button
                 key={v}
                 onClick={() => setTab(v)}
+                // No celular só o ícone aparece: o nome vai pro leitor de tela.
+                aria-label={l} title={l} aria-pressed={ativo}
                 className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-all ${
                   ativo ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
                 }`}
@@ -735,7 +737,9 @@ function TabCarteira({ invs, onDelete, onEditarValor, onAdd }: any) {
      mostra, porque escondê-los sem dizer seria pior. */
   const { vivos, resgatados } = useMemo(() => {
     const v: any[] = [], r: any[] = [];
-    for (const i of invs) ((i.valor_atual || 0) > 0.005 ? v : r).push(i);
+    // Caixinha criada VAZIA (`vazia`, marcada pelo servidor) fica à vista: não
+    // é papel resgatado, é dinheiro que ainda vai entrar (Melissa, dez/2026).
+    for (const i of invs) ((i.valor_atual || 0) > 0.005 || i.vazia ? v : r).push(i);
     return { vivos: v, resgatados: r };
   }, [invs]);
 
@@ -953,7 +957,9 @@ function CardPosicao({ g, cor, expandido, onExpandir, onDelete, onEditarValor }:
   const lucro = g.valor - g.aportado;
   const vencPrimeiro = textoVencimento(g.vencimentos[0]);
   const vencUltimo = textoVencimento(g.vencimentos[g.vencimentos.length - 1]);
-  const zerado = g.valor <= 0.005;
+  // Vazia = criada com R$ 0,00 esperando o 1º aporte: não se apaga como resgatada.
+  const vazia = g.valor <= 0.005 && g.itens.every((x: { vazia?: boolean }) => x.vazia);
+  const zerado = g.valor <= 0.005 && !vazia;
   // Aportado === valor atual (ao centavo) = a Sora não sabe o custo de compra.
   // Posição de verdade parada no MESMO centavo praticamente não existe; o que
   // existe, e é a maioria, é banco que não informou o preço pago.
@@ -985,6 +991,9 @@ function CardPosicao({ g, cor, expandido, onExpandir, onDelete, onEditarValor }:
               </span>
             )}
           </div>
+          {vazia && (
+            <p className="text-[11px] text-muted-foreground mt-0.5">Vazia por enquanto. Lance o primeiro aporte na aba Aportes.</p>
+          )}
 
           {/* ⚠️ A SUBLINHA MUDA COM A CLASSE. Renda fixa não tem "quantidade de
               cotas" que signifique algo — o sync deriva qtd = valor / R$ 0,01 e
@@ -1075,8 +1084,8 @@ function CardPosicao({ g, cor, expandido, onExpandir, onDelete, onEditarValor }:
                 ticker, e "Aportar" é dinheiro novo — usá-lo para lançar
                 rendimento infla o investido e deixa a rentabilidade em 0%. */}
             <button onClick={() => onEditarValor(g.itens[0])}
-                    aria-label={`Atualizar o valor de ${g.nome}`}
-                    title="Atualizar quanto vale hoje"
+                    aria-label={`Editar ${g.nome}: nome e valor de hoje`}
+                    title="Editar nome e valor de hoje"
                     className="w-11 h-11 flex items-center justify-center rounded-xl hover:bg-primary/10 flex-shrink-0 transition-colors">
               <Pencil size={13} className="text-muted-foreground hover:text-primary" />
             </button>
@@ -1123,8 +1132,8 @@ function CardPosicao({ g, cor, expandido, onExpandir, onDelete, onEditarValor }:
                   )}
                 </div>
                 <span className="text-xs tabular font-semibold text-foreground flex-shrink-0">{fmt(i.valor_atual || 0)}</span>
-                <button onClick={() => onEditarValor(i)} aria-label={`Atualizar o valor desta aplicação de ${g.nome}`}
-                        title="Atualizar quanto vale hoje"
+                <button onClick={() => onEditarValor(i)} aria-label={`Editar esta aplicação de ${g.nome}`}
+                        title="Editar nome e valor de hoje"
                         className="w-11 h-11 flex items-center justify-center rounded-xl hover:bg-primary/10 flex-shrink-0 transition-colors">
                   <Pencil size={12} className="text-muted-foreground hover:text-primary" />
                 </button>

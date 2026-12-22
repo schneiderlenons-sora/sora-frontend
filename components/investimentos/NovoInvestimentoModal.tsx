@@ -1,11 +1,12 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { X, Loader2, AlertCircle, Check, ChevronLeft, Shield } from 'lucide-react';
 import { api } from '@/lib/api';
 import AutocompleteTicker, { TickerResult } from './AutocompleteTicker';
 import { useMoedaBase, useSimboloMoeda } from '@/lib/moeda-base';
 import { parseNumeroDigitado, numeroParaCampo } from '@/lib/formato-br';
+import { hojeSP } from '@/lib/ciclo-fatura';
 
 const TIPOS = [
   { v: 'Ações',           emoji: '📈', desc: 'Brasileiras e internacionais', autoTicker: true },
@@ -56,7 +57,13 @@ export default function NovoInvestimentoModal({ phone, onClose, onSuccess }: Pro
   const [quantidade,      setQuantidade]      = useState('');
   const [precoUnitario,   setPrecoUnitario]   = useState('');
   const [valorAportado,   setValorAportado]   = useState('');
-  const [dataCompra,      setDataCompra]      = useState(new Date().toISOString().slice(0, 10));
+  // ⚠️ Dia de São Paulo, nunca `toISOString()`: depois das 21h ele já é amanhã.
+  const hoje = hojeSP();
+  const [dataCompra,      setDataCompra]      = useState(hoje);
+  // "De qual conta saiu o dinheiro" (Melissa, dez/2026). Opcional, como no aporte.
+  const [walletId,        setWalletId]        = useState('');
+  const [contas,          setContas]          = useState<{ id: string; nome: string; tipo?: string }[]>([]);
+  const [avisoPos,        setAvisoPos]        = useState('');
   const [isReserva,       setIsReserva]       = useState(false);
 
   // Campos específicos
@@ -70,6 +77,16 @@ export default function NovoInvestimentoModal({ phone, onClose, onSuccess }: Pro
   const [loading, setLoading] = useState(false);
   const [erro, setErro]       = useState('');
   const [cotacaoInfo, setCotacaoInfo]     = useState<string | null>(null);
+
+  // Contas pro débito — cartão de crédito fora (mesma lista do aporte).
+  useEffect(() => {
+    if (!phone) return;
+    let vivo = true;
+    api.wallets.listar(phone)
+      .then((ws: { id: string; nome: string; tipo?: string }[]) => { if (vivo) setContas((ws || []).filter((w) => w.tipo !== 'Crédito')); })
+      .catch(() => {});
+    return () => { vivo = false; };
+  }, [phone]);
   const [buscandoCotacao, setBuscandoCotacao] = useState(false);
 
   function escolherTipo(t: typeof TIPOS[number]) {
@@ -138,7 +155,15 @@ export default function NovoInvestimentoModal({ phone, onClose, onSuccess }: Pro
     setErro('');
     if (!tipoSel) return;
     if (!nome.trim()) { setErro('Informe o nome.'); return; }
-    if (!(numD(valorAportado) > 0)) { setErro('Informe o valor investido (ex.: 1.500,00).'); return; }
+    const valorInicial = numD(valorAportado);
+    // Caixinha pode nascer VAZIA (alguns bancos criam antes do 1º aporte). Ação,
+    // FII e cripto não: sem dinheiro não há cota.
+    const aceitaZero = !(tipoSel.autoTicker || tipoSel.autoCripto);
+    if (!(valorInicial > 0) && !(aceitaZero && valorInicial === 0)) {
+      setErro(aceitaZero ? 'Informe o valor investido (pode ser 0,00 se começa vazio).' : 'Informe o valor investido (ex.: 1.500,00).');
+      return;
+    }
+    if (walletId && valorInicial > 0 && dataCompra > hoje) { setErro('Para descontar de uma conta, escolha hoje ou uma data que já passou.'); return; }
 
     setLoading(true);
     try {
@@ -157,8 +182,15 @@ export default function NovoInvestimentoModal({ phone, onClose, onSuccess }: Pro
         indexador:      indexador || null,
         percentual_indexador: pctIndexador && Number.isFinite(numQ(pctIndexador)) ? numQ(pctIndexador) : null,
       };
-      await api.investimentos.criar(payload);
+      if (walletId && valorInicial > 0) payload.wallet_id = walletId;
+      const r = await api.investimentos.criar(payload) as { debito?: { erro?: string } | null } | null;
       onSuccess();
+      // Salvou, mas a conta não foi descontada: avisa em vez de fechar. Tentar
+      // de novo duplicaria o investimento.
+      if (r?.debito?.erro) {
+        setAvisoPos(`O investimento foi salvo, mas não consegui descontar da conta (${r.debito.erro}). Lance a saída pela aba Transações.`);
+        return;
+      }
       onClose();
     } catch (e: any) {
       setErro(e.message || 'Erro ao salvar investimento.');
@@ -334,6 +366,29 @@ export default function NovoInvestimentoModal({ phone, onClose, onSuccess }: Pro
                   <input type="date" value={dataCompra} onChange={e => setDataCompra(e.target.value)} className="input" />
                 </div>
               </div>
+              {!isMercado && (
+                <p className="text-[11px] text-muted-foreground -mt-2 leading-snug">
+                  Pode ser 0,00 se a caixinha começa vazia. Os aportes você lança depois.
+                </p>
+              )}
+
+              {/* De qual conta saiu (opcional) — só faz sentido com dinheiro. */}
+              {numD(valorAportado) > 0 && (
+                <div>
+                  <label htmlFor="novo-inv-conta" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2 block">
+                    Descontar de qual conta <span className="font-medium normal-case tracking-normal text-muted-foreground/70">(opcional)</span>
+                  </label>
+                  <select id="novo-inv-conta" value={walletId} onChange={e => setWalletId(e.target.value)} className="input">
+                    <option value="">Não mexer em nenhuma conta</option>
+                    {contas.map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}
+                  </select>
+                  {walletId && (
+                    <p className="text-[11px] text-muted-foreground mt-1.5 leading-snug">
+                      A Sora tira o valor do saldo dessa conta e registra a saída nas transações, com a data acima.
+                    </p>
+                  )}
+                </div>
+              )}
 
               {/* Toggle reserva emergencia */}
               {(isCDB || tipoSel.v === 'Caixa') && (
@@ -342,6 +397,13 @@ export default function NovoInvestimentoModal({ phone, onClose, onSuccess }: Pro
                   <Shield size={14} className="text-primary flex-shrink-0" />
                   <span className="text-xs font-semibold text-foreground">Marcar como reserva de emergência</span>
                 </label>
+              )}
+
+              {avisoPos && (
+                <div role="alert" className="rounded-xl p-3 bg-amber-50 dark:bg-amber-950/30 border border-amber-300/70 dark:border-amber-900/60 flex items-start gap-2.5">
+                  <AlertCircle size={16} className="text-amber-600 dark:text-amber-400 flex-shrink-0 mt-0.5" />
+                  <p className="text-xs text-amber-800 dark:text-amber-200 leading-relaxed">{avisoPos}</p>
+                </div>
               )}
 
               {erro && (
@@ -357,6 +419,9 @@ export default function NovoInvestimentoModal({ phone, onClose, onSuccess }: Pro
         {/* Footer */}
         {step === 2 && (
           <div className="flex items-center justify-end gap-2 px-6 py-4 border-t border-border bg-muted/20">
+            {avisoPos ? (
+              <button onClick={onClose} className="btn btn-primary px-4 py-2 text-sm">Fechar</button>
+            ) : (<>
             <button onClick={onClose} className="btn-ghost px-4 py-2 text-sm">Cancelar</button>
             <button
               onClick={handleSalvar}
@@ -366,6 +431,7 @@ export default function NovoInvestimentoModal({ phone, onClose, onSuccess }: Pro
               {loading ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
               Adicionar investimento
             </button>
+            </>)}
           </div>
         )}
       </div>

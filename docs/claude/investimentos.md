@@ -322,3 +322,30 @@ botão "Exportar" (também em Configurações > Privacidade e Dados).
 - ⚠️ No app de iPhone o download de blob não funciona: `lib/baixar-arquivo.ts`
   abre a folha de compartilhar (ainda não testado num aparelho).
 - Evals: `eval:patrimonio` nos dois repositórios.
+
+## Cofrinho: nome, data do aporte/resgate, começar com zero (Melissa, 22/12/2026)
+
+Pedido da Melissa (cofrinho de % do CDI). O que entrou:
+
+- **Renomear:** o lápis da Carteira abre "Editar investimento" (`AtualizarValorModal`)
+  com o campo Nome. Só manda o que mudou: valor → `atualizarValor`; nome/código →
+  `editar`. Renomear com valor 0 pode salvar.
+- **Data no aporte e no resgate** (`MovimentoModal`, `#mov-data`, máx. hoje em SP).
+  Backend: `dataDoMovimento(bruta, hoje)` em `services/aporteInvestimento.js` —
+  vazio/hoje = agora; dia passado = `instanteDoDia` (12h de SP); futuro e antes de
+  1990 recusam ANTES de gravar. A mesma data vai pra transação da conta
+  (`debitarConta`/`creditarConta({ data })`). Eval §8.
+- **Criar com 0,00** (só tipos que não são de mercado: nada de ação/cripto com
+  zero). Rota `POST /api/investimentos` aceita 0 e recusa negativo.
+  ⚠️ Posição zerada some da Carteira como "resgatada"; o cofrinho novo ficava
+  invisível. O `GET` marca `vazia: true` (`marcarVazias`, eval §9): manual, valor 0,
+  aportado ≤ 0,005 e **sem nenhum resgate**. Não usar `ultima_atualizacao` como
+  sinal: o cron da noite mexe nela. Medido antes de subir: 0 posição mudou de lado.
+- **Conta de origem ao criar** (`#novo-inv-conta`, só com valor > 0): debita na data
+  da compra. Falha no débito não desfaz o investimento: o modal mostra o aviso e
+  vira "Fechar".
+- **Cota:** investimento manual nasce com `quantidade = 1`; o campo "quantidade de
+  cotas" do aporte só aparece com código ou fora de renda fixa/caixa (`SEM_COTA`).
+- Abas da página com `aria-label` (no celular eram só ícone).
+- ⚠️ **NÃO feito:** mudar a data da transação em Transações não muda a do aporte
+  (não há vínculo `transacao_id` entre os dois — precisaria de migration).
