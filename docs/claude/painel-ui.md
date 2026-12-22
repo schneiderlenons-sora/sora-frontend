@@ -395,7 +395,17 @@ codec — **todas medidas e todas certas**).
     computador), com um card pequeno no canto da poltrona, longe do rosto dela
     e da tela do notebook;
   - Negócios: a faixa fechada da /sora (`sora/FaixaNegocios`);
-  - botões pros planos depois de Hábitos (`cta.habitos`) e do Drive (`cta.drive`).
+  - botões pros planos depois de Hábitos (`cta.habitos`) e do Drive (`cta.drive`);
+  - **Consultor e Vale a pena (22/12/2026)**, logo depois do CTA de
+    Investimentos, com CTA próprio ("Quero decidir com a Sora", texto literal):
+    `ConsultorShowcase.tsx` (conversa que roda uma vez ao aparecer: pergunta,
+    resposta com barras, proposta de meta → "Meta criada" + Desfazer; botão
+    "Ver de novo") e `ValeAPenaDemo.tsx` (3 compras de exemplo com os 3
+    vereditos da aba, `TITULO` de `lib/vale-a-pena.ts`; revezam sozinhas a cada
+    5,2 s até a pessoa tocar, param com o mouse em cima). Números fictícios,
+    avisados embaixo de cada quadro; parcela da viagem = Price a 3% ao mês, a
+    mesma suposição da aba. Movimento reduzido: tudo no estado final. ⚠️ Só PT:
+    a `/es` não tem essas seções (sem tradução).
 
 ## Rodapé do site e páginas institucionais (10/12/2026)
 

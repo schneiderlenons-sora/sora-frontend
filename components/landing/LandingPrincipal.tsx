@@ -16,6 +16,8 @@ import OpenFinance     from '@/components/landing/OpenFinance';
 import PrevistosAnimado from '@/components/landing/PrevistosAnimado';
 import CompartilhadaResumo from '@/components/landing/CompartilhadaResumo';
 import InvestimentosShowcase from '@/components/landing/InvestimentosShowcase';
+import ConsultorShowcase from '@/components/landing/ConsultorShowcase';
+import ValeAPenaDemo   from '@/components/landing/ValeAPenaDemo';
 import FaixaNegocios from '@/components/landing/sora/FaixaNegocios';
 import WrappedShowcase from '@/components/landing/WrappedShowcase';
 import Personalizacao  from '@/components/landing/Personalizacao';
@@ -64,6 +66,12 @@ export default function LandingPrincipal() {
           Grow/produtividade (Agenda, hábitos). */}
       <InvestimentosShowcase />
       <CtaPlanos fraseKey="investimentos" />
+      {/* Consultor e Vale a pena (22/12): depois do bloco de dinheiro, a Sora
+          deixa de só mostrar e passa a aconselhar. CTA próprio antes de a
+          landing pivotar pro lado Grow (Agenda). */}
+      <ConsultorShowcase />
+      <ValeAPenaDemo />
+      <CtaPlanos frase="Quero decidir com a Sora" />
       <AgendaChat />
       <GoogleAgendaShowcase />
       <HabitosSaude />

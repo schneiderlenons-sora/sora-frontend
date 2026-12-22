@@ -304,4 +304,28 @@ export const CHANGELOG: NovidadeEntry[] = [
     titulo: 'Orçamento por itens nas metas',
     descricao: 'Ao criar uma meta, divida o valor em itens, como hospedagem, refeições e lazer. O valor da meta vira a soma deles, o orçamento geral, e o cartão da meta mostra quanto vai para cada parte.',
   },
+  {
+    versao: '1.49',
+    data: '2026-12-21',
+    titulo: 'Consultor financeiro com IA',
+    descricao: 'Na aba Consultor, converse com a Sora sobre o seu dinheiro: como foi o mês, onde dá pra economizar, quanto falta pra quitar uma dívida. Ela lê a sua conta pra responder. Quando sugere uma mudança, como lançar ou corrigir um gasto ou criar uma meta, nada acontece até você confirmar, e dá pra desfazer em até 24 horas. Cada pergunta usa créditos: os planos mensais ganham créditos todo mês, e dá pra assinar um pacote se precisar de mais.',
+  },
+  {
+    versao: '1.50',
+    data: '2026-12-21',
+    titulo: '"Vale a pena?" antes de comprar',
+    descricao: 'Pensando numa compra? Na aba "Vale a pena?", diga o que é, quanto custa e como vai pagar. A Sora olha o seu mês e responde: "Pode comprar", "Cabe, mas aperta" ou "Eu não compraria agora". Ela mostra os juros do parcelamento, onde dá pra cortar, até quanto cabe hoje e quanto tempo leva pra juntar o dinheiro. Se quiser pensar com calma, toque em "Me lembra amanhã no WhatsApp".',
+  },
+  {
+    versao: '1.51',
+    data: '2026-12-22',
+    titulo: 'Próximas faturas e o mês que vem',
+    descricao: 'O dashboard ganhou o card "Próximas faturas", com a soma das faturas que ainda vão vencer de todos os cartões: adicione pelo ícone de quadradinhos, ao lado do olho. E em Relatórios, o bloco "Já comprometido" mostra o que já vai sair no mês que vem: faturas, contas fixas e parcelas.',
+  },
+  {
+    versao: '1.52',
+    data: '2026-12-22',
+    titulo: 'Cofrinhos e caixinhas mais fáceis',
+    descricao: 'Em Investimentos, dá pra criar uma caixinha começando em R$ 0,00 e escolher de qual conta sai o dinheiro. No aporte e no resgate, escolha a data, e a transação na conta fica com a mesma data. E o lápis do investimento agora também muda o nome.',
+  },
 ];
