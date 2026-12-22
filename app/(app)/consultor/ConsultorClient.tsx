@@ -445,7 +445,7 @@ export default function ConsultorClient() {
             A Sora lê a sua conta para responder com os seus números: gastos, faturas, dívidas, metas e mais.
           </p>
           {semCredito && saldo ? <div className="mt-6 w-full text-left"><SemCredito saldo={saldo} onComprar={abrirPacotes} /></div> : (
-          <div className="mt-7 grid w-full gap-2.5 sm:grid-cols-2">
+          <div className="mt-7 grid w-full gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
             {SUGESTOES.map(({ icone: Icone, texto: s }) => (
               <button key={s} onClick={() => enviar(s)}
                 className="flex min-h-12 items-center gap-3 rounded-2xl border border-border/70 bg-card px-4 py-3 text-left text-sm text-foreground transition-colors hover:border-primary/50 hover:bg-primary/5 disabled:opacity-50">
@@ -461,14 +461,14 @@ export default function ConsultorClient() {
         <div role="log" aria-live="polite" aria-label="Conversa com a Sora" className="space-y-6 pt-2">
           {mensagens.map((m, i) => (m.papel === 'pessoa' ? (
             <div key={m.id ?? i} className="flex justify-end">
-              <p className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-primary/12 px-4 py-2.5 text-[15px] leading-relaxed text-foreground">
+              <p className="max-w-[min(85%,48rem)] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-primary/12 px-4 py-2.5 text-[15px] leading-relaxed text-foreground">
                 {m.texto}
               </p>
             </div>
           ) : (
             <div key={m.id ?? i} className="flex gap-3">
               <AvatarSora />
-              <div className="min-w-0 flex-1 pt-1 text-[15px] leading-relaxed text-foreground/90">
+              <div className="min-w-0 max-w-3xl flex-1 pt-1 text-[15px] leading-relaxed text-foreground/90">
                 <TextoSora texto={m.texto} />
                 {m.acoes?.map((a) => <CartaoAcao key={a.id} acao={a} onMudou={acaoMudou} />)}
                 {!!m.creditos && (
@@ -558,15 +558,13 @@ function AtalhoValeAPena() {
   );
 }
 
-// ⚠️ ALINHADA À ESQUERDA, como as outras abas (max-w-7xl mx-auto). Era
-// `mx-auto max-w-3xl`: no PC a coluna inteira ia pro meio da tela e o título
-// ficava longe da barra lateral, diferente de todas as outras abas. A conversa
-// continua numa coluna de leitura (max-w-4xl), só que começando na mesma
-// margem das outras telas.
+// ⚠️ LARGURA DAS OUTRAS ABAS (max-w-7xl mx-auto), sem coluna estreita por dentro.
+// Era `mx-auto max-w-3xl` (tudo no meio da tela) e depois `max-w-4xl` à
+// esquerda (sobrava uma faixa vazia à direita no PC — reclamação do dono, 22/12).
+// Só o TEXTO das respostas fica numa largura de leitura (max-w-3xl, ver acima).
 function Moldura({ children, direita, acao }: { children: ReactNode; direita?: ReactNode; acao?: ReactNode }) {
   return (
-    <div className="mx-auto max-w-7xl animate-fade-in">
-    <div className="max-w-4xl space-y-4">
+    <div className="mx-auto max-w-7xl space-y-4 animate-fade-in">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <div className="mb-2 inline-flex items-center gap-2 rounded-full bg-primary/10 px-2.5 py-1">
@@ -580,7 +578,6 @@ function Moldura({ children, direita, acao }: { children: ReactNode; direita?: R
       </header>
       {acao && <div className="flex justify-end">{acao}</div>}
       {children}
-    </div>
     </div>
   );
 }
