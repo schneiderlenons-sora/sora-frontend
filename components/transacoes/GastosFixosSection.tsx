@@ -722,6 +722,11 @@ export default function GastosFixosSection({ phone, wallets, mesRef: mesRefProp 
       && !pagas.has(i.id) && !lancadas.has(i.id) && !puladas.has(i.id))
     .sort((a, b) => (a.dia_vencimento || 0) - (b.dia_vencimento || 0))),
   [posMes, itens, mesRef, pagas, lancadas, puladas]);
+  // Várias vezes no mês: o dia da próxima vez a pagar, não o da âncora.
+  const diaDaProxima = (i: Recorrencia) => {
+    const p = vezesPorId.get(i.id)?.resumo.proxima;
+    return p ? Number(p.slice(8, 10)) : i.dia_vencimento;
+  };
   const emAbertoVencidas = useMemo(
     () => emAberto.filter((i) => jaPassou(i.dia_vencimento)).length, [emAberto, jaPassou]);
   const emAbertoAPagar = useMemo(() => emAberto.filter((i) => i.tipo === 'Gasto')
@@ -898,7 +903,7 @@ export default function GastosFixosSection({ phone, wallets, mesRef: mesRefProp 
               )}
             </span>
             <span className="block text-xs text-muted-foreground truncate mt-0.5">
-              {emAberto.slice(0, 3).map((i) => `${(i.descricao || '').trim() || (i.tipo === 'Recebimento' ? 'Receita fixa' : 'Conta fixa')} (dia ${i.dia_vencimento})`).join(' · ')}
+              {emAberto.slice(0, 3).map((i) => `${(i.descricao || '').trim() || (i.tipo === 'Recebimento' ? 'Receita fixa' : 'Conta fixa')} (dia ${diaDaProxima(i)})`).join(' · ')}
               {emAberto.length > 3 ? ` · +${emAberto.length - 3}` : ''}
             </span>
           </span>
