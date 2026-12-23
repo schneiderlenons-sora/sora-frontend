@@ -1430,6 +1430,14 @@ export const api = {
     desconectar: (apagar: boolean) => req<{ ok: boolean; apagado: boolean }>('/api/google-agenda', { method: 'DELETE', body: JSON.stringify({ apagar }) }),
   },
 
+  // ── AGENDA DO OUTLOOK (migration 240) — mesmo formato do Google ──
+  outlookAgenda: {
+    status: () => req<GoogleAgendaStatus>('/api/outlook-agenda/status'),
+    conectar: () => req<{ url: string }>('/api/outlook-agenda/conectar', { method: 'POST', body: '{}' }),
+    opcoes: (body: Partial<GoogleAgendaOpcoes>) => req<{ opcoes: GoogleAgendaOpcoes }>('/api/outlook-agenda/opcoes', { method: 'PUT', body: JSON.stringify(body) }),
+    desconectar: (apagar: boolean) => req<{ ok: boolean; apagado: boolean }>('/api/outlook-agenda', { method: 'DELETE', body: JSON.stringify({ apagar }) }),
+  },
+
   // ── SAÚDE & CORPO (sub-aba do Sora Grow) ─────────────────────
   saude: {
     dashboard: (phone: string) => req<any>(`/api/saude/dashboard/${phone}`),

@@ -353,6 +353,7 @@ export default function AgendaPage() {
       {/* Briefing matinal */}
       {phone && <BriefingCard phone={phone} />}
       <GoogleAgendaCard />
+      <GoogleAgendaCard provedor="outlook" />
 
       {loading ? (
         <SectionSkeleton />

@@ -459,6 +459,26 @@ variáveis do Google no Render e, até `GOOGLE_AGENDA_LIBERADA=1`, só pra conta
   Agenda em `/`, `/es`, `/oferta` e `/kit` (fora da `/financas`, que é só dinheiro),
   e uma pergunta no FAQ. ⚠️ "Funciona com", nunca "parceira"; nunca prometer mão dupla.
 
+### Agenda do Outlook, Sora → Outlook (23/12/2026) — migration 240
+
+Pedido de cliente que usa o Outlook no trabalho e no pessoal. Passo a passo do
+dono em `docs/OUTLOOK-AGENDA.md`. Só aparece com as variáveis da Microsoft no
+Render e, até `OUTLOOK_AGENDA_LIBERADA=1`, só para `OUTLOOK_AGENDA_TESTADORES`.
+
+- Irmã do Google: o conteúdo sai do MESMO `montarEventos`/`planejar`
+  (`googleAgendaEventos.js`) e `paraOutlook` só troca o formato. Leitura
+  estrita = `googleAgenda.lerAgenda`. Card: `GoogleAgendaCard provedor="outlook"`.
+- ⚠️ Diferenças: a permissão é `Calendars.ReadWrite` (a Microsoft não tem "só o
+  calendário do app"); o id do evento é DELA (`ids` na conexão + a chave numa
+  propriedade estendida, para achar o evento depois de uma queda); o refresh
+  token troca a cada uso e vence com 90 dias parado (renova a cada 30); UM
+  aviso por evento (o mais perto). Sem como revogar o acesso pelo app.
+- Desconectar mantendo o "Sora" e voltar: reaproveita o calendário e acha os
+  eventos pela chave (`ids.__procurar`), sem duplicar.
+- Backend: `services/outlookAgenda.js`, `routes/outlookAgenda.js`, JOB 1Z.
+  Painel: `app/api/outlook-agenda/callback`, `app/oauth/outlook-agenda`.
+  `eval:outlook-agenda` (banco e Microsoft de mentira).
+
 ### Aniversários e datas comemorativas (nov/2026) — migration 205
 
 Pedido de cliente (Tatiane): aba na Agenda com datas que se repetem todo ano,

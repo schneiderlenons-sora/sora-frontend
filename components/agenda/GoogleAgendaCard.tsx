@@ -1,12 +1,13 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Loader2, AlertTriangle } from 'lucide-react';
+import { Loader2, AlertTriangle, CalendarDays } from 'lucide-react';
 import { api, type GoogleAgendaStatus, type GoogleAgendaOpcoes } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
 import { useAuth } from '@/contexts/AuthContext';
 
-// Google Agenda (migration 214): a Sora grava num calendário "Sora" do cliente.
+// Google Agenda (migration 214) e agenda do Outlook (240): a Sora grava num
+// calendário "Sora" do cliente. O mesmo card serve aos dois (`provedor`).
 // O servidor decide quem vê (`disponivel`); fora do teste o card não aparece.
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : 'Não deu certo. Tente de novo.');
@@ -29,10 +30,33 @@ function LogoGoogle() {
   );
 }
 
-export default function GoogleAgendaCard() {
+function LogoOutlook() {
+  return <CalendarDays size={18} color="#0078D4" aria-hidden />;
+}
+
+const PROVEDORES = {
+  google: {
+    titulo: 'Google Agenda', onde: 'no Google', para: 'o Google', Logo: LogoGoogle, botao: 'Conectar Google Agenda', cliente: () => api.googleAgenda,
+    apresentacao: 'Seus compromissos da Sora no Google, com o aviso dele no celular.',
+    semCalendario: 'O calendário "Sora" foi apagado no Google. Conecte de novo para criar outro.',
+    encerrado: 'O Google encerrou o acesso da Sora. Conecte de novo para continuar.',
+    naoApagou: 'Desconectado. O calendário não pôde ser apagado: remova "Sora" pelo próprio Google Agenda.',
+  },
+  outlook: {
+    titulo: 'Agenda do Outlook', onde: 'no Outlook', para: 'o Outlook', Logo: LogoOutlook, botao: 'Conectar Outlook', cliente: () => api.outlookAgenda,
+    apresentacao: 'Seus compromissos da Sora no Outlook, em conta pessoal ou do trabalho, com o aviso dele.',
+    semCalendario: 'O calendário "Sora" foi apagado no Outlook. Conecte de novo para criar outro.',
+    encerrado: 'A Microsoft encerrou o acesso da Sora. Conecte de novo para continuar.',
+    naoApagou: 'Desconectado. O calendário não pôde ser apagado: remova "Sora" pelo próprio Outlook.',
+  },
+} as const;
+
+export default function GoogleAgendaCard({ provedor = 'google' }: { provedor?: keyof typeof PROVEDORES }) {
   const { user } = useAuth();
+  const P = PROVEDORES[provedor];
+  const cli = P.cliente();
   // Na 1ª sincronização, confere de 15 em 15 s até terminar.
-  const { data, mutate } = useApi<GoogleAgendaStatus>(user ? `google-agenda:${user.id}` : null, () => api.googleAgenda.status(), {
+  const { data, mutate } = useApi<GoogleAgendaStatus>(user ? `${provedor}-agenda:${user.id}` : null, () => cli.status(), {
     portao: false, refreshInterval: (d) => (d?.status === 'ativa' && !d.ultima_sync ? 15000 : 0),
   });
   const [ocupado, setOcupado] = useState(false);
@@ -52,7 +76,7 @@ export default function GoogleAgendaCard() {
   async function conectar() {
     setOcupado(true); setErro('');
     try {
-      const { url } = await api.googleAgenda.conectar();
+      const { url } = await cli.conectar();
       window.location.href = url;
     } catch (e) { setErro(msg(e)); setOcupado(false); }
   }
@@ -60,39 +84,37 @@ export default function GoogleAgendaCard() {
     setErro('');
     const antes = data!;
     void mutate({ ...antes, opcoes: { ...antes.opcoes!, [k]: v } }, { revalidate: false });
-    try { await api.googleAgenda.opcoes({ [k]: v }); } catch (e) { void mutate(antes, { revalidate: false }); setErro(msg(e)); }
+    try { await cli.opcoes({ [k]: v }); } catch (e) { void mutate(antes, { revalidate: false }); setErro(msg(e)); }
   }
   async function desconectar(apagar: boolean) {
     setOcupado(true); setErro('');
     try {
-      const r = await api.googleAgenda.desconectar(apagar);
-      if (apagar && !r.apagado) setErro('Desconectado. O calendário não pôde ser apagado: remova "Sora" pelo próprio Google Agenda.');
+      const r = await cli.desconectar(apagar);
+      if (apagar && !r.apagado) setErro(P.naoApagou);
       setSaindo(false);
       await mutate();
     } catch (e) { setErro(msg(e)); }
     setOcupado(false);
   }
 
-  const aviso = data.status === 'sem_calendario'
-    ? 'O calendário "Sora" foi apagado no Google. Conecte de novo para criar outro.'
-    : 'O Google encerrou o acesso da Sora. Conecte de novo para continuar.';
-  let subtitulo = 'Seus compromissos da Sora no Google, com o aviso dele no celular.';
+  const aviso = data.status === 'sem_calendario' ? P.semCalendario : P.encerrado;
+  let subtitulo: string = P.apresentacao;
   if (ativa) subtitulo = data.ultima_sync ? `Conectado${data.email ? ` em ${data.email}` : ''}` : 'Conectado. Enviando seus compromissos…';
 
   const linkCls = 'min-h-[36px] text-xs font-semibold text-muted-foreground hover:text-foreground disabled:opacity-50';
   return (
-    <section aria-label="Google Agenda" className="rounded-2xl border border-border/40 backdrop-blur-xl p-4 animate-fade-in" style={{ background: 'hsl(var(--bg-card) / 0.5)' }}>
+    <section aria-label={P.titulo} className="rounded-2xl border border-border/40 backdrop-blur-xl p-4 animate-fade-in" style={{ background: 'hsl(var(--bg-card) / 0.5)' }}>
       <div className="flex items-center gap-3 flex-wrap">
-        <span className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 bg-white border border-border/40"><LogoGoogle /></span>
+        <span className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 bg-white border border-border/40"><P.Logo /></span>
         <div className="flex-1 min-w-[180px]">
-          <p className="text-sm font-bold text-foreground">Google Agenda</p>
+          <p className="text-sm font-bold text-foreground">{P.titulo}</p>
           <p className="text-[11px] text-muted-foreground break-words">{subtitulo}</p>
         </div>
         {!ativa && (
           <button onClick={conectar} disabled={ocupado}
             className="inline-flex items-center justify-center gap-2 px-4 min-h-[40px] rounded-xl bg-primary text-white text-xs font-bold hover:opacity-90 disabled:opacity-60 w-full sm:w-auto">
             {ocupado && <Loader2 size={13} className="animate-spin" aria-hidden />}
-            {data.conectado ? 'Conectar de novo' : 'Conectar Google Agenda'}
+            {data.conectado ? 'Conectar de novo' : P.botao}
           </button>
         )}
       </div>
@@ -114,13 +136,13 @@ export default function GoogleAgendaCard() {
               </label>
             ))}
           </div>
-          <p className="mt-2 text-[11px] text-muted-foreground">Vai para o Google o que é dos últimos 7 dias em diante. Para mudar um evento, mude na Sora: o que for editado no Google não volta para cá.</p>
+          <p className="mt-2 text-[11px] text-muted-foreground">Vai para {P.para} o que é dos últimos 7 dias em diante. Para mudar um evento, mude na Sora: o que for editado {P.onde} não volta para cá.</p>
         </div>
       )}
 
       {data.conectado && (saindo ? (
         <div className="mt-3 pt-3 border-t border-border/40">
-          <p className="text-xs text-foreground">O que fazer com o calendário &quot;Sora&quot; que está no Google?</p>
+          <p className="text-xs text-foreground">O que fazer com o calendário &quot;Sora&quot; que está {P.onde}?</p>
           <div className="mt-1 flex flex-wrap gap-x-5">
             <button onClick={() => desconectar(true)} disabled={ocupado} className={`${linkCls} !text-red-600`}>Apagar e desconectar</button>
             <button onClick={() => desconectar(false)} disabled={ocupado} className={`${linkCls} !text-foreground`}>Manter e desconectar</button>
