@@ -38,7 +38,7 @@ export const PLANOS_DISPLAY: PlanoDisplay[] = [
       'Relatórios financeiros',
       'Alertas e limites de gastos',
       'Sora Grow básico — hábitos, tarefas, agenda e bem-estar',
-      'Google Agenda: seus compromissos também no Google',
+      'Google Agenda e Outlook: seus compromissos também no seu calendário',
       'Widgets na tela inicial do celular',
       'Suporte via WhatsApp',
     ],

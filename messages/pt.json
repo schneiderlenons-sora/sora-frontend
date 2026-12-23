@@ -137,7 +137,7 @@
           "Tarefas e bem-estar conectados ao seu calendário",
           "Casa: controle de despensa, lista de compras inteligente, receitas",
           "Notas, arquivos e documentos protegidos com senha",
-          "Lembretes de compromissos no WhatsApp ou no Google Agenda",
+          "Lembretes de compromissos no WhatsApp, no Google Agenda ou no Outlook",
           "Wrapped mensal compartilhável"
         ]
       },
@@ -203,6 +203,10 @@
         "a": "Sim. Você conecta a sua conta Google na Agenda do painel, e a Sora cria lá um calendário chamado \"Sora\". O que você marcar na Sora, pelo WhatsApp ou pelo painel, aparece nele, e o Google também te avisa. É de mão única: o que você editar no Google não muda na Sora. Ela só acessa esse calendário, e você desconecta quando quiser."
       },
       {
+        "q": "E com a agenda do Outlook?",
+        "a": "Também funciona, com conta pessoal (Outlook, Hotmail) ou do trabalho. Na Agenda do painel, toque em \"Conectar Outlook\": a Sora cria um calendário \"Sora\" e manda para ele os seus compromissos, e o Outlook também te avisa. É de mão única, como no Google, e você desconecta quando quiser. Em algumas contas de trabalho, o TI da empresa precisa liberar a Sora."
+      },
+      {
         "q": "Tem garantia? E se eu não gostar?",
         "a": "Tem garantia de 7 dias. Se você assinar e não curtir, devolvemos 100% do valor em até 7 dias — é só pedir pelo suporte, sem perguntas e sem burocracia."
       },
@@ -254,7 +258,7 @@
           "Relatórios financeiros",
           "Alertas e limites de gastos",
           "Sora Grow básico — hábitos, tarefas, agenda e bem-estar",
-          "Google Agenda: seus compromissos também no Google",
+          "Google Agenda e Outlook: seus compromissos também no seu calendário",
           "Widgets na tela inicial do celular",
           "Suporte via WhatsApp"
         ]

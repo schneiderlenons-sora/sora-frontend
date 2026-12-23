@@ -328,4 +328,10 @@ export const CHANGELOG: NovidadeEntry[] = [
     titulo: 'Cofrinhos e caixinhas mais fáceis',
     descricao: 'Em Investimentos, dá pra criar uma caixinha começando em R$ 0,00 e escolher de qual conta sai o dinheiro. No aporte e no resgate, escolha a data, e a transação na conta fica com a mesma data. E o lápis do investimento agora também muda o nome.',
   },
+  {
+    versao: '1.53',
+    data: '2026-12-23',
+    titulo: 'Sua agenda também no Outlook',
+    descricao: 'Usa o Outlook no trabalho ou no pessoal? Na aba Agenda, toque em "Conectar Outlook". A Sora cria um calendário "Sora" na sua conta Microsoft e manda para ele os compromissos, as consultas, as tarefas com data e os aniversários, e o Outlook também te avisa. Para mudar um evento, mude na Sora.',
+  },
 ];

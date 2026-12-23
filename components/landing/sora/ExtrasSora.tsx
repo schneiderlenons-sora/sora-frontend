@@ -9,7 +9,7 @@ import { CalendarDays, Clapperboard, LayoutGrid, MessagesSquare, Smartphone, Use
 
 const ITENS = [
   { Icone: LayoutGrid, titulo: 'Widgets na tela inicial', texto: 'Quanto dá pra gastar hoje, as contas da semana, seu dia e seus hábitos, sem abrir o app.' },
-  { Icone: CalendarDays, titulo: 'Google Agenda', texto: 'Marcou um compromisso na Sora, ele aparece no seu Google Agenda.' },
+  { Icone: CalendarDays, titulo: 'Google Agenda e Outlook', texto: 'Marcou um compromisso na Sora, ele aparece no seu Google Agenda ou no Outlook.' },
   { Icone: MessagesSquare, titulo: 'No ChatGPT e no Claude', texto: 'Pergunte sobre o seu dinheiro na IA que você já usa, com os seus números.' },
   { Icone: Users, titulo: 'Casal e família', texto: 'Todo mundo na mesma conta, cada um com a sua permissão, e você vê quem gastou o quê.' },
   { Icone: Clapperboard, titulo: 'Wrapped do mês', texto: 'No fim do mês, seus números viram um story pronto pra compartilhar.' },

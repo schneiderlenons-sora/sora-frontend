@@ -463,7 +463,7 @@ variáveis do Google no Render e, até `GOOGLE_AGENDA_LIBERADA=1`, só pra conta
 
 Pedido de cliente que usa o Outlook no trabalho e no pessoal. Passo a passo do
 dono em `docs/OUTLOOK-AGENDA.md`. Só aparece com as variáveis da Microsoft no
-Render e, até `OUTLOOK_AGENDA_LIBERADA=1`, só para `OUTLOOK_AGENDA_TESTADORES`.
+Render. ✅ Liberada a todos em 23/12 (testada pelo dono com o Outlook dele: 24 eventos); `OUTLOOK_AGENDA_LIBERADA=0` esconde de novo. Divulgada no FAQ da `/`, na lista de planos, nos Extras da `/sora` e na Novidade 1.53 (a cena da landing segue só Google).
 
 - Irmã do Google: o conteúdo sai do MESMO `montarEventos`/`planejar`
   (`googleAgendaEventos.js`) e `paraOutlook` só troca o formato. Leitura
