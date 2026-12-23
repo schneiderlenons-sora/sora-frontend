@@ -837,6 +837,11 @@ Quinzenal e Personalizada gravam o MESMO: `frequencia = 'dias'` + `intervalo_dia
   aReceberPeriodo, baixaPrevisao, widgetResumo (o cron usa `*`).
 - Fica igual à semanal (anterior): o "📌 Ainda neste mês" do resumo do WhatsApp
   mostra "dia N".
+- ✅ No ar e testada em produção 23/12 (`prod_quinzenal`, 14/14; nada lançado, contas de teste apagadas).
+- **Ícone da conta fixa (mesmo dia):** vinha do tema da DESCRIÇÃO e caía no 📦
+  (POLP/Supabase em Assinaturas, Cama Box em Casa e decoração). Agora
+  `temaDeContaFixa` (lib/categorias.ts): categoria primeiro, descrição só se a
+  categoria for genérica; logo de marca continua vencendo. Eval `tema-conta-fixa`.
 
 ## Conta conectada: conta fixa é só lembrete e "Paguei" não lança (23/12/2026) — migration 241
 
