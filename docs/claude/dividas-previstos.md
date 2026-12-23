@@ -814,7 +814,45 @@ migration nova).
   digitou (antes travava em total ÷ 3 no 1º dígito de "360").
 - Testes: `pagarDividaRota.eval.js` §9–10 (rota e PUT) e `saldoDivida.eval.js` §9.
 
+## Conta conectada: conta fixa é só lembrete e "Paguei" não lança (23/12/2026) — migration 241
+
+Pedido do dono: o card "Já chegou do banco" poluía Transações e juntar duplicou
+gastos dele. A causa era a Sora criar lançamento numa conta que o banco já
+alimenta. A regra agora (conectada = `wallets.of_conta_id` preenchido; régua
+pura em `sora-backend/src/services/contaConectada.js`):
+
+- **"Paguei" numa conta fixa** cuja conta (a escolhida ou a da conta fixa) é
+  conectada → `quitacao.pagoSemLancamento`: grava `previsao_ajustes.status =
+  'pago'` (nova_data/novo_valor), apaga a previsão PENDENTE do mês (nunca
+  mexeu em saldo) e **não cria transação**. Sem a 241 o CHECK recusa → 409
+  `migration_241` e nada é apagado. "Sem conta" e conta manual: como antes.
+- `/ocorrencias` devolve o 'pago' como **quitação sintética** (`transacaoId:
+  null, semLancamento: true`) e o tira de `ajustes` (as telas leriam como
+  pulado). `ocorrenciasFixas` = paga; `resolvidasNoMes` = resolvida.
+  Desfazer = `DELETE /ajuste` (botão "Desfazer" em Previstos → Contas → Pagas).
+- **Cron**: conta fixa em conta conectada = `nao_lancar` (só lembrete),
+  qualquer modo gravado, inclusive valor variável (`modoEfetivo`). Conta
+  manual em 'prever' (69 contas em 23/12) segue igual; a opção "Espero o
+  banco" sumiu da tela e só aparece pra quem já a tem.
+- **Lançamento à mão em conta conectada é recusado**: `POST /transacoes`
+  (pago) e `/parcelado` → 409 `conta_conectada` (pendente/futuro passa);
+  Nova transação bloqueia com aviso e prefere conta manual como padrão;
+  WhatsApp não grava (conta citada, padrão conectada ignorada, menu só com
+  manuais, "em dinheiro" → Dinheiro), nem move lançamento manual pra conta
+  conectada ("última foi do X", "ABC123 conta X"), nem parcela no cartão
+  conectado; "confirmar luz 243" vira o 'pago' sem lançamento.
+- `baixaPrecisaVincular` (front) responde sempre `false`: o seletor "Foi
+  este pagamento?" não abre mais. O card `ConciliarSugestoes` saiu de
+  Transações; o selo por linha (`SeloConciliar`) ficou pra pares antigos.
+- Evals: `quitacao` §5/§12/§13 reescritos + §15–§17, `contaConectada`,
+  `saldoContaBanco` §4b, `moedaBase` (moeda testada em cartão manual),
+  front `baixa-previsto` §5 e `contas-do-mes` §8.
+- ⚠️ Pendente (decisão do dono): 132 previsões pendentes antigas em contas
+  conectadas (só apagar depois de mostrar a lista) e as 69 manuais em 'prever'.
+
 ## "Foi este pagamento?" — marcar conta fixa como paga sem contar duas vezes (15/12/2026)
+
+> ⚠️ Substituído em conta conectada pela seção acima (23/12/2026).
 
 Relato do dono: com Open Finance, marcar a conta fixa como paga ("sem escolher
 lançamento") criava um gasto novo ao lado da cobrança que o banco **já tinha

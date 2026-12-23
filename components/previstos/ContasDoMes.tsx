@@ -220,6 +220,15 @@ export default function ContasDoMes({
     }
     finally { setTrabalhando(false); }
   }
+  // Conta fixa paga em conta conectada (241): não há transação pra desfazer,
+  // só o mês marcado. "Desfazer" apaga essa marca e a conta volta a abrir.
+  async function desfazerPaga(i: ItemConta) {
+    if (!i.recorrenciaId || !i.competencia) return;
+    setTrabalhando(true); setErroLocal(null);
+    try { await api.previstos.removerAjuste({ recorrencia_id: i.recorrenciaId, competencia: i.competencia }); await depois(); }
+    catch (e) { setErroLocal((e as Error)?.message || 'Não consegui desfazer agora.'); }
+    finally { setTrabalhando(false); }
+  }
   async function pular(i: ItemConta) {
     setTrabalhando(true);
     try { await onAcaoFixa({ linha: linhaDe(i) as never, acao: 'pular' }); setPulando(null); await recarregarAqui(); }
@@ -334,6 +343,13 @@ export default function ContasDoMes({
                   <span className="text-sm font-bold tabular-nums" style={{ color: i.tipo === 'receber' ? VERDE : 'hsl(var(--foreground))' }}>
                     {i.estimado ? '≈ ' : ''}{fmt(i.valor)}
                   </span>
+                  {i.status === 'paga' && i.semLancamento && (
+                    <button type="button" onClick={() => desfazerPaga(i)} disabled={trabalhando}
+                      aria-label={`Desfazer: ${i.descricao} volta a ficar a pagar`}
+                      className="h-8 px-2.5 rounded-lg text-[11.5px] font-semibold text-muted-foreground hover:bg-muted disabled:opacity-60">
+                      Desfazer
+                    </button>
+                  )}
                   {podePagar && (
                     <div className="flex items-center gap-1">
                       {i.origem === 'fixa' && (
@@ -366,7 +382,7 @@ export default function ContasDoMes({
 
       {/* ── Folhas e modais (portal: a página tem cards com backdrop-blur) ── */}
       {pagando && (
-        <FolhaPaguei item={pagando} hoje={hoje} contas={contasPagamento} trabalhando={trabalhando}
+        <FolhaPaguei item={pagando} hoje={hoje} contas={contasPagamento} bancos={carteirasBanco} trabalhando={trabalhando}
           onFechar={() => setPagando(null)}
           onConfirmar={(d) => quitarFixa(pagando, { data: d.data, valor: d.valor, conta: d.conta })} />
       )}
@@ -456,8 +472,8 @@ function Folha({ titulo, onFechar, children }: { titulo: string; onFechar: () =>
 }
 
 // "Paguei" de conta fixa: dia, valor e de qual conta saiu (ou de nenhuma).
-function FolhaPaguei({ item, hoje, contas, trabalhando, onFechar, onConfirmar }: {
-  item: ItemConta; hoje: string; contas: { id: string; nome: string }[]; trabalhando: boolean;
+function FolhaPaguei({ item, hoje, contas, bancos = [], trabalhando, onFechar, onConfirmar }: {
+  item: ItemConta; hoje: string; contas: { id: string; nome: string }[]; bancos?: string[]; trabalhando: boolean;
   onFechar: () => void; onConfirmar: (d: { data: string; valor: number; conta: string | null | undefined }) => void;
 }) {
   const fmt = useDinheiro();
@@ -488,6 +504,11 @@ function FolhaPaguei({ item, hoje, contas, trabalhando, onFechar, onConfirmar }:
           <option value="">Nenhuma conta (só registrar)</option>
         </select>
       </label>
+      {conta !== '' && bancos.includes(conta) && (
+        <p className="mt-2 text-xs text-muted-foreground leading-relaxed">
+          {conta} está conectada ao seu banco: a Sora só marca este mês como {receber ? 'recebido' : 'pago'}. O lançamento chega sozinho pelo Open Finance.
+        </p>
+      )}
       {data > hoje && <p className="mt-2 text-xs text-red-600">O dia não pode ser no futuro.</p>}
       <div className="mt-4 flex justify-end gap-2">
         <button type="button" onClick={onFechar} className="h-11 px-4 rounded-xl text-sm font-semibold text-foreground hover:bg-muted">Cancelar</button>

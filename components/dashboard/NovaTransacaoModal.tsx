@@ -167,10 +167,12 @@ export default function NovaTransacaoModal({ phone, wallets: walletsTodas, onClo
     return () => { cancelado = true; };
   }, [phone]);
 
-  // Default da carteira: primeira conta não-crédito (em receita não faz sentido cartão)
+  // Default da carteira: primeira conta não-crédito (em receita não faz sentido cartão).
+  // Conta MANUAL primeiro: na conectada o lançamento à mão é recusado (23/12/2026).
   useEffect(() => {
     if (walletId) return;
-    const padrao = wallets.find(w => w.tipo !== 'Crédito') || wallets[0];
+    const padrao = wallets.find(w => w.tipo !== 'Crédito' && !w.of_conta_id)
+      || wallets.find(w => w.tipo !== 'Crédito') || wallets[0];
     if (padrao) setWalletId(padrao.id);
   }, [wallets, walletId]);
 
@@ -249,6 +251,11 @@ export default function NovaTransacaoModal({ phone, wallets: walletsTodas, onClo
     : null), [recorrente, parcelado, estorno, recsExistentes, tipo, valor, moedaConta, descricao, categoria]);
   // "Sem cartão" = parcelei com alguém (vira parcelamento em Dívidas). Só p/ despesa.
   const semCartao   = walletId === SEM_CARTAO && tipo === 'Gasto';
+  // ⚠️ CONTA CONECTADA AO OPEN FINANCE (pedido do dono, 23/12/2026): o banco
+  // traz o lançamento, e gravar um à mão era a duplicata. Espelha o 409
+  // 'conta_conectada' do backend: recusa o que nasce PAGO e o parcelado no
+  // cartão; data futura (previsão pendente) e conta fixa futura passam.
+  const bloqueiaConectada = !!walletSel?.of_conta_id && !semCartao && (parcelado || !ehFuturo);
   // Só com 2+ contas (fora cartão): com uma só, "Transferir" é um caminho que
   // não leva a lugar nenhum. Escolher a categoria "Transferências" (receita)
   // também conta como sinal.
@@ -324,6 +331,7 @@ export default function NovaTransacaoModal({ phone, wallets: walletsTodas, onClo
 
   async function handleSalvar() {
     setErro('');
+    if (bloqueiaConectada) return;
     if (!valor || valor === '0') { setErro(parcelado ? 'Informe o valor de cada parcela.' : 'Informe o valor.'); return; }
     // Parcelamento sem cartão vira Dívida — categoria não se aplica.
     // Estorno tem categoria fixa ('Reembolso'); parcelamento sem cartão vira Dívida.
@@ -572,7 +580,17 @@ export default function NovaTransacaoModal({ phone, wallets: walletsTodas, onClo
                 pelo sync — sem este aviso o cliente concluía "não sincroniza" e
                 ainda ficava com a duplicata (relato de set/2026). Aviso, não
                 bloqueio: às vezes lançar antes do banco é justamente o que se quer. */}
-            {walletSel?.of_conta_id && (
+            {bloqueiaConectada && walletSel && (
+              <div role="note" className="mt-2 rounded-xl p-3 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/60 flex items-start gap-2.5">
+                <Landmark size={14} className="text-amber-600 dark:text-amber-400 flex-shrink-0 mt-0.5" aria-hidden />
+                <p className="text-[11px] text-amber-900 dark:text-amber-200 leading-relaxed">
+                  <strong>{walletSel.nome}</strong> está conectada ao seu banco: {parcelado ? 'a compra e as parcelas chegam' : 'esse lançamento chega'} sozinho pelo Open Finance.
+                  {' '}Se foi em dinheiro ou em outra conta, escolha uma conta manual acima.
+                  {recorrente && !ehFuturo && !parcelado && <> Pra deixar como conta fixa desta conta, ponha a data do próximo vencimento.</>}
+                </p>
+              </div>
+            )}
+            {walletSel?.of_conta_id && !bloqueiaConectada && (
               <div role="note" className="mt-2 rounded-xl p-3 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/60 flex items-start gap-2.5">
                 <Landmark size={14} className="text-emerald-600 dark:text-emerald-400 flex-shrink-0 mt-0.5" aria-hidden />
                 <p className="text-[11px] text-emerald-800 dark:text-emerald-300 leading-relaxed">
@@ -975,7 +993,7 @@ export default function NovaTransacaoModal({ phone, wallets: walletsTodas, onClo
         <div className="shrink-0 px-5 py-4 border-t border-border bg-muted/20">
           <button
             onClick={handleSalvar}
-            disabled={loading || !valor || valor === '0'}
+            disabled={loading || !valor || valor === '0' || bloqueiaConectada}
             className="btn btn-primary w-full"
             style={{ padding: '12px 16px', fontSize: '15px' }}
           >

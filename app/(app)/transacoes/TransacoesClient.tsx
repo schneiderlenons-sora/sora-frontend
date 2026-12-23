@@ -14,7 +14,7 @@ import DividirCompraModal from '@/components/divisao/DividirCompraModal';
 import type { ItemDividido, PessoaDividida } from '@/lib/divisao';
 import { motivoNaoDivide, chavePessoa } from '@/lib/divisao';
 import {
-  ConciliarSugestoes, ConciliarSheet, ConciliarLoteSheet, SeloConciliar,
+  ConciliarSheet, ConciliarLoteSheet, SeloConciliar,
   type ParConciliavel, idPar, lerDispensados, dispensarPar,
 } from '@/components/transacoes/ConciliarBanco';
 import PagamentoFaturaSugestoes, {
@@ -1317,9 +1317,11 @@ export default function TransacoesClient({ phoneInicial, initialData }: { phoneI
         {/* Contas fixas são do MÊS — na visão por fatura não têm a que se referir. */}
         {!porFatura && <GastosFixosSection phone={phone} wallets={wallets} mesRef={mesRef} />}
 
-        {/* Previsto manual cuja cobrança IGUAL já chegou do banco. Só existe
-            quando há par — sem par, não ocupa espaço nenhum. */}
-        <ConciliarSugestoes pares={paresConciliar} onAbrir={setParAberto} onJuntarTodas={() => setLoteAberto(true)} />
+        {/* ⚠️ O CARD "Já chegou do banco" SAIU (pedido do dono, 23/12/2026):
+            poluía a aba e a causa acabou — em conta conectada o "Paguei" não
+            cria lançamento (migration 241) e o lançamento à mão é recusado.
+            O par antigo que sobrar ainda se junta pelo selo da própria linha
+            (`SeloConciliar`, abaixo), sem card. */}
 
         {/* Saída de conta no valor exato de uma fatura fechada em aberto:
             provável pagamento que nunca chegou pelo cartão. Só aparece com par. */}

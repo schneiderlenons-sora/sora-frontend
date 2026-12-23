@@ -76,7 +76,7 @@ type ModoLancamento = ModoLancamentoFixo;
 // Esta seção e a aba Previstos oferecem a MESMA escolha; com duas listas, um
 // ajuste numa delas faria a mesma opção ter nomes diferentes conforme a tela
 // de onde foi aberta — e ninguém reporta isso, só sente.
-import { MODOS } from '@/components/previstos/FormRecorrencia';
+import { MODOS, modosOferecidos, AJUDA_CONTA_CONECTADA } from '@/components/previstos/FormRecorrencia';
 import SeletorPagamento from '@/components/previstos/SeletorPagamento';
 import { useConferirCobranca } from '@/components/previstos/ConferirCobranca';
 import { podeDarBaixa, baixaPrecisaVincular } from '@/lib/baixa-previsto';
@@ -862,11 +862,8 @@ export default function GastosFixosSection({ phone, wallets, mesRef: mesRefProp 
           recorrenciaId={vinculando.id}
           onEscolher={async (txId) => { await anteciparOcorrencia(vinculando, txId); }}
           // Sem lançamento: registra na conta da conta fixa (`conta` undefined).
-          // Em conta do banco nada é descontado (o saldo vem de lá), e o quadro
-          // "Já chegou do banco" junta com a cobrança quando ela chegar — por
-          // isso NÃO é `sem_conta`, que tiraria a linha da conta e impediria isso.
-          // Só em conta do banco: em conta manual a baixa DESCONTARIA do saldo, e o
-          // caminho de lá é o "Já paguei" com o "Saiu de".
+          // Em conta do banco (241) isso só marca o mês como pago, sem criar
+          // linha. Desde 23/12/2026 este seletor não abre mais (baixaPrecisaVincular).
           onSemLancamento={precisaVincular(vinculando) ? () => anteciparOcorrencia(vinculando) : undefined}
           conta={vinculando.carteira}
           onFechar={() => setVinculando(null)}
@@ -1356,6 +1353,8 @@ function Linha({
   const contaBaixaEhBanco = (contasDaBaixa || []).some((c) => c.nome === contaBaixa && c.banco);
   const modo = item.modo_lancamento || 'lancar';
   const modoInfo = MODOS.find((m) => m.id === modo) || MODOS[0];
+  // Conta conectada (23/12/2026): sem escolha de modo, é só lembrete.
+  const itemConectado = !!item.carteira && (contasDaBaixa || []).some((c) => c.nome === item.carteira && c.banco);
   const querLembrete = item.lembrete !== false;
   const fmt = useFmt(fmtCru);
   const temaCategoria = useTemaCategoria();
@@ -1635,7 +1634,7 @@ function Linha({
                 {!contaBaixa
                   ? `Fica registrada como ${ehGasto ? 'paga' : 'recebida'} neste mês, sem mexer no saldo de nenhuma conta.`
                   : contaBaixaEhBanco
-                    ? 'O saldo dessa conta vem do banco, então nada é descontado aqui.'
+                    ? `A Sora só marca este mês como ${ehGasto ? 'pago' : 'recebido'}: o lançamento chega sozinho pelo banco.`
                     : `${ehGasto ? 'Sai do' : 'Entra no'} saldo de ${contaBaixa} agora.`}
                 {' '}Não é lançada de novo no dia {item.dia_vencimento}.
               </p>
@@ -1749,11 +1748,16 @@ function Linha({
         {aberto && (
           <div className="pb-3 pt-0.5 space-y-2.5 animate-fade-in">
             <div>
+              {itemConectado ? (
+                <p className="text-[11px] text-muted-foreground leading-relaxed">
+                  {AJUDA_CONTA_CONECTADA(String(item.carteira), item.tipo === 'Recebimento')}
+                </p>
+              ) : (<>
               <p className="text-[10px] uppercase tracking-wider font-semibold text-muted-foreground mb-1.5">
                 No dia {item.dia_vencimento}, a Sora deve:
               </p>
               <div className="flex flex-wrap gap-1.5">
-                {MODOS.map((m) => (
+                {modosOferecidos(modo).map((m) => (
                   <button
                     key={m.id}
                     type="button"
@@ -1770,6 +1774,7 @@ function Linha({
                 ))}
               </div>
               <p className="text-[11px] text-muted-foreground mt-1.5 leading-relaxed">{modoInfo.ajuda}</p>
+              </>)}
             </div>
 
             <button

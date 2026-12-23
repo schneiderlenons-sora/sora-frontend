@@ -56,7 +56,19 @@ export function podeDarBaixa(
  * Open Finance — criar ali seria a duplicata que a baixa existe pra evitar, e
  * é por isso que esses modos não podiam simplesmente ganhar o botão antigo.
  */
-export function baixaPrecisaVincular(i: ContaFixa, ctx: { contaDoBanco?: boolean } = {}): boolean {
+// ⚠️ DESDE 23/12/2026 (migration 241, pedido do dono) A RESPOSTA É SEMPRE NÃO.
+// Em conta conectada o "Paguei" não cria lançamento: o servidor só marca o mês
+// como pago (`previsao_ajustes.status = 'pago'`) e quem registra o gasto é o
+// banco. Sem duplicata possível, obrigar a escolher a cobrança só atrapalhava
+// (era a tela "Foi este pagamento?" + o card "Já chegou do banco").
+// A função fica pra não quebrar quem a chama; os argumentos são ignorados.
+export function baixaPrecisaVincular(...args: [ContaFixa, { contaDoBanco?: boolean }?]): boolean {
+  void args;
+  return false;
+}
+
+/** A regra antiga, até 22/12/2026. Mantida só como registro no eval. */
+export function baixaPrecisaVincularAte2212(i: ContaFixa, ctx: { contaDoBanco?: boolean } = {}): boolean {
   // ⚠️ SÓ EM CONTA DO BANCO (nov/2026). A regra nasceu pra quem tem Open
   // Finance: lá a cobrança CHEGA pelo extrato e criar outra seria duplicata.
   // Sem banco conectado nada chega sozinho — antes do vencimento o lançamento

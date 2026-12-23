@@ -274,7 +274,7 @@ export default function SeletorPagamento({
             <p className="text-[11px] text-muted-foreground leading-relaxed">
               Use só se o lançamento não está na lista acima, senão o valor conta duas vezes.
               Fica {tipo === 'Recebimento' ? 'registrado' : 'registrada'} {conta ? <>em <b className="text-foreground">{conta}</b></> : 'na conta da conta fixa'} sem mexer no saldo, que vem do banco.
-              Quando chegar pelo extrato, aparece em “Já chegou do banco”, na aba Transações, para você juntar os dois.
+              O lançamento chega sozinho pelo extrato do banco.
             </p>
           </div>
         )}

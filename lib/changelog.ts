@@ -334,4 +334,10 @@ export const CHANGELOG: NovidadeEntry[] = [
     titulo: 'Sua agenda também no Outlook',
     descricao: 'Usa o Outlook no trabalho ou no pessoal? Na aba Agenda, toque em "Conectar Outlook". A Sora cria um calendário "Sora" na sua conta Microsoft e manda para ele os compromissos, as consultas, as tarefas com data e os aniversários, e o Outlook também te avisa. Para mudar um evento, mude na Sora.',
   },
+  {
+    versao: '1.54',
+    data: '2026-12-23',
+    titulo: 'Conta conectada ao banco sem gasto em dobro',
+    descricao: 'Nas contas conectadas pelo Open Finance, quem lança é o banco. Ao marcar uma conta fixa como paga, a Sora só marca o mês, sem criar outro gasto, e no dia do vencimento ela te lembra. Gasto feito em dinheiro ou em outra conta continua sendo anotado normalmente, pelo painel ou pelo WhatsApp.',
+  },
 ];

@@ -60,6 +60,8 @@ export type ItemConta = {
   dividaId?: string | null;
   semanal?: boolean;
   adiada?: boolean;
+  /** Conta fixa paga em conta conectada: só o mês marcado, sem transação. */
+  semLancamento?: boolean;
 };
 
 export type RecorrenciaConta = ItemRecorrente & { id?: string; carteira?: string | null; modo_lancamento?: string | null };
@@ -70,6 +72,8 @@ export type DividaConta = ItemParcelado & {
 export type QuitacaoConta = {
   recorrenciaId: string; competencia: string;
   transacaoId?: string | null; data?: string | null; valor?: number | null; pago?: boolean | null;
+  /** Paga em conta conectada, sem lançamento (migration 241): desfazer = apagar o ajuste. */
+  semLancamento?: boolean | null;
 };
 export type TransacaoConta = TransacaoExtrato & {
   categoria?: string | null; ignorar_em?: string | null;
@@ -210,6 +214,7 @@ export function montarContasDoMes(p: {
       data, status: 'paga',
       carteira: r.carteira ?? null,
       recorrenciaId: q.recorrenciaId, competencia: q.competencia, transacaoId: q.transacaoId ?? null,
+      ...(q.semLancamento ? { semLancamento: true } : {}),
     });
   }
   // Parcela de dívida paga no mês (a data do último pagamento).

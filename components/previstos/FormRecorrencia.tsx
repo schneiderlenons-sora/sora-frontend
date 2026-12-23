@@ -117,6 +117,20 @@ export const MODOS: { id: ModoLancamentoFixo; label: string; ajuda: string }[] =
     ajuda: 'Não cria lançamento nenhum e não mexe no saldo. A conta aparece no Extrato e você marca como paga quando pagar.' },
 ];
 
+/**
+ * As opções que a tela OFERECE (pedido do dono, 23/12/2026). "Espero o banco"
+ * saiu: em conta conectada a conta fixa agora é sempre "Só me lembre" (o cron
+ * força, ver services/contaConectada.js) e em conta manual nenhum banco traz a
+ * cobrança. Só aparece pra quem já a tem gravada, pra não trocar o modo calado.
+ */
+export function modosOferecidos(atual?: string | null) {
+  return MODOS.filter((m) => m.id !== 'prever' || atual === 'prever');
+}
+
+/** Texto de conta conectada: no dia, só lembrete; o lançamento vem do banco. */
+export const AJUDA_CONTA_CONECTADA = (conta: string, receita = false) =>
+  `${conta} está conectada ao seu banco: a ${receita ? 'entrada' : 'cobrança'} chega sozinha pelo Open Finance. No dia a Sora só te lembra, e você marca como ${receita ? 'recebida' : 'paga'} sem lançar nada.`;
+
 export type Tipo = 'Gasto' | 'Recebimento';
 
 export type RecorrenciaForm = {
@@ -366,6 +380,9 @@ export default function FormRecorrencia({
   //    quis dizer kr 20.000 (≈ R$ 11.000) — o campo dizia "R$" fixo e não havia
   //    como escolher outra moeda. Quem converte é o backend; aqui só rotulamos.
   const contaSel   = useMemo(() => opcoesContas.find((c) => c.nome === carteira), [opcoesContas, carteira]);
+  // Conta conectada ao Open Finance: a conta fixa é só lembrete (ver o aviso no form).
+  const contaConectada = !!(contaSel as { of_conta_id?: string | null } | undefined)?.of_conta_id;
+  const modoEfetivo: ModoLancamentoFixo = contaConectada ? 'nao_lancar' : modo;
   //
   // ⚠️ "Estrangeira" é relativo à moeda BASE do grupo (migration 168), e conta
   //    que não está na lista (o 'Dinheiro' que ainda vai nascer) está na base.
@@ -536,7 +553,7 @@ export default function FormRecorrencia({
       valor:          temValor ? valorNum : 0,
       dia_vencimento: diaLimpo,
       carteira:       carteira || 'Dinheiro',
-      modo_lancamento: modo,
+      modo_lancamento: modoEfetivo,
       categoria:      categoria || undefined,
       frequencia,
       dia_semana:     frequencia === 'semanal' ? diaSemana : null,
@@ -964,27 +981,23 @@ export default function FormRecorrencia({
               </p>
             </div>
           ) : (<>
-          <Pills
-            label="O que faço no dia"
-            valor={modo}
-            opcoes={MODOS}
-            onChange={marcar(setModo)}
-            colunas={3}
-          />
-
-          {/* ⚠️ Conta do BANCO + "Desconta sozinho": o cron trata como "Espero
-              o banco" (lançar pago aqui duplicava com a cobrança do banco — 11
-              contas fixas medidas, 13 linhas em dobro em 60 dias — e mexia no
-              saldo, que numa conta conectada vem só do banco). A tela diz isso,
-              pra o que ela mostra bater com o que acontece. */}
-          {modo === 'lancar' && !!(contaSel as { of_conta_id?: string | null } | undefined)?.of_conta_id && (
+          {/* ⚠️ CONTA CONECTADA (23/12/2026): sem escolha de modo. O banco traz
+              a cobrança, então no dia é só lembrete (o cron força 'nao_lancar'
+              e o "Paguei" só marca o mês, migration 241). Lançar aqui era a
+              duplicata que o card "Já chegou do banco" vivia juntando. */}
+          {contaConectada ? (
             <p role="note" className="flex items-start gap-2 rounded-xl px-3 py-2.5 text-xs leading-relaxed text-foreground/85 bg-muted/60">
               <CircleDashed size={14} className="mt-0.5 flex-shrink-0" style={{ color: BRAND }} aria-hidden="true" />
-              <span>
-                <strong className="font-semibold">{carteira}</strong> é conectada ao banco: o saldo e a cobrança vêm de lá.
-                Nesta conta a Sora prevê no dia e o banco confirma quando cobrar — sem contar duas vezes.
-              </span>
+              <span>{AJUDA_CONTA_CONECTADA(carteira, tipo === 'Recebimento')}</span>
             </p>
+          ) : (
+            <Pills
+              label="O que faço no dia"
+              valor={modo}
+              opcoes={modosOferecidos(editItem?.modo_lancamento)}
+              onChange={marcar(setModo)}
+              colunas={modosOferecidos(editItem?.modo_lancamento).length}
+            />
           )}
 
           {/* ── DIVIDIR COM ALGUÉM (migration 212) ───────────────────────── */}
@@ -1019,7 +1032,7 @@ export default function FormRecorrencia({
               </span>
             </p>
             <p className="flex items-start gap-2 mt-2 text-muted-foreground">
-              {modo === 'nao_lancar'
+              {modoEfetivo === 'nao_lancar'
                 ? <><CircleDashed size={14} className="mt-0.5 flex-shrink-0" />Não lanço nada — entra só na soma dos seus custos fixos.</>
                 : valorVariavel
                   ? <><CircleDashed size={14} className="mt-0.5 flex-shrink-0 text-amber-600" />Você confirma o valor real quando eu avisar — nada é debitado antes disso.</>
@@ -1027,7 +1040,7 @@ export default function FormRecorrencia({
                     ? <><CircleDashed size={14} className="mt-0.5 flex-shrink-0 text-amber-600" />Crio como previsto e deixo a cobrança do seu banco confirmar — assim o gasto não conta duas vezes.</>
                     : <><Repeat size={14} className="mt-0.5 flex-shrink-0" style={{ color: BRAND }} />{temValor ? <>Lanço automático de {fmt(valorNum)} em {carteira}.</> : <>Lanço automático em {carteira} assim que você puser o valor.</>}</>}
             </p>
-            {!editando && primeiroAuto && modo !== 'nao_lancar' && !valorVariavel && (
+            {!editando && primeiroAuto && modoEfetivo !== 'nao_lancar' && !valorVariavel && (
               <p className="flex items-start gap-2 mt-2 text-muted-foreground">
                 <CalendarDays size={14} className="mt-0.5 flex-shrink-0" />
                 <span>
