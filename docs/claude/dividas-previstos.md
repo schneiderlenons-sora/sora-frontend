@@ -847,13 +847,13 @@ Quinzenal e Personalizada gravam o MESMO: `frequencia = 'dias'` + `intervalo_dia
 
 Relato do dono: conta mensal criada depois do vencimento (YouCine em 23/12, dia
 22) aparecia em Transações como "venceu", sem "Marcar pago" e com "Pular
-mês". O início é o dia da criação (), então a 1ª vez é no
-mês seguinte — o cron, Previstos e os totais () já sabiam;
-só a LINHA do card não. Medido: 86 mensais ativas criadas em dez nesse caso.
+mês". O início é o dia da criação (`services/recorrencias.js`), então a 1ª
+vez é no mês seguinte — o cron, Previstos e os totais (`ocorrenciasNoMes`) já
+sabiam; só a LINHA do card não. Medido: 86 mensais ativas criadas em dez nesse caso.
 
 - Decisão do dono: a conta começa no mês que vem (nenhum cálculo mudou).
--  em  (eval: 2.400
-  combinações batem com ): a linha mostra
+- `foraDoMes(r, ym)` em `lib/frequencia-recorrencia.ts` (eval: 2.400
+  combinações batem com `ocorrenciasNoMes === 0`): a linha mostra
   "começa em dd/mm" / "próxima em dd/mm" (anual de outro mês) / "encerrada",
   sem "venceu" e sem "Pular mês".
 
