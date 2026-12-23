@@ -1,20 +1,18 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { Check, Clock, CalendarClock, SkipForward, TriangleAlert, Wallet, Plus, Undo2, CreditCard, Link2, History, Pencil } from 'lucide-react';
+import { Check, Clock, CalendarClock, SkipForward, TriangleAlert, Wallet, Plus, Undo2, CreditCard, History, Pencil } from 'lucide-react';
 import { montarExtrato, type Extrato, type LinhaExtrato } from '@/lib/extrato-futuro';
 import { valorNoPrevisto } from '@/lib/parte-na-fatura';
 import { totalPendente, type Pendencia } from '@/lib/previstos-atrasados';
-import SeletorPagamento from '@/components/previstos/SeletorPagamento';
 
 /** Os status que a LINHA do extrato sabe informar por si — nenhum campo novo. */
-type StatusFiltro = 'todos' | 'aberto' | 'pagos' | 'adiados' | 'conciliar';
+type StatusFiltro = 'todos' | 'aberto' | 'pagos' | 'adiados';
 const FILTROS_STATUS: { id: StatusFiltro; rotulo: string }[] = [
   { id: 'todos', rotulo: 'Tudo' },
   { id: 'aberto', rotulo: 'Em aberto' },
   { id: 'pagos', rotulo: 'Pagos' },
   { id: 'adiados', rotulo: 'Adiados' },
-  { id: 'conciliar', rotulo: 'A conciliar' },
 ];
 import { hojeSP } from '@/lib/ciclo-fatura';
 import { useDinheiro, useSimboloMoeda } from '@/lib/moeda-base';
@@ -118,16 +116,6 @@ export type AcaoOcorrencia = {
   conta?: string | null;
 };
 
-export type Sugestao = {
-  recorrencia_id: string;
-  competencia: string;
-  transacao_id: string;
-  data: string;
-  valor: number;
-  automatico: boolean;
-  motivo?: string;
-};
-
 const PERIODOS = [
   { id: 'mes', rotulo: 'Este mês' },
   { id: '30d', rotulo: '30 dias' },
@@ -137,10 +125,10 @@ const PERIODOS = [
 ];
 
 export default function ExtratoFuturo({
-  dados, carteiras, carteirasBanco, carteiraAtiva, onCarteira, onAcao, ocupado, sugestoes, onNovoPrevisto,
+  dados, carteiras, carteirasBanco, carteiraAtiva, onCarteira, onAcao, ocupado, onNovoPrevisto,
   baixaAutomatica, onBaixaAutomatica, abrirNovo,
   periodo, ate, onPeriodo, contasPagamento, onContaFatura, onContaDivida, erroContaFatura,
-  pendencias, onConciliar, onPularPendencia, phone,
+  pendencias, onPagarPendencia, onPularPendencia,
 }: {
   dados: Parameters<typeof montarExtrato>[0];
   carteiras: string[];
@@ -152,7 +140,6 @@ export default function ExtratoFuturo({
   onCarteira: (c: string | null) => void;
   onAcao: (a: AcaoOcorrencia) => void;
   ocupado?: string | null;
-  sugestoes?: Sugestao[];
   onNovoPrevisto?: (p: {
     descricao: string; valor: number; data: string;
     tipo: 'Gasto' | 'Recebimento'; carteira: string | null;
@@ -164,11 +151,9 @@ export default function ExtratoFuturo({
   onBaixaAutomatica?: (v: boolean) => void;
   /** Contas fixas de meses ANTERIORES que ficaram em aberto. */
   pendencias?: Pendencia[];
-  /** Amarra um lançamento existente à previsão daquele mês. */
-  onConciliar?: (p: Pendencia, transacaoId: string) => void | Promise<void>;
+  /** "Já paguei" de uma conta de mês anterior (mesma baixa do "Paguei"). */
+  onPagarPendencia?: (p: Pendencia) => void | Promise<void>;
   onPularPendencia?: (p: Pendencia) => void | Promise<void>;
-  /** Só pro seletor de pagamento buscar os lançamentos do mês. */
-  phone?: string;
   /** Período: '30d' | '60d' | '90d' | '6m' | 'mes' ou uma data 'YYYY-MM-DD'. */
   periodo?: string;
   /** Último dia do período, já resolvido — valor do campo "Até". */
@@ -214,20 +199,10 @@ export default function ExtratoFuturo({
   // Conta conectada ao banco? Decide se o campo de VALOR aparece.
   const doBanco = useMemo(() => new Set(carteirasBanco || []), [carteirasBanco]);
 
-  // Sugestões indexadas por ocorrência — o casamento em si é feito no BACKEND
-  // (`services/casarPrevisao.js`), fonte única que a baixa automática também
-  // usa. A tela só desenha o resultado.
-  const sugestaoDe = useMemo(() => {
-    const m = new Map<string, Sugestao>();
-    for (const s of sugestoes || []) m.set(s.recorrencia_id + ':' + s.competencia, s);
-    return m;
-  }, [sugestoes]);
 
   const pior = extrato.pior;
   const apertado = pior && pior.saldo < 0;
 
-  // Qual pendência está escolhendo o lançamento que a pagou.
-  const [conciliando, setConciliando] = useState<Pendencia | null>(null);
   const totaisPendentes = useMemo(() => totalPendente(pendencias || []), [pendencias]);
 
   // ── FILTRO POR STATUS ────────────────────────────────────────────────────
@@ -242,18 +217,15 @@ export default function ExtratoFuturo({
   const diasFiltrados = useMemo(() => {
     if (status === 'todos') return extrato.dias;
     const passa = (l: LinhaExtrato) => {
-      const temSugestao = !!(l.recorrenciaId && l.competencia
-        && sugestaoDe.get(l.recorrenciaId + ':' + l.competencia));
       if (status === 'pagos')    return l.estado === 'realizado' || !!l.jaNoSaldo;
       if (status === 'aberto')   return l.estado === 'previsto' && !l.jaNoSaldo;
       if (status === 'adiados')  return !!l.adiada;
-      if (status === 'conciliar') return temSugestao;
       return true;
     };
     return extrato.dias
       .map((d) => ({ ...d, linhas: d.linhas.filter(passa) }))
       .filter((d) => d.linhas.length > 0);
-  }, [extrato.dias, status, sugestaoDe]);
+  }, [extrato.dias, status]);
 
   // ⚠️ O SALDO NÃO É RECALCULADO PELO FILTRO. Ele vem do extrato inteiro: um
   // "saldo" que ignora metade das linhas não seria saldo de nada. O filtro
@@ -502,11 +474,11 @@ export default function ExtratoFuturo({
                       </p>
                     </div>
                     <div className="flex items-center gap-1.5 flex-shrink-0">
-                      {onConciliar && phone && (
-                        <button type="button" onClick={() => setConciliando(p)} disabled={ocupadaAgora}
+                      {onPagarPendencia && (
+                        <button type="button" onClick={() => onPagarPendencia(p)} disabled={ocupadaAgora}
                           className="h-9 px-3 rounded-lg text-xs font-bold text-white inline-flex items-center gap-1.5 disabled:opacity-50"
                           style={{ background: BRAND }}>
-                          <Link2 size={13} /> Já paguei
+                          <Check size={13} /> Já paguei
                         </button>
                       )}
                       {onPularPendencia && (
@@ -585,8 +557,6 @@ export default function ExtratoFuturo({
               // Era a linha que saía "Sem conta" sem nenhuma porta pra mudar isso.
               const ehDivida = l.origem === 'divida' && !!l.dividaId && !!onContaDivida;
               const podeAgir = !!l.recorrenciaId || ehFatura || ehDivida;
-              const sug = previsto && l.recorrenciaId && l.competencia
-                ? sugestaoDe.get(l.recorrenciaId + ':' + l.competencia) : undefined;
               return (
                 <div key={id} className={j > 0 ? 'border-t border-border/30' : ''}>
                   <button
@@ -629,37 +599,6 @@ export default function ExtratoFuturo({
                     </span>
                   </button>
 
-                  {/* ── O banco já confirmou esta cobrança ──────────────────
-                      ⚠️ Aparece SEM a pessoa ter configurado nada. A chave de
-                      baixa automática decide se a Sora quita sozinha; a
-                      SUGESTÃO é o padrão e não precisa de opt-in — ela só
-                      mostra o que o banco já disse, e a baixa continua sendo
-                      um toque consciente. */}
-                  {sug && aberta !== id && (
-                    <button
-                      type="button"
-                      onClick={() => { onAcao({ linha: l, acao: 'quitar', data: sug.data, valor: sug.valor, transacaoBanco: sug.transacao_id }); }}
-                      disabled={ocupado === l.recorrenciaId}
-                      className="w-full flex items-center gap-2 px-3 py-2 border-t border-border/30
-                                 bg-emerald-500/10 text-left min-h-[44px] active:scale-[0.99] transition-transform
-                                 disabled:opacity-50"
-                    >
-                      <Check size={14} className="flex-shrink-0 text-emerald-600 dark:text-emerald-400" />
-                      <span className="flex-1 min-w-0 text-[11.5px] leading-tight">
-                        <span className="font-semibold text-emerald-700 dark:text-emerald-300">
-                          O banco confirmou esta cobrança em {diaMes(sug.data)}
-                        </span>
-                        {sug.motivo && (
-                          <span className="block text-muted-foreground">
-                            Confira antes: {sug.motivo}.
-                          </span>
-                        )}
-                      </span>
-                      <span className="flex-shrink-0 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
-                        {ocupado === l.recorrenciaId ? '...' : 'Dar baixa'}
-                      </span>
-                    </button>
-                  )}
 
                   {/* Painel de ação — inline, logo abaixo da linha tocada.
                       ⚠️ Inline e não modal de propósito: os cards usam
@@ -1073,22 +1012,6 @@ export default function ExtratoFuturo({
           ⚠️ O "Pular" não tinha volta: a conta sumia do extrato e nenhuma tela
           desfazia (relato: "minha conta fixa não aparece na previsão" — tinha
           sido pulada com um toque). Fora do saldo, mas visível, com volta. */}
-      {/* "Qual lançamento pagou esta previsão?" — o mesmo seletor do card de
-          contas fixas, agora também aqui. ⚠️ A COMPETÊNCIA É A DA PENDÊNCIA,
-          não a de hoje: é isso que amarra um pagamento de outubro à previsão
-          de setembro, que é o pedido literal do cliente. */}
-      {conciliando && phone && onConciliar && (
-        <SeletorPagamento
-          phone={phone}
-          titulo={conciliando.descricao}
-          valorPrevisto={conciliando.valor}
-          tipo={conciliando.tipo}
-          competencia={conciliando.competencia}
-          recorrenciaId={conciliando.recorrenciaId}
-          onEscolher={(txId) => { const p = conciliando; setConciliando(null); onConciliar(p, txId); }}
-          onFechar={() => setConciliando(null)}
-        />
-      )}
 
       {extrato.puladas.length > 0 && (
         <div className="rounded-2xl border border-border/40 overflow-hidden"

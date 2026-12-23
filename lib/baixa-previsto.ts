@@ -48,31 +48,6 @@ export function podeDarBaixa(
   return true;
 }
 
-/**
- * Nesta conta a baixa AMARRA um lançamento que já existe, em vez de criar um?
- *
- * ⚠️ É o que separa "a Sora lança" de "o banco lança". Em `lancar` a Sora é a
- * fonte e criar está certo. Em `prever`/`nao_lancar` a cobrança chega pelo
- * Open Finance — criar ali seria a duplicata que a baixa existe pra evitar, e
- * é por isso que esses modos não podiam simplesmente ganhar o botão antigo.
- */
-// ⚠️ DESDE 23/12/2026 (migration 241, pedido do dono) A RESPOSTA É SEMPRE NÃO.
-// Em conta conectada o "Paguei" não cria lançamento: o servidor só marca o mês
-// como pago (`previsao_ajustes.status = 'pago'`) e quem registra o gasto é o
-// banco. Sem duplicata possível, obrigar a escolher a cobrança só atrapalhava
-// (era a tela "Foi este pagamento?" + o card "Já chegou do banco").
-// A função fica pra não quebrar quem a chama; os argumentos são ignorados.
-export function baixaPrecisaVincular(...args: [ContaFixa, { contaDoBanco?: boolean }?]): boolean {
-  void args;
-  return false;
-}
-
-/** A regra antiga, até 22/12/2026. Mantida só como registro no eval. */
-export function baixaPrecisaVincularAte2212(i: ContaFixa, ctx: { contaDoBanco?: boolean } = {}): boolean {
-  // ⚠️ SÓ EM CONTA DO BANCO (nov/2026). A regra nasceu pra quem tem Open
-  // Finance: lá a cobrança CHEGA pelo extrato e criar outra seria duplicata.
-  // Sem banco conectado nada chega sozinho — antes do vencimento o lançamento
-  // nem existe, e obrigar a escolher um deixava a pessoa sem saída. Medido:
-  // 36 contas fixas em 11 clientes sem Open Finance estavam presas nisso.
-  return (i.modo_lancamento || 'lancar') !== 'lancar' && !!ctx.contaDoBanco;
-}
+// "Nesta conta a baixa AMARRA um lançamento existente?" (`baixaPrecisaVincular`)
+// SAIU em 23/12/2026: em conta conectada o "Paguei" só marca o mês (migration
+// 241), então nunca é preciso escolher a cobrança. Ver dividas-previstos.md.

@@ -13,10 +13,6 @@ import JuntarRateioModal from '@/components/transacoes/JuntarRateioModal';
 import DividirCompraModal from '@/components/divisao/DividirCompraModal';
 import type { ItemDividido, PessoaDividida } from '@/lib/divisao';
 import { motivoNaoDivide, chavePessoa } from '@/lib/divisao';
-import {
-  ConciliarSheet, ConciliarLoteSheet, SeloConciliar,
-  type ParConciliavel, idPar, lerDispensados, dispensarPar,
-} from '@/components/transacoes/ConciliarBanco';
 import PagamentoFaturaSugestoes, {
   type ParPagamentoFatura, idParPagFat, lerPagFatDispensados,
 } from '@/components/transacoes/PagamentoFaturaSugestoes';
@@ -348,27 +344,6 @@ export default function TransacoesClient({ phoneInicial, initialData }: { phoneI
     entrarNaVisao('mes');
   }
 
-  // ── Conciliar previsto manual × cobrança IGUAL do banco ────────────────────
-  // ⚠️ `useSWR` direto, não `useApi`: é sugestão secundária, e o `useApi`
-  // registraria no LoadingGate — a baleia cobriria a aba inteira esperando um
-  // extra. Falha = lista vazia (o servidor já responde 200 com `[]`).
-  const { data: concData, mutate: mConc } = useSWR(
-    phone && !verArquivadas ? chave.conciliaveis(phone) : null,
-    () => api.transacoes.conciliaveis(phone),
-    { revalidateOnFocus: false, dedupingInterval: 10000 },
-  );
-  const [dispensados, setDispensados] = useState<Set<string>>(new Set());
-  useEffect(() => { setDispensados(lerDispensados()); }, []);   // localStorage só no client
-  const paresConciliar: ParConciliavel[] = useMemo(
-    () => (concData?.pares ?? []).filter((p) => !dispensados.has(idPar(p))),
-    [concData, dispensados],
-  );
-  const parPorPrevisto = useMemo(
-    () => new Map(paresConciliar.map((p) => [p.previsto.id, p] as const)),
-    [paresConciliar],
-  );
-  const [parAberto, setParAberto] = useState<ParConciliavel | null>(null);
-  const [loteAberto, setLoteAberto] = useState(false);
 
   // ── Transferência entre contas próprias (sugestão, o cliente confirma) ──────
   // Mesmo motivo do `useSWR` direto acima: sugestão secundária fora do LoadingGate.
@@ -417,43 +392,6 @@ export default function TransacoesClient({ phoneInicial, initialData }: { phoneI
     if (desfazer) mTransf();
   }
 
-  // Em passadas (o servidor junta até 150 por vez e diz quantas restam). Para se
-  // uma passada não juntar nada: repetir só bateria no mesmo erro.
-  async function juntarTodas(progresso: (feitas: number) => void) {
-    let feitas = 0;
-    for (let i = 0; i < 40; i++) {
-      const r = await api.transacoes.conciliarTodos([...dispensados]);
-      feitas += r.juntadas;
-      progresso(feitas);
-      if (!r.restantes || !r.juntadas) break;
-    }
-    mConc();
-    mLista();
-    return feitas;
-  }
-
-  async function conciliarPar(p: ParConciliavel) {
-    // Quem fica é a linha do BANCO, herdando nome e categoria do previsto; o
-    // servidor reconfere a prova e recusa se não for a mesma cobrança.
-    await api.transacoes.fundir({ manter_id: p.banco.id, descartar_id: p.previsto.id, herdar_rotulo: true });
-    setParAberto(null);
-    // A fusão JÁ aconteceu: daqui pra baixo é só a tela alcançar o servidor.
-    mConc((cur) => cur ? { pares: cur.pares.filter((x) => idPar(x) !== idPar(p)) } : cur, { revalidate: true });
-    mLista((cur: any) => cur ? {
-      ...cur,
-      transacoes: (cur.transacoes || [])
-        .filter((t: any) => t.id !== p.previsto.id)
-        .map((t: any) => (t.id === p.banco.id ? {
-          ...t,
-          observacao: p.previsto.observacao || t.observacao,
-          categoria: p.previsto.categoria || t.categoria,
-        } : t)),
-      total: Math.max(0, (cur.total || 1) - 1),
-    } : cur, { revalidate: true });
-    mR();
-    setImportToast({ texto: `✓ Conciliado: “${(p.previsto.observacao || '').trim() || 'lançamento'}” agora é um só, pago pelo banco.` });
-    setTimeout(() => setImportToast(null), 5000);
-  }
 
   // Revalida tudo (usado após criar/importar transação).
   const carregar = useCallback(() => { mLista(); mW(); mR(); mDivididos(); }, [mLista, mW, mR, mDivididos]);
@@ -1317,11 +1255,11 @@ export default function TransacoesClient({ phoneInicial, initialData }: { phoneI
         {/* Contas fixas são do MÊS — na visão por fatura não têm a que se referir. */}
         {!porFatura && <GastosFixosSection phone={phone} wallets={wallets} mesRef={mesRef} />}
 
-        {/* ⚠️ O CARD "Já chegou do banco" SAIU (pedido do dono, 23/12/2026):
-            poluía a aba e a causa acabou — em conta conectada o "Paguei" não
-            cria lançamento (migration 241) e o lançamento à mão é recusado.
-            O par antigo que sobrar ainda se junta pelo selo da própria linha
-            (`SeloConciliar`, abaixo), sem card. */}
+        {/* ⚠️ A conciliação "Já chegou do banco" (card, selo por linha e a
+            busca /conciliaveis) SAIU (pedido do dono, 23/12/2026): a causa
+            acabou — em conta conectada o "Paguei" não cria lançamento
+            (migration 241) e o lançamento à mão é recusado. Duplicata antiga
+            se resolve pelo Detetive Watson (Agentes). */}
 
         {/* Saída de conta no valor exato de uma fatura fechada em aberto:
             provável pagamento que nunca chegou pelo cartão. Só aparece com par. */}
@@ -1746,7 +1684,6 @@ export default function TransacoesClient({ phoneInicial, initialData }: { phoneI
                         situacao={situacaoDe(tx)}
                         hoje={hojeLista}
                         ehCartao={carteiraDaLinha(tx.carteira_nome || tx.wallet_nome)?.tipo === 'Crédito'}
-                        onConciliar={parPorPrevisto.has(tx.id) ? () => setParAberto(parPorPrevisto.get(tx.id)!) : undefined}
                         index={i}
                         ocultar={ocultar}
                         compartilhado={compartilhado}
@@ -1971,18 +1908,6 @@ export default function TransacoesClient({ phoneInicial, initialData }: { phoneI
         />
       )}
 
-      {loteAberto && (
-        <ConciliarLoteSheet pares={paresConciliar} onFechar={() => setLoteAberto(false)} onConfirmar={juntarTodas} />
-      )}
-
-      {parAberto && (
-        <ConciliarSheet
-          par={parAberto}
-          onFechar={() => setParAberto(null)}
-          onConciliar={conciliarPar}
-          onDispensar={(p) => { dispensarPar(p); setDispensados((s) => new Set(s).add(idPar(p))); }}
-        />
-      )}
 
       {/* Toast simples de feedback.
           ⚠️ Sem `style={{ bottom }}` inline: ele ANULAVA as classes responsivas
@@ -2054,7 +1979,7 @@ function StatCard({
 function TransactionRow({
   tx, index, ocultar, compartilhado, avatar, selecionado, onToggleSelect,
   menuOpen, onToggleMenu, onCloseMenu, onDeletar, onEditar, onRatear, onJuntar, arquivada, onArquivar,
-  onConciliar, situacao, hoje, onDividirPessoa, ehCartao,
+  situacao, hoje, onDividirPessoa, ehCartao,
 }: any) {
   const fmt = useDinheiro();
   const temaCategoria = useTemaCategoria();
@@ -2254,12 +2179,7 @@ function TransactionRow({
             }`}>
               {ocultar ? '••••' : `${isGasto ? '−' : '+'}${fmt(tx.valor)}`}
             </p>
-            {onConciliar ? (
-              // Lançamento manual cuja cobrança IGUAL já chegou do banco
-              // (previsto pendente, ou já pago numa conta do banco): no lugar
-              // do status, a ação — a linha está contando em dobro.
-              <SeloConciliar onClick={onConciliar} />
-            ) : situacao?.tipo === 'na_fatura' ? (
+            {situacao?.tipo === 'na_fatura' ? (
               // Parcela de cartão que ainda não chegou: não é conta a pagar,
               // é cobrada dentro da fatura que a linha nomeia. Cor neutra de
               // propósito — âmbar leria como pendência.

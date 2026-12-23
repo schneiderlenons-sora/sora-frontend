@@ -841,14 +841,26 @@ pura em `sora-backend/src/services/contaConectada.js`):
   manuais, "em dinheiro" → Dinheiro), nem move lançamento manual pra conta
   conectada ("última foi do X", "ABC123 conta X"), nem parcela no cartão
   conectado; "confirmar luz 243" vira o 'pago' sem lançamento.
-- `baixaPrecisaVincular` (front) responde sempre `false`: o seletor "Foi
-  este pagamento?" não abre mais. O card `ConciliarSugestoes` saiu de
-  Transações; o selo por linha (`SeloConciliar`) ficou pra pares antigos.
+- **Limpeza da conciliação (23/12, depois da 241):** saíram as rotas
+  `GET /api/transacoes/conciliaveis`, `POST /conciliar-todos` e
+  `GET /api/previstos/cobrancas`; o `/ocorrencias` não roda mais
+  `sugerirBaixas` (era uma consulta a cada abertura de Previstos, e o
+  `/conciliaveis`, uma a cada abertura de Transações). No front saíram
+  `ConciliarBanco.tsx` (card, selo por linha, folhas), `SeletorPagamento.tsx`,
+  `baixaPrecisaVincular`, o "Já lancei esse pagamento?" das contas fixas e
+  a sugestão "O banco confirmou esta cobrança" do Extrato futuro (no lugar,
+  "Já paguei", que chama o mesmo `quitar` do "Paguei").
+- **Ficaram de propósito:** a absorção no sync (`reconciliar`/`absorverManuais`,
+  que limpa as previsões antigas quando o banco traz a cobrança), a baixa
+  automática opcional (`aplicarBaixaAutomatica`) e o `desfazer-quitacao`
+  dela, o aviso 409 `cobranca_ja_chegou` do `ConferirCobranca` (conta fixa
+  de conta MANUAL cobrada noutra conta) e o `POST /fundir` (Detetive Watson).
 - Evals: `quitacao` §5/§12/§13 reescritos + §15–§17, `contaConectada`,
   `saldoContaBanco` §4b, `moedaBase` (moeda testada em cartão manual),
   front `baixa-previsto` §5 e `contas-do-mes` §8.
-- ⚠️ Pendente (decisão do dono): 132 previsões pendentes antigas em contas
-  conectadas (só apagar depois de mostrar a lista) e as 69 manuais em 'prever'.
+- **241 rodada e testada em produção (23/12, 9/9).** Decisão do dono: as 196
+  previsões pendentes antigas em contas conectadas FICAM (não apagar); as 69
+  manuais em 'prever' também ficam como estão.
 
 ## "Foi este pagamento?" — marcar conta fixa como paga sem contar duas vezes (15/12/2026)
 

@@ -133,7 +133,7 @@ export type ResultadoDivisao = { ok: boolean; erro?: string; codigo?: string; at
  *  banco reconciliar · `nao_lancar` não cria nada (o card só soma o custo fixo). */
 export type ModoLancamentoFixo = 'lancar' | 'prever' | 'nao_lancar';
 
-/** Uma ponta do par "previsto manual × cobrança do banco" (GET /conciliaveis). */
+/** Uma ponta de um par de lançamentos (ex.: transferência sugerida). */
 export type ParConciliavelTx = {
   id: string; valor: number; tipo: string; observacao: string | null;
   categoria: string | null; carteira_nome: string | null; data: string;
@@ -141,7 +141,7 @@ export type ParConciliavelTx = {
   pago?: boolean;
 };
 
-/** Cobrança do banco que parece pagar uma conta fixa (GET /previstos/cobrancas e o 409 do quitar). */
+/** Cobrança do banco que parece pagar uma conta fixa (o 409 `cobranca_ja_chegou` do quitar). */
 export type CobrancaProvavel = {
   id: string; data: string; valor: number; tipo: string; observacao: string | null;
   categoria: string | null; carteira_nome: string | null; motivo: 'nome' | 'valor' | 'categoria';
@@ -565,14 +565,6 @@ export const api = {
     // "manual pendente × banco" ou se não baterem como a mesma cobrança.
     fundir: (body: { manter_id: string; descartar_id: string; herdar_rotulo?: boolean }) =>
       req<{ ok: boolean; mantida: string; removida: string }>('/api/transacoes/fundir', { method: 'POST', body: JSON.stringify(body) }),
-    // Previstos manuais pendentes cuja cobrança IGUAL já chegou do banco — o par
-    // que o botão "Conciliar com o banco" oferece. Mesma régua do automático
-    // (prova do Watson + 1-pra-1 sem disputa); quem junta é o `fundir`.
-    conciliaveis: (phone: string) =>
-      req<{ pares: { previsto: ParConciliavelTx; banco: ParConciliavelTx; lote?: boolean; aproximado?: boolean }[] }>(`/api/transacoes/conciliaveis/${phone}`),
-    // Junta de uma vez os pares que o SERVIDOR considera seguros. Em passadas: repetir até `restantes` zerar.
-    conciliarTodos: (dispensados: string[]) =>
-      req<{ ok: boolean; juntadas: number; restantes: number }>('/api/transacoes/conciliar-todos', { method: 'POST', body: JSON.stringify({ dispensados }) }),
     // Saída numa conta e entrada noutra, mesmo valor e dia: provável dinheiro do
     // cliente mudando de conta (contando como gasto E receita). Só SUGESTÃO —
     // régua em services/transferenciaPropria.js; quem marca é o cliente.
@@ -866,11 +858,6 @@ export const api = {
       );
     },
     /** Cobranças do banco que parecem pagar esta ocorrência ("Parece que foi esta"). */
-    cobrancas: (phone: string, p: { recorrencia_id: string; competencia: string; valor?: number }) => {
-      const q = new URLSearchParams({ recorrencia_id: p.recorrencia_id, competencia: p.competencia });
-      if (p.valor) q.set('valor', String(p.valor));
-      return req<{ candidatas: CobrancaProvavel[] }>(`/api/previstos/cobrancas/${phone}?${q}`);
-    },
     quitar: (body: {
       recorrencia_id: string; competencia: string;
       data?: string; valor?: number; carteira_nome?: string | null;

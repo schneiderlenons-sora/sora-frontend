@@ -11,7 +11,7 @@
 // MESMO motor do Extrato Futuro. E cada "Paguei" abre o fluxo que JÁ existe pra
 // aquele tipo — nenhuma regra nova de saldo:
 //   · conta fixa → a baixa dos Previstos (`acaoExtrato`: quitar/pular); em conta
-//     do banco que só prevê, aponta o lançamento (SeletorPagamento);
+//     conectada ela só marca o mês (migration 241);
 //   · fatura → o "Pagar fatura" de Cartões;
 //   · parcela de dívida → o "Pagar parcela" de Dívidas;
 //   · lançamento pendente → marca como pago (o PUT já acerta o saldo).
@@ -35,9 +35,7 @@ import { pendenciasAnteriores, MESES_PADRAO as MESES_ATRASADOS } from '@/lib/pre
 import {
   montarContasDoMes, filtrarContas, totaisContas, type ItemConta, type FiltroStatus, type FaturaConta,
 } from '@/lib/contas-do-mes';
-import { baixaPrecisaVincular } from '@/lib/baixa-previsto';
 import type { AcaoOcorrencia } from '@/components/previstos/ExtratoFuturo';
-import SeletorPagamento from '@/components/previstos/SeletorPagamento';
 import PagarFaturaModal from '@/components/cartoes/PagarFaturaModal';
 import PagarParcelaModal from '@/components/dividas/PagarParcelaModal';
 
@@ -177,7 +175,6 @@ export default function ContasDoMes({
 
   // ── Ações ────────────────────────────────────────────────────────────────
   const [pagando, setPagando] = useState<ItemConta | null>(null);        // folha "Paguei" da conta fixa
-  const [vinculando, setVinculando] = useState<ItemConta | null>(null);  // conta do banco: apontar o lançamento
   const [fatura, setFatura] = useState<ItemConta | null>(null);
   const [parcela, setParcela] = useState<ItemConta | null>(null);
   const [avulsa, setAvulsa] = useState<ItemConta | null>(null);
@@ -200,8 +197,6 @@ export default function ContasDoMes({
     if (i.origem === 'fatura') { setFatura(i); return; }
     if (i.origem === 'divida') { setParcela(i); return; }
     if (i.origem === 'avulsa') { setAvulsa(i); return; }
-    const rec = recorrencias.find((r: any) => String(r.id) === String(i.recorrenciaId));
-    if (rec && baixaPrecisaVincular(rec, { contaDoBanco: !!i.carteira && carteirasBanco.includes(i.carteira) })) { setVinculando(i); return; }
     setPagando(i);
   }
 
@@ -216,7 +211,7 @@ export default function ContasDoMes({
     setTrabalhando(true);
     try {
       if ((await onAcaoFixa({ linha: linhaDe(i) as never, acao: 'quitar', ...extra })) === false) return false;
-      setPagando(null); setVinculando(null); await recarregarAqui();
+      setPagando(null); await recarregarAqui();
     }
     finally { setTrabalhando(false); }
   }
@@ -385,18 +380,6 @@ export default function ContasDoMes({
         <FolhaPaguei item={pagando} hoje={hoje} contas={contasPagamento} bancos={carteirasBanco} trabalhando={trabalhando}
           onFechar={() => setPagando(null)}
           onConfirmar={(d) => quitarFixa(pagando, { data: d.data, valor: d.valor, conta: d.conta })} />
-      )}
-      {vinculando && phone && (
-        <SeletorPagamento phone={phone} titulo={vinculando.descricao} valorPrevisto={vinculando.valor}
-          tipo={vinculando.tipo === 'receber' ? 'Recebimento' : 'Gasto'} competencia={vinculando.competencia || mes}
-          conta={vinculando.carteira ?? undefined}
-          recorrenciaId={vinculando.recorrenciaId}
-          onEscolher={async (txId) => { await quitarFixa(vinculando, { transacaoBanco: txId }); }}
-          // ⚠️ SEM `conta: null`: isso tirava a linha da conta, e aí a cobrança que
-          // chegasse depois nunca encontrava a baixa pra juntar. Este caminho só
-          // abre em conta do BANCO, onde nada é descontado do saldo.
-          onSemLancamento={() => quitarFixa(vinculando, { valor: vinculando.valor })}
-          onFechar={() => setVinculando(null)} />
       )}
       {fatura && fatParaPagar && (
         <PagarFaturaModal cartaoId={fatura.cartaoId!} cartaoNome={fatParaPagar.nome} valorFatura={fatura.valor}

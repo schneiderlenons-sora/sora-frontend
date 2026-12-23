@@ -42,7 +42,7 @@ function dispensar(p: ParTransferencia) {
   } catch { /* storage bloqueado: só nesta sessão */ }
 }
 
-// Mesmo critério de contraste do ConciliarBanco: o verde da marca como TEXTO
+// Critério de contraste: o verde da marca como TEXTO
 // não passa 4,5:1 no claro.
 const TEXTO_VERDE = 'text-emerald-700 dark:text-[hsl(var(--primary))]';
 

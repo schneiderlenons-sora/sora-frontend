@@ -77,9 +77,8 @@ type ModoLancamento = ModoLancamentoFixo;
 // ajuste numa delas faria a mesma opção ter nomes diferentes conforme a tela
 // de onde foi aberta — e ninguém reporta isso, só sente.
 import { MODOS, modosOferecidos, AJUDA_CONTA_CONECTADA } from '@/components/previstos/FormRecorrencia';
-import SeletorPagamento from '@/components/previstos/SeletorPagamento';
 import { useConferirCobranca } from '@/components/previstos/ConferirCobranca';
-import { podeDarBaixa, baixaPrecisaVincular } from '@/lib/baixa-previsto';
+import { podeDarBaixa } from '@/lib/baixa-previsto';
 import {
   mesAtualSP, posicaoDoMes, venceuNoMes, estadoDasOcorrencias, valorNoMes,
   type EstadoOcorrencia,
@@ -283,7 +282,6 @@ export default function GastosFixosSection({ phone, wallets, mesRef: mesRefProp 
   const [erroAntecipar, setErroAntecipar] = useState<{ id: string; msg: string } | null>(null);
   // Conta cuja baixa precisa AMARRAR um lançamento existente: o seletor abre
   // aqui e o vínculo sai por `vincularOcorrencia` logo abaixo.
-  const [vinculando, setVinculando] = useState<Recorrencia | null>(null);
 
   // `conta`: undefined = a da conta fixa (comportamento antigo); string = a
   // conta escolhida na confirmação; null = "não descontar de nenhuma conta".
@@ -629,10 +627,7 @@ export default function GastosFixosSection({ phone, wallets, mesRef: mesRefProp 
    *  · valor variável — o valor real difere da estimativa, e o Extrato Futuro
    *    (que pergunta o valor) é o lugar dela.
    *
-   * ⚠️ O MODO TAMBÉM SAIU, mas com consequência: em `prever`/`nao_lancar` quem
-   * traz o lançamento é o BANCO, então criar transação ali seria duplicata.
-   * Nesses modos a baixa abre o SELETOR (`precisaVincular` abaixo) e amarra a
-   * cobrança que já chegou, em vez de criar outra.
+   * Em conta conectada a baixa só marca o mês (migration 241, 23/12/2026).
    */
   // ⚠️ MÊS FUTURO NÃO OFERECE BAIXA. A baixa grava a transação com a data de
   // HOJE, e o backend recusa data futura — oferecer o botão em novembro daria
@@ -646,23 +641,6 @@ export default function GastosFixosSection({ phone, wallets, mesRef: mesRefProp 
     }),
   [pagas, lancadas, puladas, mesRef, posMes]);
 
-  /**
-   * Nesta conta a baixa tem de AMARRAR um lançamento, não criar um.
-   *
-   * ⚠️ É o que separa "a Sora lança" de "o banco lança". Em `lancar` a Sora é
-   * a fonte do lançamento e criar está certo; em `prever`/`nao_lancar` a
-   * cobrança vem do Open Finance e criar geraria a duplicata que a própria
-   * baixa existe pra evitar.
-   */
-  // ⚠️ Só a conta do BANCO obriga a escolher o lançamento (ver baixa-previsto.ts).
-  const contaDoBanco = useCallback((nome?: string | null) => {
-    if (!nome) return false;
-    const n = String(nome).trim().toLowerCase();
-    return (wallets || []).some((w: any) => String(w.nome || '').trim().toLowerCase() === n && !!w.of_conta_id);
-  }, [wallets]);
-  const precisaVincular = useCallback(
-    (i: Recorrencia) => baixaPrecisaVincular(i, { contaDoBanco: contaDoBanco(i.carteira) }),
-    [contaDoBanco]);
   // Contas que a confirmação oferece: as de débito (cartão não paga conta).
   const contasDaBaixa = useMemo(
     () => (wallets || []).filter((w: any) => w.tipo !== 'Crédito' && !w.arquivada)
@@ -848,27 +826,6 @@ export default function GastosFixosSection({ phone, wallets, mesRef: mesRefProp 
         />
       )}
 
-      {/* Conciliação manual: "qual lançamento pagou esta previsão?".
-          ⚠️ Também por portal, e pelo mesmo motivo do form acima. */}
-      {/* `phone &&`: sem ele não há o que buscar — e é o mesmo guard que o
-          resto da seção usa antes de qualquer chamada. */}
-      {vinculando && phone && (
-        <SeletorPagamento
-          phone={phone}
-          titulo={vinculando.descricao || 'Conta fixa'}
-          valorPrevisto={Number(vinculando.valor) || 0}
-          tipo={vinculando.tipo === 'Recebimento' ? 'Recebimento' : 'Gasto'}
-          competencia={mesRef}
-          recorrenciaId={vinculando.id}
-          onEscolher={async (txId) => { await anteciparOcorrencia(vinculando, txId); }}
-          // Sem lançamento: registra na conta da conta fixa (`conta` undefined).
-          // Em conta do banco (241) isso só marca o mês como pago, sem criar
-          // linha. Desde 23/12/2026 este seletor não abre mais (baixaPrecisaVincular).
-          onSemLancamento={precisaVincular(vinculando) ? () => anteciparOcorrencia(vinculando) : undefined}
-          conta={vinculando.carteira}
-          onFechar={() => setVinculando(null)}
-        />
-      )}
       {dialogoConferir}
 
       {/* Resumo do que está em aberto: só com a seção RECOLHIDA (aberta, a
@@ -1012,16 +969,12 @@ export default function GastosFixosSection({ phone, wallets, mesRef: mesRefProp 
                     onIgnorarCat={ignorarCategoria}
                     jaPassou={jaPassou(item.dia_vencimento)}
                     podeAntecipar={podeAntecipar(item)}
-                    precisaVincular={precisaVincular(item)}
                     emAntecipar={antecipando === item.id}
                     ocupadoAntecipar={ocupadoAntecipar === item.id}
                     erroAntecipar={erroAntecipar?.id === item.id ? erroAntecipar.msg : null}
                     onPedirAntecipar={(v: boolean) => { setErroAntecipar(null); setAntecipando(v ? item.id : null); }}
                     contasDaBaixa={contasDaBaixa}
-                    onEscolherLancamento={() => setVinculando(item)}
-                    onAntecipar={(conta?: string | null) => (precisaVincular(item)
-                      ? setVinculando(item)
-                      : anteciparOcorrencia(item, undefined, conta))} />
+                    onAntecipar={(conta?: string | null) => anteciparOcorrencia(item, undefined, conta)} />
                 ))}
               </ul>
             </div>
@@ -1184,16 +1137,12 @@ export default function GastosFixosSection({ phone, wallets, mesRef: mesRefProp 
                     onIgnorarCat={ignorarCategoria}
                     jaPassou={jaPassou(item.dia_vencimento)}
                     podeAntecipar={podeAntecipar(item)}
-                    precisaVincular={precisaVincular(item)}
                     emAntecipar={antecipando === item.id}
                     ocupadoAntecipar={ocupadoAntecipar === item.id}
                     erroAntecipar={erroAntecipar?.id === item.id ? erroAntecipar.msg : null}
                     onPedirAntecipar={(v: boolean) => { setErroAntecipar(null); setAntecipando(v ? item.id : null); }}
                     contasDaBaixa={contasDaBaixa}
-                    onEscolherLancamento={() => setVinculando(item)}
-                    onAntecipar={(conta?: string | null) => (precisaVincular(item)
-                      ? setVinculando(item)
-                      : anteciparOcorrencia(item, undefined, conta))} />
+                    onAntecipar={(conta?: string | null) => anteciparOcorrencia(item, undefined, conta)} />
                 ))}
               </ul>
             </div>
@@ -1296,18 +1245,13 @@ function LinhaConta({ icone, rotulo, valor, dica, cor }: {
 function Linha({
   item, idx, confirmando, removendo, onPedir, onCancelar, onEditar, onModo, pago, lancado, valorReal, pulado, onPularMes, onDespularMes,
   sugCat, onAceitarCat, onIgnorarCat, jaPassou,
-  podeAntecipar, precisaVincular, emAntecipar, ocupadoAntecipar, erroAntecipar, onPedirAntecipar, onAntecipar,
-  contasDaBaixa, onEscolherLancamento,
+  podeAntecipar, emAntecipar, ocupadoAntecipar, erroAntecipar, onPedirAntecipar, onAntecipar,
+  contasDaBaixa,
 }: {
   /** Contas de débito oferecidas na confirmação (`banco` = Open Finance). */
   contasDaBaixa?:    { nome: string; banco: boolean }[];
-  /** "Já lancei este pagamento" — abre o seletor e AMARRA em vez de criar. */
-  onEscolherLancamento?: () => void;
   /** Oferece "Já recebi / Já paguei" (ocorrência deste mês, antes do dia). */
   podeAntecipar?:    boolean;
-  /** Em `prever`/`nao_lancar` a baixa AMARRA um lançamento existente (o banco
-   *  é quem o traz) em vez de criar um — muda o texto do botão e o destino. */
-  precisaVincular?:  boolean;
   /** A confirmação da antecipação está aberta nesta linha. */
   emAntecipar?:      boolean;
   ocupadoAntecipar?: boolean;
@@ -1517,11 +1461,7 @@ function Linha({
               {podeAntecipar && !emAntecipar && !emConfirm && (
                 <button
                   type="button"
-                  // ⚠️ Quem AMARRA pula a confirmação e vai direto ao seletor:
-                  // aquela tela fala de valor, data e conta do lançamento que
-                  // a Sora criaria — e aqui não se cria nada, escolhe-se um
-                  // que já existe. Confirmar antes de escolher é confirmar o quê?
-                  onClick={() => (precisaVincular ? onAntecipar?.() : onPedirAntecipar?.(true))}
+                  onClick={() => onPedirAntecipar?.(true)}
                   // ⚠️ ESTE BOTÃO ERA LIDO COMO SELO, e o cliente reportou duas
                   // vezes "aparecem pagos sendo que nem paguei". Ele tinha
                   // `<Check/>` + fundo verde translúcido + "Já paguei" — ou seja,
@@ -1661,17 +1601,6 @@ function Linha({
                   Cancelar
                 </button>
               </div>
-              {/* Quem já lançou o pagamento (pelo WhatsApp, por exemplo) amarra
-                  em vez de criar outro — senão a despesa entraria duas vezes. */}
-              {onEscolherLancamento && (
-                <button
-                  type="button"
-                  onClick={() => { onPedirAntecipar?.(false); onEscolherLancamento(); }}
-                  className="text-[11px] font-semibold text-primary hover:underline underline-offset-2 min-h-[32px]"
-                >
-                  {ehGasto ? 'Já lancei esse pagamento? Escolher o lançamento' : 'Já lancei esse recebimento? Escolher o lançamento'}
-                </button>
-              )}
             </div>
           )}
 

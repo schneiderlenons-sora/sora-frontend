@@ -560,15 +560,19 @@ export default function PrevistosClient({ phoneInicial }: { phoneInicial?: strin
   // ⚠️ A COMPETÊNCIA É A DA PENDÊNCIA, não a de hoje. É isso que faz o
   // pagamento de outubro quitar a previsão de setembro — o backend sempre
   // aceitou qualquer competência; faltava a tela mandar.
-  async function conciliarPendencia(p: Pendencia, transacaoId: string) {
+  // "Já paguei" de mês anterior: a MESMA baixa do "Paguei" (23/12/2026). Em
+  // conta conectada só marca o mês (241); em conta manual registra hoje e
+  // desconta. Antes abria o seletor "qual lançamento pagou?" (conciliação).
+  async function pagarPendencia(p: Pendencia) {
     if (!phone) return;
     setQuitandoRec(p.recorrenciaId + ':' + p.competencia);
     try {
-      await api.previstos.quitar({
+      const feito = await quitarConferindo({
         recorrencia_id: p.recorrenciaId, competencia: p.competencia,
-        transacao_id: transacaoId,
-      });
-      await Promise.all([recarregarPassado(), recarregarOcorr(), mutTxA?.(), mutTxB?.(), mutTxExtra?.()]);
+        valor: p.valor, carteira_nome: p.carteira ?? null,
+      }, { titulo: p.descricao, valor: p.valor, receita: p.tipo === 'Recebimento' });
+      if (!feito) return;
+      await Promise.all([recarregarPassado(), recarregarOcorr(), recarregarRec(), mutTxA?.(), mutTxB?.(), mutTxExtra?.(), mutWal?.()]);
     } catch (e) { falhou(e); }
     finally { setQuitandoRec(null); }
   }
@@ -1152,11 +1156,9 @@ export default function PrevistosClient({ phoneInicial }: { phoneInicial?: strin
           erroContaFatura={erroContaFatura || erroAcaoExtrato}
           onAcao={acaoExtrato}
           ocupado={quitandoRec}
-          sugestoes={(ocorrData as any)?.sugestoes ?? []}
           pendencias={pendencias}
-          onConciliar={conciliarPendencia}
+          onPagarPendencia={pagarPendencia}
           onPularPendencia={pularPendencia}
-          phone={phone}
           onNovoPrevisto={novoPrevistoAvulso}
           baixaAutomatica={!!(cfgData as any)?.baixa_automatica}
           onBaixaAutomatica={temOpenFinance ? alternarBaixaAuto : undefined}
