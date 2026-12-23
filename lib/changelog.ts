@@ -352,4 +352,10 @@ export const CHANGELOG: NovidadeEntry[] = [
     titulo: 'Pagar uma vez de cada vez e pular o mês',
     descricao: 'Conta que se repete mais de uma vez no mês (semanal, quinzenal ou a cada X dias) agora é paga uma vez de cada vez: marcou a primeira e a tela mostra "R$ 40 de R$ 80 pagos", e a segunda continua prevista. E toda conta fixa ganhou o botão "Pular mês", para o mês em que ela não acontece: ela sai da previsão e a Sora não lança nada dela naquele mês. Na conta que se repete dá pra pular só uma das vezes ou o mês todo.',
   },
+  {
+    versao: '1.57',
+    data: '2026-12-23',
+    titulo: 'Agenda do Outlook em mais de uma conta',
+    descricao: 'Usa o Outlook no trabalho e no pessoal? Agora dá para conectar até 3 contas Microsoft na Agenda: cada uma ganha o próprio calendário "Sora" e recebe os mesmos compromissos. Toque em "Conectar outra conta Microsoft" no card do Outlook.',
+  },
 ];

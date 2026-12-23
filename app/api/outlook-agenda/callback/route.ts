@@ -7,7 +7,7 @@ import { NextRequest, NextResponse } from 'next/server';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
-const RESULTADOS = ['ok', 'expirado', 'sem-permissao', 'erro'];
+const RESULTADOS = ['ok', 'expirado', 'sem-permissao', 'limite', 'erro'];
 
 export async function GET(req: NextRequest) {
   const p = req.nextUrl.searchParams;

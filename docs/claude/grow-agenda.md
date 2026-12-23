@@ -475,6 +475,14 @@ Render. ✅ Liberada a todos em 23/12 (testada pelo dono com o Outlook dele: 24 
   aviso por evento (o mais perto). Sem como revogar o acesso pelo app.
 - Desconectar mantendo o "Sora" e voltar: reaproveita o calendário e acha os
   eventos pela chave (`ids.__procurar`), sem duplicar.
+- **Mais de uma conta Microsoft (23/12, migration 243):** até 3 (`MAX_CONTAS`).
+  A chave da conexão é `(user_id, calendario_id)`; cada conta tem o próprio
+  calendário "Sora" e recebe o MESMO conteúdo; as opções são as mesmas para
+  todas (a conta nova copia as da 1ª). Reconectar acha a conta pelo e-mail
+  (sem caixa) ou pelo calendário "Sora" reaproveitado. A tela fala em
+  `contas[].id` = hash curto do `calendario_id`; `DELETE` com várias exige
+  `conta` (400 sem). O cron reserva conta por conta. ⚠️ Sem a 243 o código
+  roda igual, só a 2ª conta é recusada (e o calendário que criou é desfeito).
 - Backend: `services/outlookAgenda.js`, `routes/outlookAgenda.js`, JOB 1Z.
   Painel: `app/api/outlook-agenda/callback`, `app/oauth/outlook-agenda`.
   `eval:outlook-agenda` (banco e Microsoft de mentira).

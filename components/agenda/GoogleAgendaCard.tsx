@@ -1,14 +1,21 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Loader2, AlertTriangle, CalendarDays } from 'lucide-react';
-import { api, type GoogleAgendaStatus, type GoogleAgendaOpcoes } from '@/lib/api';
+import { Loader2, AlertTriangle, CalendarDays, Plus } from 'lucide-react';
+import { api, type GoogleAgendaStatus, type GoogleAgendaOpcoes, type AgendaConta } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
 import { useAuth } from '@/contexts/AuthContext';
 
 // Google Agenda (migration 214) e agenda do Outlook (240): a Sora grava num
 // calendário "Sora" do cliente. O mesmo card serve aos dois (`provedor`).
 // O servidor decide quem vê (`disponivel`); fora do teste o card não aparece.
+// O Outlook aceita mais de uma conta Microsoft (migration 243): o status traz
+// `contas` e o card vira uma lista, cada conta com o próprio "Desconectar".
+
+/** Alguma conta ainda na 1ª sincronização? */
+const enviando = (d?: GoogleAgendaStatus) => (d?.contas
+  ? d.contas.some((c) => c.status === 'ativa' && !c.ultima_sync)
+  : d?.status === 'ativa' && !d.ultima_sync);
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : 'Não deu certo. Tente de novo.');
 
@@ -57,10 +64,11 @@ export default function GoogleAgendaCard({ provedor = 'google' }: { provedor?: k
   const cli = P.cliente();
   // Na 1ª sincronização, confere de 15 em 15 s até terminar.
   const { data, mutate } = useApi<GoogleAgendaStatus>(user ? `${provedor}-agenda:${user.id}` : null, () => cli.status(), {
-    portao: false, refreshInterval: (d) => (d?.status === 'ativa' && !d.ultima_sync ? 15000 : 0),
+    portao: false, refreshInterval: (d) => (enviando(d) ? 15000 : 0),
   });
   const [ocupado, setOcupado] = useState(false);
-  const [saindo, setSaindo] = useState(false);
+  // Qual conexão está escolhendo como sair ('' = a única, no Google).
+  const [saindo, setSaindo] = useState<string | null>(null);
   const [erro, setErro] = useState('');
 
   // No app de iPhone a conexão acontece no Safari: ao voltar, confere de novo.
@@ -86,12 +94,12 @@ export default function GoogleAgendaCard({ provedor = 'google' }: { provedor?: k
     void mutate({ ...antes, opcoes: { ...antes.opcoes!, [k]: v } }, { revalidate: false });
     try { await cli.opcoes({ [k]: v }); } catch (e) { void mutate(antes, { revalidate: false }); setErro(msg(e)); }
   }
-  async function desconectar(apagar: boolean) {
+  async function desconectar(apagar: boolean, conta?: string) {
     setOcupado(true); setErro('');
     try {
-      const r = await cli.desconectar(apagar);
+      const r = conta ? await api.outlookAgenda.desconectar(apagar, conta) : await cli.desconectar(apagar);
       if (apagar && !r.apagado) setErro(P.naoApagou);
-      setSaindo(false);
+      setSaindo(null);
       await mutate();
     } catch (e) { setErro(msg(e)); }
     setOcupado(false);
@@ -102,6 +110,92 @@ export default function GoogleAgendaCard({ provedor = 'google' }: { provedor?: k
   if (ativa) subtitulo = data.ultima_sync ? `Conectado${data.email ? ` em ${data.email}` : ''}` : 'Conectado. Enviando seus compromissos…';
 
   const linkCls = 'min-h-[36px] text-xs font-semibold text-muted-foreground hover:text-foreground disabled:opacity-50';
+  const confirmarSaida = (conta?: string) => (
+    <div className="mt-3 pt-3 border-t border-border/40">
+      <p className="text-xs text-foreground">O que fazer com o calendário &quot;Sora&quot; que está {P.onde}?</p>
+      <div className="mt-1 flex flex-wrap gap-x-5">
+        <button onClick={() => desconectar(true, conta)} disabled={ocupado} className={`${linkCls} !text-red-600`}>Apagar e desconectar</button>
+        <button onClick={() => desconectar(false, conta)} disabled={ocupado} className={`${linkCls} !text-foreground`}>Manter e desconectar</button>
+        <button onClick={() => setSaindo(null)} disabled={ocupado} className={linkCls}>Cancelar</button>
+      </div>
+    </div>
+  );
+  const opcoesDoEnvio = data.opcoes && (
+    <div className="mt-3 pt-3 border-t border-border/40">
+      <p className="text-[11px] text-muted-foreground mb-1.5">Além dos compromissos, enviar:</p>
+      <div className="flex flex-wrap gap-x-5 gap-y-1">
+        {[...OPCOES, ...(data.opcoes.contas ? [{ k: 'valores' as const, label: 'Mostrar os valores das contas' }] : [])].map(({ k, label }) => (
+          <label key={k} className="inline-flex items-center gap-2 min-h-[32px] cursor-pointer select-none">
+            <input type="checkbox" checked={data.opcoes![k]} onChange={(e) => mudar(k, e.target.checked)} className="w-4 h-4 accent-primary" />
+            <span className="text-xs font-semibold text-foreground">{label}</span>
+          </label>
+        ))}
+      </div>
+      <p className="mt-2 text-[11px] text-muted-foreground">Vai para {P.para} o que é dos últimos 7 dias em diante. Para mudar um evento, mude na Sora: o que for editado {P.onde} não volta para cá.</p>
+    </div>
+  );
+
+  // Outlook com conta conectada: uma linha por conta Microsoft.
+  if (data.contas?.length) {
+    const contas = data.contas;
+    const cabeMais = contas.length < (data.max_contas ?? 1);
+    const situacao = (c: AgendaConta) => {
+      if (c.status !== 'ativa') return c.status === 'sem_calendario' ? P.semCalendario : P.encerrado;
+      return c.ultima_sync ? 'Recebendo a sua agenda' : 'Enviando seus compromissos…';
+    };
+    return (
+      <section aria-label={P.titulo} className="rounded-2xl border border-border/40 backdrop-blur-xl p-4 animate-fade-in" style={{ background: 'hsl(var(--bg-card) / 0.5)' }}>
+        <div className="flex items-center gap-3">
+          <span className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 bg-white border border-border/40"><P.Logo /></span>
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-bold text-foreground">{P.titulo}</p>
+            <p className="text-[11px] text-muted-foreground">{contas.length === 1 ? '1 conta conectada' : `${contas.length} contas conectadas`}</p>
+          </div>
+        </div>
+
+        <ul className="mt-3 space-y-2">
+          {contas.map((c) => (
+            <li key={c.id} className="rounded-xl border border-border/40 px-3 py-2">
+              <div className="flex items-center gap-2 flex-wrap">
+                <div className="flex-1 min-w-[160px]">
+                  <p className="text-xs font-semibold text-foreground break-all">{c.email || 'Conta Microsoft'}</p>
+                  <p className={`text-[11px] ${c.status === 'ativa' ? 'text-muted-foreground' : 'text-amber-700 dark:text-amber-400 flex items-start gap-1'}`}>
+                    {c.status !== 'ativa' && <AlertTriangle size={12} className="mt-0.5 flex-shrink-0" aria-hidden />}
+                    <span>{situacao(c)}</span>
+                  </p>
+                </div>
+                {c.status !== 'ativa' && (
+                  <button onClick={conectar} disabled={ocupado} aria-label={`Conectar de novo ${c.email || 'a conta Microsoft'}`}
+                    className="inline-flex items-center justify-center gap-2 px-3 min-h-[36px] rounded-xl bg-primary text-white text-xs font-bold hover:opacity-90 disabled:opacity-60">
+                    Conectar de novo
+                  </button>
+                )}
+                {saindo !== c.id && (
+                  <button onClick={() => setSaindo(c.id)} aria-label={`Desconectar ${c.email || 'a conta Microsoft'}`} className={linkCls}>Desconectar</button>
+                )}
+              </div>
+              {saindo === c.id && confirmarSaida(c.id)}
+            </li>
+          ))}
+        </ul>
+
+        {cabeMais && (
+          <div className="mt-3">
+            <button onClick={conectar} disabled={ocupado}
+              className="inline-flex items-center justify-center gap-1.5 px-4 min-h-[40px] rounded-xl border border-border/60 text-xs font-bold text-foreground hover:bg-muted/40 disabled:opacity-60 w-full sm:w-auto">
+              {ocupado ? <Loader2 size={13} className="animate-spin" aria-hidden /> : <Plus size={14} aria-hidden />}
+              Conectar outra conta Microsoft
+            </button>
+            <p className="mt-1.5 text-[11px] text-muted-foreground">Na tela da Microsoft, escolha a outra conta ou toque em &quot;Usar outra conta&quot;. A mesma agenda vai para todas.</p>
+          </div>
+        )}
+
+        {contas.some((c) => c.status === 'ativa') && opcoesDoEnvio}
+        {erro && <p role="alert" className="mt-2 text-xs text-red-600">{erro}</p>}
+      </section>
+    );
+  }
+
   return (
     <section aria-label={P.titulo} className="rounded-2xl border border-border/40 backdrop-blur-xl p-4 animate-fade-in" style={{ background: 'hsl(var(--bg-card) / 0.5)' }}>
       <div className="flex items-center gap-3 flex-wrap">
@@ -125,32 +219,10 @@ export default function GoogleAgendaCard({ provedor = 'google' }: { provedor?: k
         </p>
       )}
 
-      {ativa && data.opcoes && (
-        <div className="mt-3 pt-3 border-t border-border/40">
-          <p className="text-[11px] text-muted-foreground mb-1.5">Além dos compromissos, enviar:</p>
-          <div className="flex flex-wrap gap-x-5 gap-y-1">
-            {[...OPCOES, ...(data.opcoes.contas ? [{ k: 'valores' as const, label: 'Mostrar os valores das contas' }] : [])].map(({ k, label }) => (
-              <label key={k} className="inline-flex items-center gap-2 min-h-[32px] cursor-pointer select-none">
-                <input type="checkbox" checked={data.opcoes![k]} onChange={(e) => mudar(k, e.target.checked)} className="w-4 h-4 accent-primary" />
-                <span className="text-xs font-semibold text-foreground">{label}</span>
-              </label>
-            ))}
-          </div>
-          <p className="mt-2 text-[11px] text-muted-foreground">Vai para {P.para} o que é dos últimos 7 dias em diante. Para mudar um evento, mude na Sora: o que for editado {P.onde} não volta para cá.</p>
-        </div>
-      )}
+      {ativa && opcoesDoEnvio}
 
-      {data.conectado && (saindo ? (
-        <div className="mt-3 pt-3 border-t border-border/40">
-          <p className="text-xs text-foreground">O que fazer com o calendário &quot;Sora&quot; que está {P.onde}?</p>
-          <div className="mt-1 flex flex-wrap gap-x-5">
-            <button onClick={() => desconectar(true)} disabled={ocupado} className={`${linkCls} !text-red-600`}>Apagar e desconectar</button>
-            <button onClick={() => desconectar(false)} disabled={ocupado} className={`${linkCls} !text-foreground`}>Manter e desconectar</button>
-            <button onClick={() => setSaindo(false)} disabled={ocupado} className={linkCls}>Cancelar</button>
-          </div>
-        </div>
-      ) : (
-        <button onClick={() => setSaindo(true)} className={`${linkCls} mt-1`}>Desconectar</button>
+      {data.conectado && (saindo === '' ? confirmarSaida() : (
+        <button onClick={() => setSaindo('')} className={`${linkCls} mt-1`}>Desconectar</button>
       ))}
 
       {erro && <p role="alert" className="mt-2 text-xs text-red-600">{erro}</p>}

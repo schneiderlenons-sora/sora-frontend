@@ -27,7 +27,10 @@ export type GoogleAgendaOpcoes = { consultas: boolean; tarefas: boolean; anivers
 export type GoogleAgendaStatus = {
   disponivel: boolean; conectado?: boolean; status?: 'ativa' | 'reconectar' | 'sem_calendario' | null;
   email?: string | null; opcoes?: GoogleAgendaOpcoes; ultima_sync?: string | null;
+  /** Só no Outlook (migration 243): cada conta Microsoft conectada. */
+  contas?: AgendaConta[]; max_contas?: number;
 };
+export type AgendaConta = { id: string; email: string | null; status: 'ativa' | 'reconectar' | 'sem_calendario'; ultima_sync: string | null };
 
 /**
  * Query string a partir de um objeto, DESCARTANDO chave sem valor.
@@ -1425,7 +1428,7 @@ export const api = {
     status: () => req<GoogleAgendaStatus>('/api/outlook-agenda/status'),
     conectar: () => req<{ url: string }>('/api/outlook-agenda/conectar', { method: 'POST', body: '{}' }),
     opcoes: (body: Partial<GoogleAgendaOpcoes>) => req<{ opcoes: GoogleAgendaOpcoes }>('/api/outlook-agenda/opcoes', { method: 'PUT', body: JSON.stringify(body) }),
-    desconectar: (apagar: boolean) => req<{ ok: boolean; apagado: boolean }>('/api/outlook-agenda', { method: 'DELETE', body: JSON.stringify({ apagar }) }),
+    desconectar: (apagar: boolean, conta?: string) => req<{ ok: boolean; apagado: boolean }>('/api/outlook-agenda', { method: 'DELETE', body: JSON.stringify({ apagar, conta }) }),
   },
 
   // ── SAÚDE & CORPO (sub-aba do Sora Grow) ─────────────────────

@@ -17,6 +17,10 @@ const TEXTOS: Record<string, { titulo: string; texto: string }> = {
     titulo: 'Faltou marcar a permissão',
     texto: 'Na tela da Microsoft, aceite o acesso à agenda. Volte à Agenda e toque em conectar de novo.',
   },
+  limite: {
+    titulo: 'Você já tem 3 contas conectadas',
+    texto: 'A Sora envia a agenda para até 3 contas Microsoft. Para trocar uma delas, desconecte na Agenda a que você não usa mais e conecte a nova.',
+  },
   erro: { titulo: 'Não deu para conectar', texto: 'A Microsoft não respondeu como esperado. Em conta de trabalho, a empresa pode precisar liberar a Sora. Volte à Agenda e tente de novo em instantes.' },
 };
 
