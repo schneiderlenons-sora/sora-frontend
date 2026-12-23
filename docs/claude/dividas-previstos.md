@@ -843,6 +843,20 @@ Quinzenal e Personalizada gravam o MESMO: `frequencia = 'dias'` + `intervalo_dia
   `temaDeContaFixa` (lib/categorias.ts): categoria primeiro, descrição só se a
   categoria for genérica; logo de marca continua vencendo. Eval `tema-conta-fixa`.
 
+## Conta fixa criada depois do dia: "começa em" (23/12/2026)
+
+Relato do dono: conta mensal criada depois do vencimento (YouCine em 23/12, dia
+22) aparecia em Transações como "venceu", sem "Marcar pago" e com "Pular
+mês". O início é o dia da criação (), então a 1ª vez é no
+mês seguinte — o cron, Previstos e os totais () já sabiam;
+só a LINHA do card não. Medido: 86 mensais ativas criadas em dez nesse caso.
+
+- Decisão do dono: a conta começa no mês que vem (nenhum cálculo mudou).
+-  em  (eval: 2.400
+  combinações batem com ): a linha mostra
+  "começa em dd/mm" / "próxima em dd/mm" (anual de outro mês) / "encerrada",
+  sem "venceu" e sem "Pular mês".
+
 ## Pagar e pular por VEZ + "Pular este mês" (23/12/2026) — sem migration
 
 Pedido do dono: barbeiro de R$ 40 quinzenal = R$ 80 no mês; "Paguei" na 1ª tem

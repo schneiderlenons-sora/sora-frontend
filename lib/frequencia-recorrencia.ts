@@ -337,6 +337,35 @@ export function ocorrenciasNoMes(r: RecorrenciaQuando, ym: string, deDia = 1): n
   return n;
 }
 
+/**
+ * A conta NÃO cai no mês `ym`: o que a linha mostra no lugar de "venceu".
+ * null = cai no mês (a linha segue normal).
+ *
+ * Relato do dono (23/12/2026): conta mensal criada DEPOIS do dia de
+ * vencimento (YouCine criada em 23/12, dia 22) aparecia como "venceu" e sem
+ * "Marcar pago". O início dela é o dia da criação, então a 1ª vez é 22/01 — o
+ * cron, os Previstos e os totais já sabiam disso; só a linha não. Medido: 86
+ * contas mensais ativas criadas em dezembro estavam nesse caso.
+ *  · 'comeca'    — a 1ª vez ainda não chegou (início neste mês ou depois);
+ *  · 'proxima'   — já começou mas não cai neste mês (anual fora do mês);
+ *  · 'encerrada' — não cai mais (data_fim passou).
+ */
+export function foraDoMes(r: RecorrenciaQuando, ym: string): { tipo: 'comeca' | 'proxima' | 'encerrada'; data: string | null } | null {
+  const mes = String(ym).slice(0, 7);
+  if (!/^\d{4}-\d{2}$/.test(mes) || ocorrenciasNoMes(r, mes) > 0) return null;
+  const [ano, m] = mes.split('-').map(Number);
+  const fimDoMes = `${mes}-${pad(ultimoDiaDoMes(ano, m))}`;
+  // Mais de um ano à frente cobre a anual; varredura igual à de ocorrenciasNoMes.
+  let data: string | null = null;
+  for (let i = 1, d = somarDias(fimDoMes, 1); i <= 400; i += 1, d = somarDias(d, 1)) {
+    if (venceEm(r, d)) { data = d; break; }
+  }
+  if (!data) return { tipo: 'encerrada', data: null };
+  const inicio = r.data_inicio ? String(r.data_inicio).slice(0, 10) : null;
+  // Começou neste mês (ou depois) e ainda não caiu nenhuma vez: é a 1ª.
+  return { tipo: inicio && inicio >= `${mes}-01` ? 'comeca' : 'proxima', data };
+}
+
 /** Quantas vezes ainda cai NESTE mês, de hoje (inclusive) até o fim dele. */
 export function ocorrenciasRestantes(r: RecorrenciaQuando, hojeISO = hojeSP()): number {
   const iso = String(hojeISO).slice(0, 10);

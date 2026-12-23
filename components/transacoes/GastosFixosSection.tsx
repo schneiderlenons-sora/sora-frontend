@@ -14,7 +14,7 @@ import CategoriaIcon from '@/components/ui/CategoriaIcon';
 import { nomeCategoria, temaDeContaFixa } from '@/lib/categorias';
 import { calcularSaldoProjetado, diaHojeSP } from '@/lib/saldo-projetado';
 import { contasDoPessoal } from '@/lib/conta-empresa';
-import { ocorrenciasNoMes, variasNoMes, descreveQuando } from '@/lib/frequencia-recorrencia';
+import { ocorrenciasNoMes, variasNoMes, descreveQuando, foraDoMes } from '@/lib/frequencia-recorrencia';
 import { estadoDasVezes, resumoDasVezes, type ResumoVezes, type Vez, type TxDaVez, type AjusteDaVez } from '@/lib/vezes-do-mes';
 import { useTemaCategoria } from '@/contexts/CategoriasUserContext';
 
@@ -1025,7 +1025,8 @@ export default function GastosFixosSection({ phone, wallets, mesRef: mesRefProp 
                     sugCat={sugCats[item.id]}
                     onAceitarCat={aceitarCategoria}
                     onIgnorarCat={ignorarCategoria}
-                    jaPassou={jaPassou(item.dia_vencimento)}
+                    foraDoMes={foraDoMes(item, mesRef)}
+                    jaPassou={!foraDoMes(item, mesRef) && jaPassou(item.dia_vencimento)}
                     podeAntecipar={podeAntecipar(item)}
                     emAntecipar={antecipando === item.id}
                     ocupadoAntecipar={ocupadoAntecipar === item.id}
@@ -1195,7 +1196,8 @@ export default function GastosFixosSection({ phone, wallets, mesRef: mesRefProp 
                     sugCat={sugCats[item.id]}
                     onAceitarCat={aceitarCategoria}
                     onIgnorarCat={ignorarCategoria}
-                    jaPassou={jaPassou(item.dia_vencimento)}
+                    foraDoMes={foraDoMes(item, mesRef)}
+                    jaPassou={!foraDoMes(item, mesRef) && jaPassou(item.dia_vencimento)}
                     podeAntecipar={podeAntecipar(item)}
                     emAntecipar={antecipando === item.id}
                     ocupadoAntecipar={ocupadoAntecipar === item.id}
@@ -1304,7 +1306,7 @@ function LinhaConta({ icone, rotulo, valor, dica, cor }: {
 // ─────────────────────────────────────────────────────────────
 function Linha({
   item, idx, confirmando, removendo, onPedir, onCancelar, onEditar, onModo, pago, lancado, valorReal, pulado, onPularMes, onDespularMes, progresso,
-  sugCat, onAceitarCat, onIgnorarCat, jaPassou,
+  sugCat, onAceitarCat, onIgnorarCat, jaPassou, foraDoMes: fora,
   podeAntecipar, emAntecipar, ocupadoAntecipar, erroAntecipar, onPedirAntecipar, onAntecipar,
   contasDaBaixa,
 }: {
@@ -1319,6 +1321,10 @@ function Linha({
   onPedirAntecipar?: (abrir: boolean) => void;
   /** `conta`: string = conta escolhida; null = sem descontar de conta nenhuma. */
   onAntecipar?:      (conta?: string | null) => void;
+  /** A conta não cai neste mês (criada depois do dia, anual de outro mês ou
+   *  encerrada): no lugar de "venceu" e "Pular mês", diz quando é a próxima.
+   *  Ver `foraDoMes` em lib/frequencia-recorrencia.ts. */
+  foraDoMes?:  ReturnType<typeof foraDoMes>;
   /** Vencimento já passou neste mês? Só muda a APRESENTAÇÃO — a conta segue
    *  igual, e o "Total previsto" continua sendo o custo do mês inteiro. */
   jaPassou?:   boolean;
@@ -1483,6 +1489,14 @@ function Linha({
                   marca que é estimativa, e o cabeçalho da seção diz "você
                   confirma no dia" — o chip repetia a mesma informação uma
                   terceira vez. */}
+              {/* Não cai neste mês: diz quando cai, sem "venceu" nem botões. */}
+              {fora && (
+                <span className="inline-flex items-center gap-0.5 px-1.5 py-px sm:py-0.5 rounded-md font-medium bg-muted/60 tabular-nums">
+                  {fora.tipo === 'encerrada'
+                    ? 'encerrada'
+                    : `${fora.tipo === 'comeca' ? 'começa em' : 'próxima em'} ${fora.data!.slice(8, 10)}/${fora.data!.slice(5, 7)}`}
+                </span>
+              )}
               {pago && (
                 <span className="inline-flex items-center gap-0.5 px-1.5 py-px sm:py-0.5 rounded-md font-semibold
                                  bg-emerald-500/12 text-emerald-600 dark:text-emerald-400">
@@ -1562,7 +1576,7 @@ function Linha({
               {/* "Pular mês" à vista (pedido do dono, dez/2026): antes só existia
                   escondido dentro do "excluir" ("Só este mês"). Pular = a conta
                   não acontece neste mês e a Sora não lança nada dela. */}
-              {!pago && !pulado && !emAntecipar && !emConfirm && (
+              {!pago && !pulado && !fora && !emAntecipar && !emConfirm && (
                 <button
                   type="button"
                   onClick={() => onPularMes(item.id)}
