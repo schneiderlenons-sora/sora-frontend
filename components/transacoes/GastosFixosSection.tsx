@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Repeat, Plus, Trash2, Loader2, Check, X, Calendar,
   ArrowDownRight, ArrowUpRight, Sparkles, CircleDashed, Pencil, Circle,
-  Bell, ChevronDown, Link2, EyeOff, TrendingUp, Wallet as WalletIcon, Clock,
+  Bell, ChevronDown, Link2, EyeOff, TrendingUp, Wallet as WalletIcon, Clock, SkipForward,
 } from 'lucide-react';
 import { api, type ModoLancamentoFixo, type SugestaoCategoriaFixa } from '@/lib/api';
 import useSWR, { mutate as mutateGlobal, useSWRConfig } from 'swr';
@@ -15,6 +15,7 @@ import { nomeCategoria, temaDeContaFixa } from '@/lib/categorias';
 import { calcularSaldoProjetado, diaHojeSP } from '@/lib/saldo-projetado';
 import { contasDoPessoal } from '@/lib/conta-empresa';
 import { ocorrenciasNoMes, variasNoMes, descreveQuando } from '@/lib/frequencia-recorrencia';
+import { estadoDasVezes, resumoDasVezes, type ResumoVezes, type Vez, type TxDaVez, type AjusteDaVez } from '@/lib/vezes-do-mes';
 import { useTemaCategoria } from '@/contexts/CategoriasUserContext';
 
 const BRAND = 'hsl(var(--primary))';
@@ -82,7 +83,7 @@ import { useConferirCobranca } from '@/components/previstos/ConferirCobranca';
 import { podeDarBaixa } from '@/lib/baixa-previsto';
 import {
   mesAtualSP, posicaoDoMes, venceuNoMes, estadoDasOcorrencias, valorNoMes,
-  type EstadoOcorrencia,
+  type EstadoOcorrencia, type Quitacao, type Ajuste,
 } from '@/lib/previstos-mes';
 import { useFmt } from '@/lib/valores-ocultos';
 import { useDinheiro, useMoedaBase } from '@/lib/moeda-base';
@@ -181,21 +182,57 @@ export default function GastosFixosSection({ phone, wallets, mesRef: mesRefProp 
   // `prever`/`nao_lancar` a transação nasce PENDENTE de propósito, e o card
   // a exibia com "✓ pago" numa conta que nem tinha vencido. A regra (com qual
   // valor ela entra, o que vence o quê) mora em `lib/previstos-mes`, testada.
-  const [estados, setEstados] = useState<Map<string, EstadoOcorrencia>>(new Map());
+  const [estadosBase, setEstados] = useState<Map<string, EstadoOcorrencia>>(new Map());
+  // As quitações e ajustes CRUS do mês: as contas de várias vezes precisam
+  // deles pra saber QUAL vez foi paga (lib/vezes-do-mes.ts).
+  const [ocorrCru, setOcorrCru] = useState<{ quitacoes: (Quitacao & TxDaVez)[]; ajustes: (Ajuste & AjusteDaVez)[] } | null>(null);
+  const [versaoOcorr, setVersaoOcorr] = useState(0);
+  const mesDoEstado = useRef(mesRef);
   useEffect(() => {
     if (!phone) return;
     let vivo = true;
     // Zera ao trocar de mês: sem isto o mês novo herdaria por um instante os
     // selos do anterior — que é a cara do bug que esta mudança corrige.
-    setEstados(new Map());
+    if (mesDoEstado.current !== mesRef) { setEstados(new Map()); setOcorrCru(null); mesDoEstado.current = mesRef; }
     api.previstos.ocorrencias(phone, mesRef, mesRef)
       .then((r: any) => {
         if (!vivo) return;
         setEstados(estadoDasOcorrencias(mesRef, r?.quitacoes, r?.ajustes));
+        setOcorrCru({ quitacoes: r?.quitacoes || [], ajustes: r?.ajustes || [] });
       })
       .catch(() => {});
     return () => { vivo = false; };
-  }, [phone, mesRef]);
+  }, [phone, mesRef, versaoOcorr]);
+
+  // ── CONTAS QUE CAEM VÁRIAS VEZES NO MÊS (semanal, "a cada X dias") ──
+  // Pedido do dono (dez/2026): barbeiro quinzenal de R$ 40 = R$ 80 no mês, e
+  // pagar a 1ª vez deixa "R$ 40 de 80 pagos" — não o mês inteiro pago.
+  const vezesPorId = useMemo(() => {
+    const m = new Map<string, { vezes: Vez[]; resumo: ResumoVezes }>();
+    if (!ocorrCru) return m;
+    for (const i of itens) {
+      if (!variasNoMes(i)) continue;
+      const vezes = estadoDasVezes(i as never, mesRef, {
+        transacoes: ocorrCru.quitacoes.filter((q) => q.recorrenciaId === i.id && q.competencia === mesRef),
+        ajustes: ocorrCru.ajustes.filter((a) => a.recorrenciaId === i.id),
+      });
+      if (vezes.length) m.set(i.id, { vezes, resumo: resumoDasVezes(vezes, i.valor) });
+    }
+    return m;
+  }, [ocorrCru, itens, mesRef]);
+  // O estado POR MÊS das contas de várias vezes sai das vezes: em aberto
+  // enquanto falta alguma (com o que falta como valor), paga quando todas
+  // foram, pulada quando nenhuma conta mais.
+  const estados = useMemo(() => {
+    if (!vezesPorId.size) return estadosBase;
+    const m = new Map(estadosBase);
+    for (const [id, { resumo }] of vezesPorId) {
+      if (resumo.nContam === 0) m.set(id, { situacao: 'pulada', valor: null, transacaoId: null });
+      else if (resumo.aberto <= 0.009) m.set(id, { situacao: 'paga', valor: resumo.pago, transacaoId: null });
+      else m.set(id, { situacao: 'aberta', valor: resumo.aberto, transacaoId: null });
+    }
+    return m;
+  }, [estadosBase, vezesPorId]);
 
   const pagas   = useMemo(() => new Set(
     [...estados].filter(([, e]) => e.situacao === 'paga').map(([id]) => id)), [estados]);
@@ -245,6 +282,9 @@ export default function GastosFixosSection({ phone, wallets, mesRef: mesRefProp 
       setEstados((m) => new Map(m).set(id, { situacao: 'pulada', valor: null, transacaoId: null }));
       setConfirm(null);
       avisarPrevistos(id, true);
+      // Pular apaga a previsão pendente e, na conta de várias vezes, leva só
+      // as vezes sem pagamento: relê o mês.
+      setVersaoOcorr((v) => v + 1);
     } catch { /* silencioso: a linha continua como estava */ }
     finally { setRemovendo(null); }
   // ⚠️ `mesRef` NAS DEPS: sem ele a função guardava o mês do 1º carregamento
@@ -260,6 +300,7 @@ export default function GastosFixosSection({ phone, wallets, mesRef: mesRefProp 
       await api.previstos.removerAjuste({ recorrencia_id: id, competencia: mesRef });
       setEstados((m) => { const n = new Map(m); n.delete(id); return n; });
       avisarPrevistos(id, false);
+      setVersaoOcorr((v) => v + 1);
     } catch { /* silencioso: a linha continua pulada */ }
     finally { setRemovendo(null); }
   }, [mesRef, avisarPrevistos]);
@@ -291,10 +332,15 @@ export default function GastosFixosSection({ phone, wallets, mesRef: mesRefProp 
   const anteciparOcorrencia = useCallback(async (item: Recorrencia, transacaoId?: string, conta?: string | null): Promise<boolean> => {
     setOcupadoAntecipar(item.id);
     setErroAntecipar(null);
+    // Várias vezes no mês: quita a vez mais antiga em aberto, com o valor dela.
+    const varias = vezesPorId.get(item.id);
+    const vez = varias?.resumo.proxima ? varias.vezes.find((v) => v.data === varias.resumo.proxima) : undefined;
+    const valorDaVez = vez?.valor != null ? vez.valor : Number(item.valor) || 0;
     try {
       const feito = await quitarConferindo({
         recorrencia_id: item.id,
         competencia: mesRef,
+        ...(vez ? { ocorrencia: vez.data } : {}),
         // ⚠️ Com `transacao_id` o backend AMARRA a cobrança existente e ignora
         // data/valor/carteira — é o caminho de quem recebe o lançamento pelo
         // banco. Sem ele, cria a transação como sempre fez.
@@ -302,14 +348,15 @@ export default function GastosFixosSection({ phone, wallets, mesRef: mesRefProp 
           ? { transacao_id: transacaoId }
           : {
             data: new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }),
-            valor: Number(item.valor) || undefined,
+            valor: (vez ? valorDaVez : Number(item.valor)) || undefined,
             ...(conta === null
               ? { sem_conta: true }
               : { carteira_nome: (conta ?? item.carteira) ?? null }),
           }),
       }, { titulo: item.descricao || 'Conta fixa', valor: Number(item.valor) || 0, receita: item.tipo === 'Recebimento' });
       if (!feito) return false;
-      marcarPaga(item.id, Number(item.valor) || null);
+      if (vez) setVersaoOcorr((v) => v + 1);
+      else marcarPaga(item.id, Number(item.valor) || null);
       setAntecipando(null);
       // A baixa cria a transação e mexe no saldo: lista, saldos, resumo, o
       // Extrato e a aba Previstos precisam revalidar. ⚠️ `mutate` do
@@ -327,7 +374,7 @@ export default function GastosFixosSection({ phone, wallets, mesRef: mesRefProp 
   // carregamento. Testado: marcar pago em OUTUBRO, com a aba aberta em
   // novembro, respondia "já quitada" (a de novembro) e não gravava nada —
   // enquanto a tela mostrava "pago".
-  }, [mesRef, avisarPrevistos, marcarPaga, quitarConferindo]);
+  }, [mesRef, avisarPrevistos, marcarPaga, quitarConferindo, vezesPorId]);
 
   const carregar = useCallback(async () => {
     if (!phone) { setCarreg(false); return; }
@@ -635,12 +682,15 @@ export default function GastosFixosSection({ phone, wallets, mesRef: mesRefProp 
   // erro na cara da pessoa. Em mês passado continua valendo: é justamente onde
   // mora a conta atrasada que ela quer marcar.
   const podeAntecipar = useCallback((i: Recorrencia) =>
-    posMes !== 'futuro' && podeDarBaixa(i, {
-      paga: pagas.has(i.id) || lancadas.has(i.id),
-      pulada: puladas.has(i.id),
-      ocorrenciasNoMes: ocorrenciasNoMes(i, mesRef),
-    }),
-  [pagas, lancadas, puladas, mesRef, posMes]);
+    posMes !== 'futuro' && (vezesPorId.has(i.id)
+      // Várias vezes no mês: enquanto houver vez a pagar (a mais antiga).
+      ? !!vezesPorId.get(i.id)!.resumo.proxima
+      : podeDarBaixa(i, {
+        paga: pagas.has(i.id) || lancadas.has(i.id),
+        pulada: puladas.has(i.id),
+        ocorrenciasNoMes: ocorrenciasNoMes(i, mesRef),
+      })),
+  [pagas, lancadas, puladas, mesRef, posMes, vezesPorId]);
 
   // Contas que a confirmação oferece: as de débito (cartão não paga conta).
   const contasDaBaixa = useMemo(
@@ -959,7 +1009,9 @@ export default function GastosFixosSection({ phone, wallets, mesRef: mesRefProp 
               </p>
               <ul className="divide-y divide-border/50">
                 {g.itens.map((item, idx) => (
-                  <Linha key={item.id} item={item} idx={idx} pago={pagas.has(item.id)} lancado={lancadas.has(item.id)} valorReal={estados.get(item.id)?.valor ?? null}
+                  <Linha key={item.id} item={item} idx={idx} pago={pagas.has(item.id)} lancado={lancadas.has(item.id)}
+                    valorReal={vezesPorId.has(item.id) ? null : (estados.get(item.id)?.valor ?? null)}
+                    progresso={vezesPorId.get(item.id)?.resumo ?? null}
                     pulado={puladas.has(item.id)} onPularMes={pularMes} onDespularMes={despularMes}
                     confirmando={confirmando} removendo={removendo}
                     onPedir={setConfirm} onCancelar={cancelar}
@@ -1127,7 +1179,9 @@ export default function GastosFixosSection({ phone, wallets, mesRef: mesRefProp 
               </p>
               <ul className="divide-y divide-border/50">
                 {g.itens.map((item, idx) => (
-                  <Linha key={item.id} item={item} idx={idx} pago={pagas.has(item.id)} lancado={lancadas.has(item.id)} valorReal={estados.get(item.id)?.valor ?? null}
+                  <Linha key={item.id} item={item} idx={idx} pago={pagas.has(item.id)} lancado={lancadas.has(item.id)}
+                    valorReal={vezesPorId.has(item.id) ? null : (estados.get(item.id)?.valor ?? null)}
+                    progresso={vezesPorId.get(item.id)?.resumo ?? null}
                     pulado={puladas.has(item.id)} onPularMes={pularMes} onDespularMes={despularMes}
                     confirmando={confirmando} removendo={removendo}
                     onPedir={setConfirm} onCancelar={cancelar}
@@ -1244,7 +1298,7 @@ function LinhaConta({ icone, rotulo, valor, dica, cor }: {
 // Linha de uma recorrência (gasto ou receita, fixa ou variável)
 // ─────────────────────────────────────────────────────────────
 function Linha({
-  item, idx, confirmando, removendo, onPedir, onCancelar, onEditar, onModo, pago, lancado, valorReal, pulado, onPularMes, onDespularMes,
+  item, idx, confirmando, removendo, onPedir, onCancelar, onEditar, onModo, pago, lancado, valorReal, pulado, onPularMes, onDespularMes, progresso,
   sugCat, onAceitarCat, onIgnorarCat, jaPassou,
   podeAntecipar, emAntecipar, ocupadoAntecipar, erroAntecipar, onPedirAntecipar, onAntecipar,
   contasDaBaixa,
@@ -1271,6 +1325,8 @@ function Linha({
   lancado?:    boolean;
   /** Valor do lançamento real, quando existe. */
   valorReal?:  number | null;
+  /** Conta de várias vezes no mês: quanto já foi pago do total e a próxima vez. */
+  progresso?:  ResumoVezes | null;
   /** Ocorrência pulada neste mês (ajuste `pulado`). */
   pulado?:     boolean;
   onPularMes:  (id: string) => void;
@@ -1428,6 +1484,13 @@ function Linha({
                   <Check size={9} /> {ehGasto ? 'pago' : 'recebido'}
                 </span>
               )}
+              {/* Várias vezes no mês com parte paga: "R$ 40 de R$ 80 pagos". */}
+              {!pago && progresso && progresso.pago > 0 && (
+                <span className="inline-flex items-center gap-0.5 px-1.5 py-px sm:py-0.5 rounded-md font-semibold tabular-nums
+                                 bg-emerald-500/12 text-emerald-600 dark:text-emerald-400">
+                  <Check size={9} /> {fmtCru(progresso.pago)} de {fmtCru(progresso.total)} {ehGasto ? 'pagos' : 'recebidos'}
+                </span>
+              )}
               {/* ⚠️ NÃO É VERDE E NÃO DIZ "PAGO". Esta conta tem lançamento no
                   mês mas segue em aberto — era ela que aparecia como paga e fez
                   o cliente escrever "aparecem pagos sendo que nem paguei nada
@@ -1483,9 +1546,28 @@ function Linha({
                   className="inline-flex items-center gap-1 px-2 py-2 -my-2 sm:py-1 sm:-my-1 rounded-md font-semibold
                              border border-primary/40 text-primary bg-transparent
                              hover:bg-primary/10 transition-colors active:scale-[0.97]"
-                  aria-label={`Marcar ${item.descricao} como ${ehGasto ? 'paga' : 'recebida'} neste mês`}
+                  aria-label={progresso?.proxima
+                    ? `Marcar ${item.descricao} de ${progresso.proxima.slice(8, 10)}/${progresso.proxima.slice(5, 7)} como ${ehGasto ? 'paga' : 'recebida'}`
+                    : `Marcar ${item.descricao} como ${ehGasto ? 'paga' : 'recebida'} neste mês`}
                 >
                   <Circle size={9} /> {ehGasto ? 'Marcar pago' : 'Marcar recebido'}
+                  {progresso?.proxima ? <span className="font-medium tabular-nums">{` ${progresso.proxima.slice(8, 10)}/${progresso.proxima.slice(5, 7)}`}</span> : null}
+                </button>
+              )}
+              {/* "Pular mês" à vista (pedido do dono, dez/2026): antes só existia
+                  escondido dentro do "excluir" ("Só este mês"). Pular = a conta
+                  não acontece neste mês e a Sora não lança nada dela. */}
+              {!pago && !pulado && !emAntecipar && !emConfirm && (
+                <button
+                  type="button"
+                  onClick={() => onPularMes(item.id)}
+                  disabled={removendo === item.id}
+                  className="inline-flex items-center gap-1 px-2 py-2 -my-2 sm:py-1 sm:-my-1 rounded-md font-semibold
+                             text-muted-foreground hover:text-foreground hover:bg-muted transition-colors active:scale-[0.97] disabled:opacity-60"
+                  aria-label={`Pular ${item.descricao} neste mês: não acontece e a Sora não lança nada`}
+                  title="Não acontece neste mês: sai da previsão e a Sora não lança nada"
+                >
+                  {removendo === item.id ? <Loader2 size={9} className="animate-spin" /> : <SkipForward size={9} />} Pular mês
                 </button>
               )}
             </div>

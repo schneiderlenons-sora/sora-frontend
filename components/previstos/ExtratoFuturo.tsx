@@ -99,7 +99,7 @@ export type AcaoOcorrencia = {
    * chegou a nomear: a conta NÃO foi paga. Hoje a Sora afirma que foi, o saldo
    * fica errado para sempre e a dívida fica invisível.
    */
-  acao: 'quitar' | 'pular' | 'adiar' | 'corrigir' | 'nao-paguei' | 'despular' | 'ajustar-valor';
+  acao: 'quitar' | 'pular' | 'pular-mes' | 'adiar' | 'corrigir' | 'nao-paguei' | 'despular' | 'ajustar-valor';
   data?: string;
   valor?: number;
   /**
@@ -662,8 +662,16 @@ export default function ExtratoFuturo({
                           botões numa linha só, cada alvo cairia a ~80px num
                           iPhone e o rótulo quebraria no meio. Em 2×2 todos
                           mantêm os 44pt de toque. */}
+                      {/* Conta que cai VÁRIAS vezes no mês: "Paguei" quita sempre a
+                          vez mais antiga em aberto (os pagamentos ocupam as vezes
+                          em ordem), então o botão só existe nela. */}
+                      {l.ocorrencia && !l.vezProxima && (
+                        <p className="text-[11px] text-muted-foreground px-0.5">
+                          {receita ? 'Recebi' : 'Paguei'} fica na vez mais antiga em aberto deste mês. Aqui dá pra pular só esta vez ou o mês todo.
+                        </p>
+                      )}
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                        <AcaoBtn
+                        {(!l.ocorrencia || l.vezProxima) && <AcaoBtn
                           icone={<Check size={15} />} rotulo={receita ? 'Recebi' : 'Paguei'}
                           ativo={quitando === id}
                           ocupado={ocupado === l.recorrenciaId}
@@ -677,14 +685,22 @@ export default function ExtratoFuturo({
                             // A conta começa na da própria previsão; sem ela, "nenhuma".
                             setQuitacao({ data: l.data > hoje ? hoje : l.data, valor: String(l.valor).replace('.', ','), conta: l.carteira || '' });
                           }}
-                        />
+                        />}
+                        {l.ocorrencia ? (
+                          // Adiar uma vez só ainda não existe: a próxima vez já vem logo.
+                          <AcaoBtn
+                            icone={<SkipForward size={15} />} rotulo="Pular o mês"
+                            onClick={() => { onAcao({ linha: l, acao: 'pular-mes' }); setAberta(null); }}
+                          />
+                        ) : (
+                          <AcaoBtn
+                            icone={<CalendarClock size={15} />} rotulo="Adiar"
+                            ativo={adiando === id}
+                            onClick={() => setAdiando(adiando === id ? null : id)}
+                          />
+                        )}
                         <AcaoBtn
-                          icone={<CalendarClock size={15} />} rotulo="Adiar"
-                          ativo={adiando === id}
-                          onClick={() => setAdiando(adiando === id ? null : id)}
-                        />
-                        <AcaoBtn
-                          icone={<SkipForward size={15} />} rotulo="Pular"
+                          icone={<SkipForward size={15} />} rotulo={l.ocorrencia ? 'Pular esta vez' : 'Pular'}
                           onClick={() => { onAcao({ linha: l, acao: 'pular' }); setAberta(null); }}
                         />
                         <AcaoBtn
@@ -703,7 +719,7 @@ export default function ExtratoFuturo({
                         <div className="rounded-lg border border-border/40 bg-background/60 p-3 space-y-2">
                           <label className="block text-[11px] font-semibold text-muted-foreground"
                                  htmlFor={`vl-${id}`}>
-                            Valor desta conta em {nomeMesCurto(l.competencia || l.data)}
+                            {l.ocorrencia ? `Valor desta vez (${diaMes(l.ocorrencia)})` : `Valor desta conta em ${nomeMesCurto(l.competencia || l.data)}`}
                           </label>
                           <div className="flex items-center gap-2">
                             <span className="text-sm text-muted-foreground flex-shrink-0">{simbolo}</span>
@@ -1025,7 +1041,7 @@ export default function ExtratoFuturo({
                 <div className="min-w-0 flex-1">
                   <p className="text-sm text-foreground truncate">{p.descricao}</p>
                   <p className="text-[11px] text-muted-foreground truncate">
-                    {diaMes(p.data)}{p.carteira ? ` · ${p.carteira}` : ''} · {p.tipo === 'Recebimento' ? '+' : '−'} {fmt(p.valor)}
+                    {p.mesTodo ? `o mês todo (${nomeMesCurto(p.competencia)})` : diaMes(p.data)}{p.carteira ? ` · ${p.carteira}` : ''}{p.mesTodo ? '' : ` · ${p.tipo === 'Recebimento' ? '+' : '−'} ${fmt(p.valor)}`}
                   </p>
                 </div>
                 <button

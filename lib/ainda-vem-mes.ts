@@ -48,7 +48,10 @@ type Rec = {
   modo_lancamento?: string | null; ativa?: boolean | null;
   /** Vem do servidor (services/resolvidasNoMes.js): paga OU pulada neste mês. */
   resolvida_no_mes?: boolean | null;
+  /** Semanal / "a cada X dias": cada vez do mês com o seu estado (GET /recorrencias). */
+  vezes_no_mes?: VezNoMes[] | null;
 };
+export type VezNoMes = { data: string; estado: 'aberta' | 'paga' | 'lancada' | 'pulada'; valor?: number | null };
 type Div = {
   id: string; titulo?: string | null; valor_parcela?: number | string | null;
   dia_vencimento?: number | null; status?: string | null; nos_previstos?: boolean | null;
@@ -61,6 +64,16 @@ type Fat = {
 };
 
 const hojeISO = (agora: Date) => agora.toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+
+/**
+ * Quantas das vezes que AINDA VÊM (de hoje em diante, neste mês) já estão
+ * resolvidas — pagas adiantado, lançadas ou puladas. Só conta que cai várias
+ * vezes no mês traz `vezes_no_mes`. Espelho de services/aindaVemMes.js.
+ */
+function vezesResolvidasAdiante(r: Rec, agora: Date): number {
+  const hoje = hojeISO(agora);
+  return (r.vezes_no_mes || []).filter((v) => v.estado !== 'aberta' && v.data >= hoje && v.data.slice(0, 7) === hoje.slice(0, 7)).length;
+}
 
 /**
  * A parcela de dívida AINDA cai neste mês? Pelo `proximoVencimento` — a regra
@@ -84,7 +97,7 @@ export function parcelaAindaNoMes(d: Div, agora: Date = new Date()): boolean {
  */
 export function vezesAindaNaLista(r: Rec, agora: Date = new Date()): number {
   if (r.resolvida_no_mes) return 0;
-  return vezesQueAindaVem(itemPrevistoDe(r as Parameters<typeof itemPrevistoDe>[0]), agora);
+  return Math.max(0, vezesQueAindaVem(itemPrevistoDe(r as Parameters<typeof itemPrevistoDe>[0]), agora) - vezesResolvidasAdiante(r, agora));
 }
 
 export function previstosRestantesDoMes(p: {
@@ -108,7 +121,7 @@ export function previstosRestantesDoMes(p: {
       const item = itemPrevistoDe(r as Parameters<typeof itemPrevistoDe>[0]);
       const naoMensal = !!r.frequencia && r.frequencia !== 'mensal';
       const vezes = naoMensal
-        ? vezesQueAindaVem(item, agora)
+        ? Math.max(0, vezesQueAindaVem(item, agora) - vezesResolvidasAdiante(r, agora))
         : ((r.modo_lancamento || 'lancar') === 'nao_lancar'
           ? (aindaVemNoMes(item, agora) ? 1 : 0)
           : (Number(r.dia_vencimento) > diaHoje ? 1 : 0));

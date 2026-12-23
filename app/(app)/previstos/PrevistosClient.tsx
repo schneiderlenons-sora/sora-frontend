@@ -43,6 +43,7 @@ import {
 import GraficoMeses, { BarraDividida, type BarraMes } from '@/components/previstos/GraficoMeses';
 import FormRecorrencia, { type RecorrenciaForm } from '@/components/previstos/FormRecorrencia';
 import { descreveQuando, descreveFim, ocorrenciasNoMes, hojeSP } from '@/lib/frequencia-recorrencia';
+import { resumoDasVezes, type Vez } from '@/lib/vezes-do-mes';
 import { criarPrevistoUnico } from '@/lib/previsto-unico';
 import { temaDeContaFixa } from '@/lib/categorias';
 import CategoriaIcon from '@/components/ui/CategoriaIcon';
@@ -116,6 +117,11 @@ type ItemComposicao = {
    */
   jaVezes?: number;
   totalVezes?: number;
+  /**
+   * Conta que cai VÁRIAS vezes no mês (semanal, "a cada X dias"): quanto já
+   * foi PAGO do total do mês — o "R$ 40 de 80 pagos" (pedido do dono, dez/2026).
+   */
+  progresso?: { pago: number; total: number };
 };
 
 /** Distribui os itens nos blocos, na ordem do catálogo. */
@@ -473,6 +479,9 @@ export default function PrevistosClient({ phoneInicial }: { phoneInicial?: strin
     if (!linha.recorrenciaId || !linha.competencia) return;
     setErroAcaoExtrato(null);
     const base = { recorrencia_id: linha.recorrenciaId, competencia: linha.competencia };
+    // Conta que cai VÁRIAS vezes no mês (semanal, "a cada X dias"): pular e
+    // mudar o valor agem só NESTA vez — a chave do ajuste é o dia dela.
+    const baseDaVez = linha.ocorrencia ? { ...base, competencia: linha.ocorrencia } : base;
 
     // ── Correções de uma linha JÁ LANÇADA (Fase C) ──────────────────────────
     //
@@ -516,6 +525,7 @@ export default function PrevistosClient({ phoneInicial }: { phoneInicial?: strin
             ? { sem_conta: true }
             : { carteira_nome: (a.conta ?? linha.carteira) ?? null }),
           ...(a.transacaoBanco ? { transacao_id: a.transacaoBanco } : {}),
+          ...(linha.ocorrencia ? { ocorrencia: linha.ocorrencia } : {}),
         }, { titulo: linha.descricao, valor: Number(a.valor) || linha.valor, receita: linha.tipo === 'Recebimento' });
         if (!feito) return false;
         // ⚠️ A baixa agora DEBITA o saldo da conta manual e cria a linha paga:
@@ -524,15 +534,18 @@ export default function PrevistosClient({ phoneInicial }: { phoneInicial?: strin
         // `recarregarRec`: a manchete lê `resolvida_no_mes` da lista de contas fixas.
         await Promise.all([recarregarOcorr(), recarregarRec(), mutTxA?.(), mutTxB?.(), mutTxExtra?.(), mutWal?.()]);
         return;
+      } else if (acao === 'pular-mes') {
+        // "Pular este mês" inteiro numa conta de várias vezes (as pagas ficam).
+        await api.previstos.ajuste({ ...base, status: 'pulado' });
       } else if (acao === 'ajustar-valor') {
         // ⚠️ `status: 'valor'` mantém a previsão ABERTA e só troca o número —
         // a coluna `novo_valor` e o `extrato-futuro` já a respeitavam, faltava
         // poder gravá-la sem pular nem adiar. Exige a migration 181 (o CHECK
         // recusa 'valor' sem ela, e a rota devolve 409 explicando).
         if (!(Number(a.valor) > 0)) return;
-        await api.previstos.ajuste({ ...base, status: 'valor', novo_valor: Number(a.valor) });
+        await api.previstos.ajuste({ ...baseDaVez, status: 'valor', novo_valor: Number(a.valor) });
       } else if (acao === 'pular') {
-        await api.previstos.ajuste({ ...base, status: 'pulado' });
+        await api.previstos.ajuste({ ...baseDaVez, status: 'pulado' });
       } else if (acao === 'despular') {
         // Desfaz o "Pular" — a ocorrência volta a ser prevista. Antes não havia
         // volta pela tela (a rota existia, nenhum botão a chamava).
@@ -544,7 +557,9 @@ export default function PrevistosClient({ phoneInicial }: { phoneInicial?: strin
         if (!a.data) return;
         await api.previstos.ajuste({ ...base, status: 'movido', nova_data: a.data });
       }
-      await Promise.all([recarregarOcorr(), recarregarRec()]);
+      // Pular apaga a previsão pendente que o cron já tinha criado: as
+      // transações também mudam.
+      await Promise.all([recarregarOcorr(), recarregarRec(), ...(acao === 'pular' || acao === 'pular-mes' ? [mutTxA?.(), mutTxB?.(), mutTxExtra?.()] : [])]);
     } catch (e) { falhou(e); }
     finally { setQuitandoRec(null); }
   }
@@ -840,15 +855,23 @@ export default function PrevistosClient({ phoneInicial }: { phoneInicial?: strin
     const doTipo = (tipo: string) => recorrencias
       .filter((r: any) => r.tipo === tipo && Number(r.valor) > 0)
       .map((r: any) => {
-        const total = ocorrenciasNoMes(r, ymHoje);
+        // Várias vezes no mês: cada vez tem estado (GET /recorrencias traz
+        // `vezes_no_mes`). A pulada não conta nem no total nem no "já".
+        const vezes: Vez[] | null = Array.isArray(r.vezes_no_mes) ? r.vezes_no_mes : null;
+        const resumo = vezes ? resumoDasVezes(vezes, r.valor) : null;
+        const total = resumo ? resumo.nContam : ocorrenciasNoMes(r, ymHoje);
         // ⚠️ Paga/pulada no mês conta como JÁ (resolvida_no_mes) — antes só a
         // data decidia, e a conta paga antes do vencimento seguia "ainda sai"
         // embaixo de uma manchete que já a tinha descontado.
         const ainda = Math.min(total, vezesAindaNaLista(r));
-        return { r, total, ainda, ja: Math.max(0, total - ainda) };
+        return { r, total, ainda, ja: Math.max(0, total - ainda), resumo };
       })
       .filter((x) => x.total > 0)
-      .map((x) => itemDaRecorrencia(x.r, x.total, x.ja));
+      .map((x) => {
+        const item = itemDaRecorrencia(x.r, x.total, x.ja);
+        if (!x.resumo) return item;
+        return { ...item, valor: x.resumo.total, progresso: { pago: x.resumo.pago, total: x.resumo.total } };
+      });
 
     // ⚠️ Dívida e fatura entram no MESMO balde dos gastos fixos. Elas já foram
     // um card separado nesta tela, e aí não existia lugar nenhum que
@@ -1450,7 +1473,11 @@ function LinhaComposicao({
   // "já veio" · "2 de 5 já" · nada, quando ainda não aconteceu nenhuma vez.
   const total = item.totalVezes || 1;
   const ja = Math.min(total, item.jaVezes || 0);
-  const marcaJa = ja <= 0 ? null : (ja >= total ? 'já' : `${ja} de ${total}`);
+  // Várias vezes no mês com algo pago: "R$ 40,00 pagos" ao lado do total da
+  // linha (R$ 80,00) diz mais que "1 de 2".
+  const marcaJa = item.progresso && item.progresso.pago > 0
+    ? (item.progresso.pago >= item.progresso.total ? 'pago' : `${fmt(item.progresso.pago)} pagos`)
+    : ja <= 0 ? null : (ja >= total ? 'já' : `${ja} de ${total}`);
   const confirmandoEste = confirmando === item.id;
   const saindo = removendo === item.id;
   const Tag: any = editavel ? 'button' : 'div';

@@ -868,6 +868,9 @@ export const api = {
       /** Antes de criar, o servidor confere se a cobrança já chegou do banco (409
        *  `cobranca_ja_chegou`). Use pelo hook `useConferirCobranca`. */
       conferir?: boolean;
+      /** Conta que cai VÁRIAS vezes no mês: o dia da vez ('YYYY-MM-DD'). Sem
+       *  ele, a vez mais antiga em aberto (services/vezesDoMes.js). */
+      ocorrencia?: string;
     }) => req<any>('/api/previstos/quitar', { method: 'POST', body: JSON.stringify(body) }),
     ajuste: (body: {
       recorrencia_id: string; competencia: string;

@@ -29,6 +29,7 @@ import { valorDaParcelaEm } from './planilha-parcelas';
 import { montarExtrato, type TransacaoExtrato, type Ajuste } from './extrato-futuro';
 import type { ItemRecorrente, ItemParcelado } from './previstos';
 import { venceEm, variasNoMes, descreveIntervalo } from './frequencia-recorrencia';
+import { estadoDasVezes, type Vez } from './vezes-do-mes';
 
 /** "semanal" / "a cada 2 semanas" — só pra conta fixa que cai várias vezes no mês. */
 const ritmoDe = (r: { frequencia?: string | null; intervalo_dias?: number | null } | null | undefined) =>
@@ -62,8 +63,12 @@ export type ItemConta = {
   transacaoId?: string | null;
   cartaoId?: string | null;
   dividaId?: string | null;
-  /** Cai várias vezes no mês (semanal ou "a cada X dias"): sem ações por mês. */
+  /** Cai várias vezes no mês (semanal ou "a cada X dias"): as ações são por VEZ. */
   semanal?: boolean;
+  /** Conta de várias vezes: o dia DESTA vez ('YYYY-MM-DD'). */
+  ocorrencia?: string | null;
+  /** É a vez mais antiga em aberto do mês — a única onde "Paguei" age. */
+  vezProxima?: boolean;
   /** Texto do ritmo quando `semanal`: "semanal", "a cada 2 semanas", "a cada 10 dias". */
   ritmo?: string;
   adiada?: boolean;
@@ -79,6 +84,8 @@ export type DividaConta = ItemParcelado & {
 export type QuitacaoConta = {
   recorrenciaId: string; competencia: string;
   transacaoId?: string | null; data?: string | null; valor?: number | null; pago?: boolean | null;
+  /** Ordem em que os pagamentos ocupam as vezes de uma conta de várias vezes. */
+  criadoEm?: string | null;
   /** Paga em conta conectada, sem lançamento (migration 241): desfazer = apagar o ajuste. */
   semLancamento?: boolean | null;
 };
@@ -156,6 +163,29 @@ export function montarContasDoMes(p: {
   const recPorId = new Map((p.recorrencias || []).filter((r) => r.id).map((r) => [String(r.id), r]));
   const itens: ItemConta[] = [];
 
+  // ── Contas que caem VÁRIAS vezes no mês: o estado de cada vez ──
+  // (lib/vezes-do-mes.ts, a regra do cron). Só pro mês exibido.
+  const vezesDe = new Map<string, Vez[]>();
+  const proximaDe = new Map<string, string | null>();
+  for (const r of p.recorrencias || []) {
+    if (!r.id || !variasNoMes(r)) continue;
+    const rid = String(r.id);
+    const vezes = estadoDasVezes(r as never, mes, {
+      transacoes: (p.quitacoes || []).filter((q) => String(q.recorrenciaId) === rid && q.competencia === mes),
+      ajustes: (p.ajustes || []).filter((a) => String(a.recorrenciaId) === rid),
+    });
+    vezesDe.set(rid, vezes);
+    proximaDe.set(rid, vezes.find((v) => v.estado === 'aberta' || v.estado === 'lancada')?.data ?? null);
+  }
+  /** A vez desta linha: pela data (previsão) ou pela transação (pendente). */
+  const vezDaLinha = (rid: string | null | undefined, ocorrencia: string | null | undefined, transacaoId: string | null | undefined) => {
+    if (!rid || !vezesDe.has(String(rid))) return null;
+    const vezes = vezesDe.get(String(rid))!;
+    const v = ocorrencia ? vezes.find((x) => x.data === ocorrencia)
+      : transacaoId ? vezes.find((x) => x.transacaoId === String(transacaoId)) : undefined;
+    return v ? { ocorrencia: v.data, vezProxima: proximaDe.get(String(rid)) === v.data } : null;
+  };
+
   // Lançamentos que contam: nem cartão, nem transferência/ajuste/fatura, nem "não considerar".
   const txs = (p.transacoes || []).filter((t) =>
     !t.transferencia && !t.ignorar_em && !CATS_FORA.test(String(t.categoria || ''))
@@ -169,7 +199,11 @@ export function montarContasDoMes(p: {
     recorrencias: p.recorrencias || [],
     dividas: (p.dividas || []).map((d) => ({ ...d, nos_previstos: true })),
     faturas: [],
-    quitacoes: (p.quitacoes || []).map((q) => ({ recorrenciaId: q.recorrenciaId, competencia: q.competencia })),
+    // Com pago/valor/criadoEm: a conta de várias vezes precisa deles pra saber QUAL vez foi.
+    quitacoes: (p.quitacoes || []).map((q) => ({
+      recorrenciaId: q.recorrenciaId, competencia: q.competencia,
+      transacaoId: q.transacaoId ?? null, pago: q.pago ?? null, valor: q.valor ?? null, criadoEm: q.criadoEm ?? null,
+    })),
     ajustes: p.ajustes || [],
   });
   for (const dia of ext.dias) {
@@ -197,6 +231,7 @@ export function montarContasDoMes(p: {
         dividaId: l.dividaId ?? null,
         semanal: rec ? variasNoMes(rec) : false,
         ...(ritmoDe(rec) ? { ritmo: ritmoDe(rec) } : {}),
+        ...(vezDaLinha(l.recorrenciaId, l.ocorrencia, l.ocorrencia ? null : l.transacaoId) || {}),
         adiada: !!l.adiada,
       });
     }
@@ -206,6 +241,7 @@ export function montarContasDoMes(p: {
   const vistas = new Set<string>();
   for (const q of p.quitacoes || []) {
     if (q.competencia !== mes || q.pago === false) continue;
+    if (vezesDe.has(String(q.recorrenciaId))) continue;     // várias vezes: uma linha por vez, abaixo
     const k = `${q.recorrenciaId}:${q.competencia}`;
     if (vistas.has(k)) continue;
     vistas.add(k);
@@ -224,6 +260,28 @@ export function montarContasDoMes(p: {
       recorrenciaId: q.recorrenciaId, competencia: q.competencia, transacaoId: q.transacaoId ?? null,
       ...(q.semLancamento ? { semLancamento: true } : {}),
     });
+  }
+  // Várias vezes no mês: uma linha paga por VEZ paga (inclusive sem lançamento).
+  for (const [rid, vezes] of vezesDe) {
+    const r = recPorId.get(rid);
+    if (!r) continue;
+    for (const v of vezes) {
+      if (v.estado !== 'paga') continue;
+      const q = v.transacaoId ? (p.quitacoes || []).find((x) => String(x.transacaoId) === v.transacaoId) : undefined;
+      itens.push({
+        chave: `paga:fixa:${rid}:${v.data}`,
+        tipo: r.tipo === 'Recebimento' ? 'receber' : 'pagar',
+        origem: 'fixa',
+        descricao: r.descricao || (r.tipo === 'Recebimento' ? 'Receita fixa' : 'Conta fixa'),
+        valor: cent(v.valor ?? r.valor),
+        estimado: false,
+        data: q?.data ? String(q.data).slice(0, 10) : v.data, status: 'paga',
+        carteira: r.carteira ?? null,
+        recorrenciaId: rid, competencia: mes, transacaoId: v.transacaoId, ocorrencia: v.data,
+        semanal: true, ...(ritmoDe(r) ? { ritmo: ritmoDe(r) } : {}),
+        ...(v.semLancamento ? { semLancamento: true } : {}),
+      });
+    }
   }
   // Parcela de dívida paga no mês (a data do último pagamento).
   for (const d of p.dividas || []) {

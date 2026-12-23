@@ -826,9 +826,9 @@ Quinzenal e Personalizada gravam o MESMO: `frequencia = 'dias'` + `intervalo_dia
 - Regra em `services/frequenciaRecorrencia.js` (`venceHoje`, `calcularDataFim`,
   `variasNoMes`, `ancoraDoIntervalo`); porte em `lib/frequencia-recorrencia.ts`
   (eval compara os dois em ~30 mil casos). Sem âncora ou intervalo NÃO dispara.
-- ⚠️ **Trata como a semanal** (`variasNoMes`): sem chave por mês — sem "Paguei"
-  por mês, sem baixa automática, fora do `resolvidasNoMes` e do
-  `cobrancaDoPrevisto`; o cron deduplica por dia, como na semanal.
+- ⚠️ **Trata como a semanal** (`variasNoMes`): sem chave por mês — sem baixa
+  automática, fora do `resolvidasNoMes` e do `cobrancaDoPrevisto`; o cron
+  deduplica por dia. Pagar e pular são por VEZ: ver a seção abaixo.
 - ⚠️ **Não cai de camada**: se o insert/update completo falhar (242 não rodada),
   responde 409 `migration_242` em vez de gravar uma MENSAL no lugar.
 - Na edição a âncora só é reenviada se a pessoa mexer na data (senão a
@@ -842,6 +842,40 @@ Quinzenal e Personalizada gravam o MESMO: `frequencia = 'dias'` + `intervalo_dia
   (POLP/Supabase em Assinaturas, Cama Box em Casa e decoração). Agora
   `temaDeContaFixa` (lib/categorias.ts): categoria primeiro, descrição só se a
   categoria for genérica; logo de marca continua vencendo. Eval `tema-conta-fixa`.
+
+## Pagar e pular por VEZ + "Pular este mês" (23/12/2026) — sem migration
+
+Pedido do dono: barbeiro de R$ 40 quinzenal = R$ 80 no mês; "Paguei" na 1ª tem
+de deixar "R$ 40 de 80 pagos" (antes o 1º lançamento marcava o MÊS inteiro
+pago e a 2ª vez sumia). E um "pular / desconsiderar este mês" à vista, sem a
+Sora lançar nada.
+- **Regra** (`services/vezesDoMes.js`, porte `lib/vezes-do-mes.ts`, eval de
+  paridade): cada vez do mês (semanal / a cada X dias) tem estado — aberta,
+  paga, lançada (pendente) ou pulada. (1) ajuste do DIA
+  (`previsao_ajustes.competencia = 'YYYY-MM-DD'`, texto livre): pulado | pago
+  (conectada) | valor; (2) as transações do mês (`competencia` continua o mês)
+  ocupam as vezes abertas da mais antiga pra mais nova, na ordem de
+  `created_at`; (3) ajuste `pulado` do MÊS leva as vezes sem pagamento.
+  ⚠️ Por isso **"Paguei" quita sempre a vez mais antiga em aberto** — as telas
+  só oferecem o botão nela (`vezProxima`); pular vale pra qualquer vez.
+- **Rotas**: `/quitar` aceita `ocorrencia` (`quitacao.quitarVez`; conectada
+  grava o pago do DIA); `/ajuste` e `DELETE /ajuste` aceitam competência de
+  dia (só conta de várias vezes, só pulado/valor, dia em que a conta cai);
+  `/ocorrencias` devolve `created_at` (`criadoEm`) e os ajustes de dia CRUS
+  (inclusive o 'pago', que NÃO vira quitação sintética do mês);
+  `GET /recorrencias` traz `vezes_no_mes` (mês corrente) pra lista e o
+  "ainda vem" (`aindaVemMes` dos dois lados desconta as vezes resolvidas).
+- ⚠️ **Pular apaga a previsão PENDENTE** que o cron já criou (mensal: as do
+  mês; várias: a da vez, ou as do mês) — nunca a do banco nem a dividida.
+  Pular mês/vez já PAGO → 409 `ja_paga`. O cron pula vez paga/lançada/pulada
+  (`vezResolvida`) e o aviso antecipado também (mensal e várias); variável de
+  várias vezes deduplica pelo DIA em `ultimo_previsto_ym`.
+- **Telas**: Previstos → lista principal (chip "R$ 40,00 pagos" + total do mês),
+  Contas do mês ("Pular" com texto; folha "Só a de dd/mm" × "O mês todo"; pagas
+  uma linha por vez), Extrato (Paguei só na próxima; "Pular esta vez" e "Pular
+  o mês"; pulada do mês = uma linha "o mês todo"); Transações → contas fixas
+  ("R$ 40 de R$ 80 pagos", "Marcar pago dd/mm", **"Pular mês" à vista** em
+  todas as contas fixas, inclusive mensais).
 
 ## Conta conectada: conta fixa é só lembrete e "Paguei" não lança (23/12/2026) — migration 241
 

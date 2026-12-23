@@ -1,5 +1,6 @@
 import { valorDaParcelaEm } from './planilha-parcelas';
-import { venceEm, type RecorrenciaQuando } from './frequencia-recorrencia';
+import { venceEm, variasNoMes, type RecorrenciaQuando } from './frequencia-recorrencia';
+import { estadoDasVezes, type Vez } from './vezes-do-mes';
 import type { ItemRecorrente, ItemParcelado, FaturaProjetada } from './previstos';
 import { usaMinhaParte, valorNoPrevisto } from './parte-na-fatura';
 import { proximoVencimento, ocorrencia } from './vencimento-divida';
@@ -75,6 +76,16 @@ export type LinhaExtrato = {
   dividaId?: string | null;
   adiada?: boolean;
   /**
+   * Conta que cai VÁRIAS vezes no mês (semanal, "a cada X dias"): o dia DESTA
+   * vez ('YYYY-MM-DD'). É por ele que "Paguei" e "Pular" agem numa vez só.
+   */
+  ocorrencia?: string | null;
+  /**
+   * É a vez mais antiga em aberto do mês? "Paguei" sempre quita ESSA (os
+   * pagamentos ocupam as vezes em ordem) — a tela só oferece o botão nela.
+   */
+  vezProxima?: boolean;
+  /**
    * Já está DENTRO do `saldoInicial` — aparece na lista, mas não move o saldo.
    *
    * ⚠️ ISTO IMPEDE UMA DUPLA CONTAGEM SILENCIOSA. `saldoInicial` é o saldo atual
@@ -116,15 +127,22 @@ export type Extrato = {
    * aparece na previsão" — ela tinha sido pulada com um toque).
    */
   puladas: { recorrenciaId: string; competencia: string; data: string; descricao: string;
-    valor: number; tipo: 'Gasto' | 'Recebimento'; carteira: string | null }[];
+    valor: number; tipo: 'Gasto' | 'Recebimento'; carteira: string | null;
+    /** Conta de várias vezes com o MÊS inteiro pulado (uma linha só pra desfazer). */
+    mesTodo?: boolean }[];
 };
 
-export type Quitacao = { recorrenciaId: string; competencia: string };
+export type Quitacao = {
+  recorrenciaId: string; competencia: string;
+  // Só as contas que caem várias vezes no mês leem estes (lib/vezes-do-mes.ts).
+  transacaoId?: string | null; pago?: boolean | null; valor?: number | null; criadoEm?: string | null;
+};
 
 export type Ajuste = {
   recorrenciaId: string;
+  /** 'YYYY-MM' (o mês) ou 'YYYY-MM-DD' (UMA vez de conta semanal / a cada X dias). */
   competencia: string;
-  status: 'pulado' | 'movido';
+  status: 'pulado' | 'movido' | 'valor' | 'pago';
   novaData?: string | null;
   novoValor?: number | null;
 };
@@ -202,6 +220,37 @@ export function montarExtrato(params: {
   const ajustePor = new Map(
     (params.ajustes || []).map((a) => [a.recorrenciaId + ':' + a.competencia, a]),
   );
+  // Semanal / "a cada X dias": o estado de cada VEZ (lib/vezes-do-mes.ts),
+  // calculado uma vez por conta e mês.
+  const quitPorRecMes = new Map<string, Quitacao[]>();
+  for (const q of params.quitacoes || []) {
+    const k = q.recorrenciaId + ':' + q.competencia;
+    if (!quitPorRecMes.has(k)) quitPorRecMes.set(k, []);
+    quitPorRecMes.get(k)!.push(q);
+  }
+  const ajPorRec = new Map<string, Ajuste[]>();
+  for (const a of params.ajustes || []) {
+    if (!ajPorRec.has(a.recorrenciaId)) ajPorRec.set(a.recorrenciaId, []);
+    ajPorRec.get(a.recorrenciaId)!.push(a);
+  }
+  const cacheVezes = new Map<string, Map<string, Vez>>();
+  const vezDe = (r: RecorrenciaQuando, rid: string, dia: string): Vez | undefined => {
+    const k = rid + ':' + ym(dia);
+    if (!cacheVezes.has(k)) {
+      cacheVezes.set(k, new Map(estadoDasVezes(r, ym(dia), {
+        transacoes: quitPorRecMes.get(k) || [], ajustes: ajPorRec.get(rid) || [],
+      }).map((v) => [v.data, v])));
+    }
+    return cacheVezes.get(k)!.get(dia);
+  };
+  const proximaDoMes = (rid: string, comp: string) => {
+    for (const v of cacheVezes.get(rid + ':' + comp)?.values() || []) if (v.estado === 'aberta' || v.estado === 'lancada') return v.data;
+    return null;
+  };
+  const mesPulado = (rid: string, comp: string) =>
+    (ajPorRec.get(rid) || []).some((a) => a.competencia === comp && a.status === 'pulado');
+  const puladaVista = new Set<string>();
+
   const filtro = params.carteiras && params.carteiras.length ? new Set(params.carteiras) : null;
   const naCarteira = (c?: string | null) => !filtro || (c ? filtro.has(c) : false);
 
@@ -305,6 +354,34 @@ export function montarExtrato(params: {
       if (!venceEm(r as RecorrenciaQuando, dia)) continue;
       const comp = ym(dia);
       const chave = rid + ':' + comp;
+      const descricaoFixa = r.descricao || (r.tipo === 'Gasto' ? 'Conta fixa' : 'Receita fixa');
+      // ── Cai VÁRIAS vezes no mês: cada vez com estado próprio ──
+      if (rid && variasNoMes(r)) {
+        const v = vezDe(r as RecorrenciaQuando, rid, dia);
+        // Paga ou já lançada: a transação é quem aparece (igual à mensal).
+        if (!v || v.estado === 'paga' || v.estado === 'lancada') continue;
+        if (v.estado === 'pulada') {
+          // Pulo do MÊS: uma linha só pra desfazer; pulo do dia: uma por vez.
+          const doMes = mesPulado(rid, comp);
+          const k = doMes ? chave : rid + ':' + dia;
+          if (!puladaVista.has(k) && dia >= de && dia <= ate && naCarteira(r.carteira)) {
+            puladaVista.add(k);
+            puladas.push({
+              recorrenciaId: rid, competencia: doMes ? comp : dia, data: dia,
+              descricao: descricaoFixa, valor: cent(r.valor), tipo: r.tipo, carteira: r.carteira ?? null,
+              ...(doMes ? { mesTodo: true } : {}),
+            });
+          }
+          continue;
+        }
+        push({
+          data: dia, tipo: r.tipo, valor: v.valor != null ? cent(v.valor) : cent(r.valor),
+          descricao: descricaoFixa, carteira: r.carteira ?? null, origem: 'recorrencia', estado: 'previsto',
+          estimado: !!r.valor_variavel, recorrenciaId: rid, competencia: comp, ocorrencia: dia,
+          vezProxima: proximaDoMes(rid, comp) === dia,
+        });
+        continue;
+      }
       if (rid && quitadas.has(chave)) continue;        // já foi paga (vínculo)
       // ⚠️ E a que o CRON já materializou, que não tem vínculo (ver 1B). Sem
       // isto, no dia do vencimento a conta saía DUAS vezes do saldo.

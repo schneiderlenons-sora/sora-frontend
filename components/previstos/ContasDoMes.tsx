@@ -190,6 +190,8 @@ export default function ContasDoMes({
     valor: i.valor, descricao: i.descricao, carteira: i.carteira, origem: 'recorrencia' as const,
     estado: 'previsto' as const, estimado: i.estimado, recorrenciaId: i.recorrenciaId ?? null,
     competencia: i.competencia ?? null, transacaoId: i.transacaoId ?? null,
+    // Conta de várias vezes: a ação é desta VEZ (o dia dela).
+    ocorrencia: i.ocorrencia ?? null,
   });
 
   function abrirPagamento(i: ItemConta) {
@@ -220,13 +222,13 @@ export default function ContasDoMes({
   async function desfazerPaga(i: ItemConta) {
     if (!i.recorrenciaId || !i.competencia) return;
     setTrabalhando(true); setErroLocal(null);
-    try { await api.previstos.removerAjuste({ recorrencia_id: i.recorrenciaId, competencia: i.competencia }); await depois(); }
+    try { await api.previstos.removerAjuste({ recorrencia_id: i.recorrenciaId, competencia: i.ocorrencia || i.competencia }); await depois(); }
     catch (e) { setErroLocal((e as Error)?.message || 'Não consegui desfazer agora.'); }
     finally { setTrabalhando(false); }
   }
-  async function pular(i: ItemConta) {
+  async function pular(i: ItemConta, mesTodo = false) {
     setTrabalhando(true);
-    try { await onAcaoFixa({ linha: linhaDe(i) as never, acao: 'pular' }); setPulando(null); await recarregarAqui(); }
+    try { await onAcaoFixa({ linha: linhaDe(i) as never, acao: mesTodo ? 'pular-mes' : 'pular' }); setPulando(null); await recarregarAqui(); }
     finally { setTrabalhando(false); }
   }
 
@@ -316,7 +318,11 @@ export default function ContasDoMes({
             const st = textoStatus(i, hoje);
             const Icone = ICONE[i.origem];
             const ocupadoAqui = !!i.recorrenciaId && ocupado === i.recorrenciaId;
-            const podePagar = i.status !== 'paga' && !(i.origem === 'fixa' && i.semanal) && !(i.origem === 'avulsa' && !i.transacaoId);
+            // Várias vezes no mês: "Paguei" só na vez mais antiga em aberto (é
+            // ela que o pagamento quita); as outras podem ser puladas.
+            const aberta = i.status !== 'paga';
+            const podePagar = aberta && !(i.origem === 'fixa' && i.semanal && !i.vezProxima) && !(i.origem === 'avulsa' && !i.transacaoId);
+            const podePular = aberta && i.origem === 'fixa' && (!i.semanal || !!i.ocorrencia);
             return (
               <li key={i.chave} className="rounded-2xl border border-border/40 px-3.5 py-3 flex items-center gap-3"
                   style={{ background: 'hsl(var(--bg-card) / 0.5)', ...(i.status === 'atrasada' ? { borderColor: 'color-mix(in srgb, #dc2626 35%, transparent)' } : {}) }}>
@@ -345,20 +351,24 @@ export default function ContasDoMes({
                       Desfazer
                     </button>
                   )}
-                  {podePagar && (
+                  {(podePagar || podePular) && (
                     <div className="flex items-center gap-1">
-                      {i.origem === 'fixa' && (
-                        <button type="button" onClick={() => setPulando(i)} aria-label={`Pular ${i.descricao} este mês`} title="Pular este mês"
-                          className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-muted">
-                          <SkipForward size={14} />
+                      {/* "Pular" com texto, não só o ícone: o pedido foi
+                          justamente achar onde desconsiderar o mês. */}
+                      {podePular && (
+                        <button type="button" onClick={() => setPulando(i)}
+                          aria-label={i.semanal ? `Pular ${i.descricao} desta vez` : `Pular ${i.descricao} este mês`}
+                          title={i.semanal ? 'Pular esta vez' : 'Pular este mês: a Sora não lança nada'}
+                          className="h-8 px-2 rounded-lg text-[11.5px] font-semibold text-muted-foreground hover:bg-muted inline-flex items-center gap-1">
+                          <SkipForward size={13} aria-hidden /> Pular
                         </button>
                       )}
-                      <button type="button" onClick={() => abrirPagamento(i)} disabled={ocupadoAqui}
+                      {podePagar && <button type="button" onClick={() => abrirPagamento(i)} disabled={ocupadoAqui}
                         className="h-8 px-2.5 rounded-lg text-[11.5px] font-bold text-white inline-flex items-center gap-1 disabled:opacity-60"
                         style={{ background: i.tipo === 'receber' ? VERDE : 'hsl(var(--primary))' }}>
                         {ocupadoAqui ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />}
                         {i.tipo === 'receber' ? 'Recebi' : i.origem === 'fatura' || i.origem === 'divida' ? 'Pagar' : 'Paguei'}
-                      </button>
+                      </button>}
                     </div>
                   )}
                 </div>
@@ -409,15 +419,32 @@ export default function ContasDoMes({
           </div>
         </Folha>
       )}
-      {pulando && (
+      {pulando && !pulando.semanal && (
         <Folha titulo="Pular este mês?" onFechar={() => setPulando(null)}>
           <p className="text-sm text-foreground"><b>{pulando.descricao}</b> não vai acontecer em {nomeMes(pulando.competencia || mes)}.</p>
-          <p className="mt-1 text-xs text-muted-foreground">Ela sai da lista e da previsão deste mês. Se pagou, use “Paguei” em vez disto. Dá pra desfazer no Extrato.</p>
+          <p className="mt-1 text-xs text-muted-foreground">Ela sai da lista e da previsão deste mês, e a Sora não lança nada dela neste mês. Se pagou, use “Paguei” em vez disto. Dá pra desfazer no Extrato.</p>
           <div className="mt-4 flex justify-end gap-2">
             <button type="button" onClick={() => setPulando(null)} className="h-11 px-4 rounded-xl text-sm font-semibold text-foreground hover:bg-muted">Cancelar</button>
             <button type="button" onClick={() => void pular(pulando)} disabled={trabalhando}
               className="h-11 px-4 rounded-xl text-sm font-bold text-white bg-foreground inline-flex items-center gap-1.5 disabled:opacity-60">
-              {trabalhando ? <Loader2 size={14} className="animate-spin" /> : <SkipForward size={14} />} Pular
+              {trabalhando ? <Loader2 size={14} className="animate-spin" /> : <SkipForward size={14} />} Pular este mês
+            </button>
+          </div>
+        </Folha>
+      )}
+      {pulando && pulando.semanal && (
+        <Folha titulo="Pular qual?" onFechar={() => setPulando(null)}>
+          <p className="text-sm text-foreground"><b>{pulando.descricao}</b> cai mais de uma vez em {nomeMes(pulando.competencia || mes)}.</p>
+          <p className="mt-1 text-xs text-muted-foreground">O que for pulado sai da previsão e a Sora não lança nada. O que já foi pago continua pago. Dá pra desfazer no Extrato.</p>
+          <div className="mt-4 flex flex-col sm:flex-row sm:justify-end gap-2">
+            <button type="button" onClick={() => setPulando(null)} className="h-11 px-4 rounded-xl text-sm font-semibold text-foreground hover:bg-muted order-last sm:order-first">Cancelar</button>
+            <button type="button" onClick={() => void pular(pulando, true)} disabled={trabalhando}
+              className="h-11 px-4 rounded-xl text-sm font-semibold text-foreground border border-border inline-flex items-center justify-center gap-1.5 disabled:opacity-60">
+              <SkipForward size={14} /> O mês todo
+            </button>
+            <button type="button" onClick={() => void pular(pulando)} disabled={trabalhando}
+              className="h-11 px-4 rounded-xl text-sm font-bold text-white bg-foreground inline-flex items-center justify-center gap-1.5 disabled:opacity-60">
+              {trabalhando ? <Loader2 size={14} className="animate-spin" /> : <SkipForward size={14} />} Só a de {ddmm(pulando.ocorrencia || pulando.data)}
             </button>
           </div>
         </Folha>
