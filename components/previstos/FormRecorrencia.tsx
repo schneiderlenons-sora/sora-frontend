@@ -64,10 +64,10 @@ type FrequenciaTela = 'semanal' | 'quinzenal' | 'mensal' | 'anual' | 'dias';
  *  cabem nos 335px úteis do sheet a 375px ("Quinzenal" quebraria). */
 const FREQUENCIAS: { id: FrequenciaTela; label: string; span?: number; ajuda?: string }[] = [
   { id: 'semanal',   label: 'Semanal' },
-  { id: 'quinzenal', label: 'Quinzenal', ajuda: 'A cada 14 dias' },
+  { id: 'quinzenal', label: 'Quinzenal', ajuda: 'Quinzenal: a cada 14 dias' },
   { id: 'mensal',    label: 'Mensal' },
   { id: 'anual',     label: 'Anual' },
-  { id: 'dias',      label: 'Personalizada', span: 2, ajuda: 'A cada quantos dias você quiser' },
+  { id: 'dias',      label: 'Personalizada', span: 2, ajuda: 'Personalizada: de quantos em quantos dias você quiser' },
 ];
 
 const QUINZENA = 14;
