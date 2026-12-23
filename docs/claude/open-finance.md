@@ -1121,7 +1121,6 @@ dinheiro Venda com Pix" caíam como Transferência e sumiam das receitas.
 - ⚠️ O sync só grava linha NOVA: o histórico não muda. O dono decidiu (23/12)
   NÃO reclassificar o passado, NÃO pedir CPF nas conexões antigas e NÃO mexer
   nas 1.855 linhas fora das somas só pela categoria "Transferências" (77
-  grupos, 90 dias). Antigo: reclassificar o
-  passado depende do OK do dono, com números por cliente.
+  grupos, 90 dias).
 - Diagnóstico só leitura: `diag-polp&txsconta=<of_conta_id>&de=YYYY-MM-DD`
   (transações cruas da conta) e `&campos=<consent>` (campos do consentimento).
