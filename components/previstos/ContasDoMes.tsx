@@ -331,7 +331,7 @@ export default function ContasDoMes({
                     {i.deMesAnterior && <span className="text-muted-foreground"> · de {nomeMes(i.competencia || i.data.slice(0, 7))}</span>}
                     {i.detalhe && <span className="text-muted-foreground"> · {i.detalhe}</span>}
                     {i.carteira && <span className="text-muted-foreground"> · {i.carteira}</span>}
-                    {i.origem === 'fixa' && i.semanal && <span className="text-muted-foreground"> · semanal</span>}
+                    {i.origem === 'fixa' && i.semanal && <span className="text-muted-foreground"> · {i.ritmo || 'semanal'}</span>}
                   </p>
                 </div>
                 <div className="flex flex-col items-end gap-1 flex-shrink-0">

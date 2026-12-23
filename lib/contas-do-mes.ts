@@ -28,7 +28,11 @@
 import { valorDaParcelaEm } from './planilha-parcelas';
 import { montarExtrato, type TransacaoExtrato, type Ajuste } from './extrato-futuro';
 import type { ItemRecorrente, ItemParcelado } from './previstos';
-import { venceEm } from './frequencia-recorrencia';
+import { venceEm, variasNoMes, descreveIntervalo } from './frequencia-recorrencia';
+
+/** "semanal" / "a cada 2 semanas" — só pra conta fixa que cai várias vezes no mês. */
+const ritmoDe = (r: { frequencia?: string | null; intervalo_dias?: number | null } | null | undefined) =>
+  !r || !variasNoMes(r) ? undefined : r.frequencia === 'dias' ? descreveIntervalo(r.intervalo_dias) : 'semanal';
 import { parcelasEmAtraso, proximoVencimento } from './vencimento-divida';
 import type { Pendencia } from './previstos-atrasados';
 
@@ -58,7 +62,10 @@ export type ItemConta = {
   transacaoId?: string | null;
   cartaoId?: string | null;
   dividaId?: string | null;
+  /** Cai várias vezes no mês (semanal ou "a cada X dias"): sem ações por mês. */
   semanal?: boolean;
+  /** Texto do ritmo quando `semanal`: "semanal", "a cada 2 semanas", "a cada 10 dias". */
+  ritmo?: string;
   adiada?: boolean;
   /** Conta fixa paga em conta conectada: só o mês marcado, sem transação. */
   semLancamento?: boolean;
@@ -188,7 +195,8 @@ export function montarContasDoMes(p: {
         competencia: l.competencia ?? null,
         transacaoId: l.transacaoId ?? null,
         dividaId: l.dividaId ?? null,
-        semanal: rec ? (rec.frequencia || 'mensal') === 'semanal' : false,
+        semanal: rec ? variasNoMes(rec) : false,
+        ...(ritmoDe(rec) ? { ritmo: ritmoDe(rec) } : {}),
         adiada: !!l.adiada,
       });
     }
@@ -267,7 +275,8 @@ export function montarContasDoMes(p: {
         descricao: pd.descricao, valor: cent(pd.valor), estimado: !!pd.estimado,
         data, ...statusDe(data, hoje), carteira: pd.carteira ?? null, deMesAnterior: true,
         recorrenciaId: pd.recorrenciaId, competencia: pd.competencia,
-        semanal: r ? (r.frequencia || 'mensal') === 'semanal' : false,
+        semanal: r ? variasNoMes(r) : false,
+        ...(ritmoDe(r) ? { ritmo: ritmoDe(r) } : {}),
       });
     }
     for (const f of p.anteriores.faturas || []) {

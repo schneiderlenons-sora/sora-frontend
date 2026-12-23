@@ -46,9 +46,20 @@ export function primeiroLancamentoAutomatico(p: {
   diaVencimento?: number | null;
   diaSemana?: number | null;
   mesVencimento?: number | null;
+  /** "A cada X dias": a próxima vez escolhida na tela e o intervalo. */
+  inicio?: string | null;
+  intervaloDias?: number | null;
   hoje: string;
   hora: number;
 }): PrimeiroLancamento | null {
+  if (p.frequencia === 'dias') {
+    const n = Number(p.intervaloDias);
+    if (!(n >= 2)) return null;
+    const ancora = String(p.inicio || p.hoje).slice(0, 10);
+    const primeira = ancora < p.hoje ? p.hoje : ancora;
+    if (primeira === p.hoje && p.hora >= ULTIMA_HORA_DO_CRON) return { data: somaDias(p.hoje, n), hojeFicouDeFora: true };
+    return { data: primeira, hojeFicouDeFora: false };
+  }
   const args = { frequencia: p.frequencia, diaVencimento: p.diaVencimento, diaSemana: p.diaSemana, mesVencimento: p.mesVencimento };
   const primeira = primeiraOcorrencia({ ...args, dataInicio: p.hoje });
   if (!primeira) return null;

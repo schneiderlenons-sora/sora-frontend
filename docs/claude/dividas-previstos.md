@@ -814,6 +814,30 @@ migration nova).
   digitou (antes travava em total ÷ 3 no 1º dígito de "360").
 - Testes: `pagarDividaRota.eval.js` §9–10 (rota e PUT) e `saldoDivida.eval.js` §9.
 
+## Conta fixa quinzenal / "a cada X dias" (23/12/2026) — migration 242
+
+Pedido do dono. No formulário: Semanal · Quinzenal · Mensal / Anual · Personalizada.
+Quinzenal e Personalizada gravam o MESMO: `frequencia = 'dias'` + `intervalo_dias`
+(2 a 365; quinzenal = 14, "a cada 2 semanas", mesmo dia da semana).
+- **Âncora = `data_inicio`** ("Próxima vez" na tela): vence nela e de X em X dias.
+  Data passada ROLA pro mesmo ciclo a partir de hoje (`ancoraDoIntervalo`:
+  barbeiro dia 20, de 15 em 15 → 04/01), pra não inventar ocorrência atrasada.
+  `dia_vencimento` = dia do mês da âncora, só pra ordenar.
+- Regra em `services/frequenciaRecorrencia.js` (`venceHoje`, `calcularDataFim`,
+  `variasNoMes`, `ancoraDoIntervalo`); porte em `lib/frequencia-recorrencia.ts`
+  (eval compara os dois em ~30 mil casos). Sem âncora ou intervalo NÃO dispara.
+- ⚠️ **Trata como a semanal** (`variasNoMes`): sem chave por mês — sem "Paguei"
+  por mês, sem baixa automática, fora do `resolvidasNoMes` e do
+  `cobrancaDoPrevisto`; o cron deduplica por dia, como na semanal.
+- ⚠️ **Não cai de camada**: se o insert/update completo falhar (242 não rodada),
+  responde 409 `migration_242` em vez de gravar uma MENSAL no lugar.
+- Na edição a âncora só é reenviada se a pessoa mexer na data (senão a
+  ocorrência deste mês anterior a ela sumiria do histórico).
+- Selects com `intervalo_dias`: rota `/api/recorrencias`, agendaFeed, aPagar/
+  aReceberPeriodo, baixaPrevisao, widgetResumo (o cron usa `*`).
+- Fica igual à semanal (anterior): o "📌 Ainda neste mês" do resumo do WhatsApp
+  mostra "dia N".
+
 ## Conta conectada: conta fixa é só lembrete e "Paguei" não lança (23/12/2026) — migration 241
 
 Pedido do dono: o card "Já chegou do banco" poluía Transações e juntar duplicou

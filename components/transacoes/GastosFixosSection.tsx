@@ -14,7 +14,7 @@ import CategoriaIcon from '@/components/ui/CategoriaIcon';
 import { getCategoriaTheme, nomeCategoria } from '@/lib/categorias';
 import { calcularSaldoProjetado, diaHojeSP } from '@/lib/saldo-projetado';
 import { contasDoPessoal } from '@/lib/conta-empresa';
-import { ocorrenciasNoMes } from '@/lib/frequencia-recorrencia';
+import { ocorrenciasNoMes, variasNoMes, descreveQuando } from '@/lib/frequencia-recorrencia';
 import { useTemaCategoria } from '@/contexts/CategoriasUserContext';
 
 const BRAND = 'hsl(var(--primary))';
@@ -42,7 +42,8 @@ type Recorrencia = {
   modo_lancamento?: ModoLancamento;
   lembrete?:        boolean;
   // Migration 157. Ausentes = mensal e pra sempre, o comportamento de sempre.
-  frequencia?:      'semanal' | 'mensal' | 'anual' | null;
+  frequencia?:      'semanal' | 'mensal' | 'anual' | 'dias' | null;
+  intervalo_dias?: number | null;
   dia_semana?:      number | null;
   mes_vencimento?:  number | null;
   repeticoes?:      number | null;
@@ -1415,7 +1416,7 @@ function Linha({
           <div className="flex items-center gap-1 sm:gap-1.5 mt-1 text-[10px] sm:text-xs text-muted-foreground">
             <div className="flex items-center gap-1 sm:gap-1.5 min-w-0 flex-1 flex-wrap">
               <span className="inline-flex items-center gap-0.5 sm:gap-1 px-1.5 py-px sm:py-0.5 rounded-md bg-muted/60 font-medium tabular-nums">
-                <Calendar size={9} /> dia {item.dia_vencimento}
+                <Calendar size={9} /> {variasNoMes(item) ? descreveQuando(item) : `dia ${item.dia_vencimento}`}
               </span>
               {/* "estimado" REMOVIDO a pedido. O "~" na frente do valor já
                   marca que é estimativa, e o cabeçalho da seção diz "você

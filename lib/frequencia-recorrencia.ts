@@ -16,7 +16,8 @@
  * restart no meio do laço, um lançamento manual ou um restore de backup.
  */
 
-export type Frequencia = 'semanal' | 'mensal' | 'anual';
+/** 'dias' = "a cada X dias" (migration 242); quinzenal é `intervalo_dias = 14`. */
+export type Frequencia = 'semanal' | 'mensal' | 'anual' | 'dias';
 
 /** Último dia do mês (1..12 em `mes`). */
 export function ultimoDiaDoMes(ano: number, mes: number): number {
@@ -31,6 +32,47 @@ function partes(iso: string) {
 const pad = (n: number) => String(n).padStart(2, '0');
 
 const iso = (ano: number, mes: number, dia: number) => `${ano}-${pad(mes)}-${pad(dia)}`;
+
+/** Dias corridos de `de` até `ate`. Por Date.UTC das partes (horário de verão). */
+export function diasEntre(de: string, ate: string): number {
+  const a = partes(de), b = partes(ate);
+  return Math.round((Date.UTC(b.ano, b.mes - 1, b.dia) - Date.UTC(a.ano, a.mes - 1, a.dia)) / 86400000);
+}
+
+/** Soma `n` dias a 'YYYY-MM-DD'. */
+export function somarDias(isoStr: string, n: number): string {
+  const { ano, mes, dia } = partes(isoStr);
+  const d = new Date(Date.UTC(ano, mes - 1, dia + n));
+  return iso(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate());
+}
+
+/** `intervalo_dias` utilizável (2 a 365) ou null. */
+export function intervaloValido(v: unknown): number | null {
+  const n = Number(v);
+  return Number.isInteger(n) && n >= 2 && n <= 365 ? n : null;
+}
+
+/**
+ * Cai MAIS DE UMA VEZ no mês? Semanal e "a cada X dias". Porte de
+ * `variasNoMes` do backend: desliga as ações por MÊS (Paguei, pular, baixa).
+ */
+export function variasNoMes(r: { frequencia?: string | null } | null | undefined): boolean {
+  const f = r?.frequencia || 'mensal';
+  return f === 'semanal' || f === 'dias';
+}
+
+/**
+ * Próxima vez de uma conta "a cada X dias" a partir de uma data que a pessoa
+ * deu. Porte de `ancoraDoIntervalo` do backend: data passada rola pro mesmo
+ * ciclo a partir de hoje (o último barbeiro foi dia 20, de 15 em 15 → 04/01).
+ */
+export function ancoraDoIntervalo(dataInicio: string | null | undefined, intervalo: number, hoje: string): string {
+  const d = String(dataInicio || '').slice(0, 10);
+  if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(d)) return hoje;
+  const atras = diasEntre(d, hoje);
+  if (atras <= 0) return d;
+  return somarDias(d, Math.ceil(atras / intervalo) * intervalo);
+}
 
 /** Dia da semana de 'YYYY-MM-DD' (0 = domingo). Construído por PARTES —
  *  `new Date('YYYY-MM-DD')` é lido como UTC e no Brasil devolve o dia anterior. */
@@ -60,6 +102,9 @@ export function primeiraOcorrencia({
   if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(base)) return null;
   const { ano, mes, dia } = partes(base);
   const freq = frequencia || 'mensal';
+
+  // "A cada X dias": a data de início É a primeira vez.
+  if (freq === 'dias') return base;
 
   if (freq === 'semanal') {
     const alvo = Number(diaSemana);
@@ -94,7 +139,7 @@ export function primeiraOcorrencia({
  * ⚠️ Conta a partir da PRIMEIRA OCORRÊNCIA, não da data de criação.
  */
 export function calcularDataFim({
-  frequencia, repeticoes, dataInicio, diaVencimento, diaSemana, mesVencimento,
+  frequencia, repeticoes, dataInicio, diaVencimento, diaSemana, mesVencimento, intervaloDias,
 }: {
   frequencia?: Frequencia;
   repeticoes?: number | null;
@@ -102,6 +147,7 @@ export function calcularDataFim({
   diaVencimento?: number | null;
   diaSemana?: number | null;
   mesVencimento?: number | null;
+  intervaloDias?: number | null;
 }): string | null {
   const n = Number(repeticoes);
   if (!Number.isFinite(n) || n <= 0) return null;
@@ -120,6 +166,11 @@ export function calcularDataFim({
   if (freq === 'semanal') {
     const d = new Date(ano, mes - 1, dia + passos * 7);
     return iso(d.getFullYear(), d.getMonth() + 1, d.getDate());
+  }
+
+  if (freq === 'dias') {
+    const n = intervaloValido(intervaloDias);
+    return n ? somarDias(primeira, passos * n) : null;
   }
 
   const mesesAdiante = freq === 'anual' ? passos * 12 : passos;
@@ -148,13 +199,23 @@ const SEMANA_PT = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 
  * no dia 5 de nada. Antes da 157 todas eram mensais e a frase estava certa por
  * acidente — depois dela, a lista precisa dizer a frequência de verdade.
  */
+/** "a cada 2 semanas" pra 14 dias, "a cada 10 dias" pro resto. */
+export function descreveIntervalo(n: number | null | undefined): string {
+  const v = intervaloValido(n);
+  if (!v) return 'a cada X dias';
+  if (v === 14) return 'a cada 2 semanas';
+  return `a cada ${v} dias`;
+}
+
 export function descreveQuando(r: {
   frequencia?: Frequencia | null;
   dia_vencimento?: number | null;
   dia_semana?: number | null;
   mes_vencimento?: number | null;
+  intervalo_dias?: number | null;
 }): string {
   const freq = r.frequencia || 'mensal';
+  if (freq === 'dias') return descreveIntervalo(r.intervalo_dias);
   if (freq === 'semanal') {
     const d = SEMANA_PT[Number(r.dia_semana) || 0];
     return `toda ${d}`;
@@ -186,6 +247,7 @@ export type RecorrenciaQuando = {
   frequencia?: Frequencia | null;
   dia_vencimento?: number | null;
   dia_semana?: number | null;
+  intervalo_dias?: number | null;
   mes_vencimento?: number | null;
   data_inicio?: string | null;
   data_fim?: string | null;
@@ -209,6 +271,14 @@ export function venceEm(r: RecorrenciaQuando, isoDia: string): boolean {
     const alvo = Number(r.dia_semana);
     if (!Number.isInteger(alvo) || alvo < 0 || alvo > 6) return false;
     return new Date(ano, mes - 1, dia).getDay() === alvo;
+  }
+
+  // "A cada X dias" (242): âncora = data_inicio. Sem âncora ou intervalo não cai.
+  if (freq === 'dias') {
+    const n = intervaloValido(r.intervalo_dias);
+    if (!n || !inicio) return false;
+    const d = diasEntre(inicio, hoje);
+    return d >= 0 && d % n === 0;
   }
 
   if (freq === 'anual' && Number(r.mes_vencimento) !== mes) return false;
@@ -244,6 +314,8 @@ export function ocorrenciasNoMes(r: RecorrenciaQuando, ym: string, deDia = 1): n
   const freq = r.frequencia || 'mensal';
   const semAgenda = freq === 'semanal'
     ? !Number.isInteger(Number(r.dia_semana))
+    : freq === 'dias'
+      ? !intervaloValido(r.intervalo_dias) || !r.data_inicio
     : freq === 'anual'
       ? !Number(r.mes_vencimento)
       : !Number(r.dia_vencimento);

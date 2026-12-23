@@ -37,7 +37,8 @@ export type ItemPrevisto = {
   valor:           number;
   dia_vencimento:  number;
   // Migration 157. Ausentes = mensal e pra sempre — o caminho de sempre.
-  frequencia?:     'semanal' | 'mensal' | 'anual' | null;
+  frequencia?:     'semanal' | 'mensal' | 'anual' | 'dias' | null;
+  intervalo_dias?: number | null;
   dia_semana?:     number | null;
   mes_vencimento?: number | null;
   data_inicio?:    string | null;
@@ -127,6 +128,7 @@ export function itemPrevistoDe(r: {
   tipo: 'Gasto' | 'Recebimento'; valor: number; dia_vencimento?: number | null;
   valor_variavel?: boolean | null;
   frequencia?: string | null; dia_semana?: number | null; mes_vencimento?: number | null;
+  intervalo_dias?: number | null;
   data_inicio?: string | null; data_fim?: string | null;
 }): ItemPrevisto {
   return {
@@ -136,6 +138,7 @@ export function itemPrevistoDe(r: {
     valor_variavel: r.valor_variavel ?? undefined,
     frequencia:     (r.frequencia as ItemPrevisto['frequencia']) ?? undefined,
     dia_semana:     r.dia_semana ?? undefined,
+    intervalo_dias: r.intervalo_dias ?? undefined,
     mes_vencimento: r.mes_vencimento ?? undefined,
     data_inicio:    r.data_inicio ?? undefined,
     data_fim:       r.data_fim ?? undefined,

@@ -11,7 +11,9 @@ import { contaFixaRepetida } from '@/lib/conta-fixa-repetida';
 import { api, type ModoLancamentoFixo } from '@/lib/api';
 import { nomeCategoria } from '@/lib/categorias';
 import { normalizarMoeda, ehEstrangeira, MOEDAS, formatarMoeda, valorDasUnidades, textoDasUnidades, unidadesDoValor, taxaParaBase } from '@/lib/moeda';
-import { calcularDataFim, hojeSP, type Frequencia } from '@/lib/frequencia-recorrencia';
+import {
+  calcularDataFim, hojeSP, ancoraDoIntervalo, somarDias, intervaloValido, type Frequencia,
+} from '@/lib/frequencia-recorrencia';
 import { primeiroLancamentoAutomatico, horaSP, frasesDoPrimeiroLancamento } from '@/lib/primeiro-lancamento';
 import Link from 'next/link';
 import { criarPrevistoUnico } from '@/lib/previsto-unico';
@@ -54,11 +56,27 @@ const DIAS_SEMANA = [
   { id: 6, curto: 'S', nome: 'sábado' },
 ];
 
-const FREQUENCIAS: { id: Frequencia; label: string }[] = [
-  { id: 'semanal', label: 'Semanal' },
-  { id: 'mensal',  label: 'Mensal' },
-  { id: 'anual',   label: 'Anual' },
+/** O que a TELA oferece. "Quinzenal" e "Personalizada" gravam a mesma coisa
+ *  (`frequencia = 'dias'`, migration 242): quinzenal é só `intervalo_dias = 14`. */
+type FrequenciaTela = 'semanal' | 'quinzenal' | 'mensal' | 'anual' | 'dias';
+
+/** ⚠️ 3 COLUNAS e "Personalizada" ocupando duas: 5 pílulas numa fileira não
+ *  cabem nos 335px úteis do sheet a 375px ("Quinzenal" quebraria). */
+const FREQUENCIAS: { id: FrequenciaTela; label: string; span?: number; ajuda?: string }[] = [
+  { id: 'semanal',   label: 'Semanal' },
+  { id: 'quinzenal', label: 'Quinzenal', ajuda: 'A cada 14 dias' },
+  { id: 'mensal',    label: 'Mensal' },
+  { id: 'anual',     label: 'Anual' },
+  { id: 'dias',      label: 'Personalizada', span: 2, ajuda: 'A cada quantos dias você quiser' },
 ];
+
+const QUINZENA = 14;
+
+/** Da conta gravada pra pílula da tela. */
+function frequenciaDaTela(f: Frequencia | null | undefined, intervalo: number | null | undefined): FrequenciaTela {
+  if (f === 'dias') return Number(intervalo) === QUINZENA ? 'quinzenal' : 'dias';
+  return f || 'mensal';
+}
 
 /** `null` = para sempre. É o default — e o comportamento de toda conta fixa
  *  que já existe, então quem não mexer aqui não sente diferença nenhuma. */
@@ -150,6 +168,9 @@ export type RecorrenciaForm = {
   mes_vencimento?: number | null;
   repeticoes?:     number | null;
   data_fim?:       string | null;
+  // Migration 242 ("a cada X dias"): a âncora é `data_inicio`.
+  intervalo_dias?: number | null;
+  data_inicio?:    string | null;
   lembrete_dias?:  number | null;
 };
 
@@ -176,7 +197,7 @@ function Pills<T>({
 }: {
   label: string;
   valor: T;
-  opcoes: { id: T; label: string; ajuda?: string }[];
+  opcoes: { id: T; label: string; ajuda?: string; span?: number }[];
   onChange: (v: T) => void;
   /** Quando presente, vira grid — é o que evita 7 pílulas espremidas em 375px. */
   colunas?: number;
@@ -219,6 +240,7 @@ function Pills<T>({
               style={{
                 minHeight: 44,
                 background: ativo ? BRAND : undefined,
+                gridColumn: o.span && colunas ? `span ${o.span}` : undefined,
               }}
             >
               {o.label}
@@ -296,7 +318,25 @@ export default function FormRecorrencia({
   const [modo, setModo]                   = useState<ModoLancamentoFixo>(editItem?.modo_lancamento || 'lancar');
 
   // Migration 157.
-  const [frequencia, setFrequencia] = useState<Frequencia>(editItem?.frequencia || 'mensal');
+  const [freqTela, setFreqTela] = useState<FrequenciaTela>(
+    () => frequenciaDaTela(editItem?.frequencia, editItem?.intervalo_dias));
+  // O que vai pro banco: quinzenal e personalizada são a mesma frequência.
+  const frequencia: Frequencia = freqTela === 'quinzenal' ? 'dias' : freqTela;
+  // "A cada X dias" (242). Texto livre no campo; o número limpo sai abaixo.
+  const [intervaloTxt, setIntervaloTxt] = useState<string>(
+    () => String(editItem?.frequencia === 'dias' && editItem?.intervalo_dias ? editItem.intervalo_dias : 15));
+  const intervalo = freqTela === 'quinzenal' ? QUINZENA : intervaloValido(parseInt(intervaloTxt, 10));
+  // Próxima vez. Ao editar, a âncora gravada rola pro ciclo de hoje em diante
+  // (a mesma conta do servidor) — mostrar uma data passada aqui confundiria.
+  const [proxima, setProxima] = useState<string>(() => {
+    const hoje = hojeSP();
+    if (editItem?.frequencia !== 'dias' || !editItem?.data_inicio) return hoje;
+    return ancoraDoIntervalo(editItem.data_inicio, Number(editItem.intervalo_dias) || QUINZENA, hoje);
+  });
+  // ⚠️ Só manda a data se a pessoa MEXEU nela (ou se a conta virou "a cada X
+  // dias" agora): reenviar a âncora rolada a cada edição apagaria do histórico
+  // a ocorrência deste mês que ficou antes dela.
+  const [proximaMexida, setProximaMexida] = useState(false);
   const [diaSemana, setDiaSemana]   = useState<number>(editItem?.dia_semana ?? 1);
   const [mesVenc, setMesVenc]       = useState<number>(editItem?.mes_vencimento ?? 1);
   const [repeticoes, setRepeticoes] = useState<number | null>(editItem?.repeticoes ?? null);
@@ -456,7 +496,8 @@ export default function FormRecorrencia({
   // aconteceu, e isso é lançamento, não previsão.
   const valido = unica
     ? !!descricao.trim() && temValor && !!dataUnica && dataUnica >= hojeSP()
-    : !!descricao.trim() && (valorVariavel || temValor);
+    : !!descricao.trim() && (valorVariavel || temValor)
+      && (frequencia !== 'dias' || (!!intervalo && !!proxima && proxima >= hojeSP()));
 
   // 1–31. Dia que não existe no mês (31 em abril, 29–31 em fevereiro) faz o
   // cron lançar no ÚLTIMO dia — por isso não trava em 28: travar mudaria a
@@ -485,18 +526,21 @@ export default function FormRecorrencia({
   // conta a partir de HOJE em vez da primeira ocorrência, e a tela prometeria
   // um mês diferente do que o servidor grava.
   const fim = useMemo(() => calcularDataFim({
-    frequencia, repeticoes, dataInicio: hojeSP(), diaVencimento: diaLimpo,
-    diaSemana, mesVencimento: mesVenc,
-  }), [frequencia, repeticoes, diaLimpo, diaSemana, mesVenc]);
+    frequencia, repeticoes, dataInicio: frequencia === 'dias' ? proxima : hojeSP(), diaVencimento: diaLimpo,
+    diaSemana, mesVencimento: mesVenc, intervaloDias: intervalo,
+  }), [frequencia, repeticoes, diaLimpo, diaSemana, mesVenc, proxima, intervalo]);
 
   // Quando a Sora age sozinha pela 1ª vez: o cron é de manhã e nunca retroativo,
   // então uma conta criada NO dia do vencimento, de tarde, só dispara no ciclo
   // seguinte (relato 30/11/2026). A tela conta isso antes de salvar.
   const primeiroAuto = useMemo(() => primeiroLancamentoAutomatico({
     frequencia, diaVencimento: diaLimpo, diaSemana, mesVencimento: mesVenc, hoje: hojeSP(), hora: horaSP(),
-  }), [frequencia, diaLimpo, diaSemana, mesVenc]);
+    inicio: proxima, intervaloDias: intervalo,
+  }), [frequencia, diaLimpo, diaSemana, mesVenc, proxima, intervalo]);
 
-  const quando = frequencia === 'semanal'
+  const quando = frequencia === 'dias'
+    ? `De ${intervalo || '?'} em ${intervalo || '?'} dias a partir de ${dataBR(proxima)}`
+    : frequencia === 'semanal'
     ? `toda ${DIAS_SEMANA[diaSemana]?.nome}`
     : frequencia === 'anual'
       ? `todo dia ${diaLimpo} de ${MESES[mesVenc - 1]}`
@@ -551,13 +595,16 @@ export default function FormRecorrencia({
     const comum = {
       descricao:      descricao.trim(),
       valor:          temValor ? valorNum : 0,
-      dia_vencimento: diaLimpo,
+      dia_vencimento: frequencia === 'dias' ? Number(proxima.slice(8, 10)) : diaLimpo,
       carteira:       carteira || 'Dinheiro',
       modo_lancamento: modoEfetivo,
       categoria:      categoria || undefined,
       frequencia,
       dia_semana:     frequencia === 'semanal' ? diaSemana : null,
       mes_vencimento: frequencia === 'anual' ? mesVenc : null,
+      intervalo_dias: frequencia === 'dias' ? intervalo : null,
+      ...(frequencia === 'dias' && (!editando || proximaMexida || editItem?.frequencia !== 'dias')
+        ? { data_inicio: proxima } : {}),
       repeticoes:     repeticoes ?? null,
       lembrete:       querAviso,
       lembrete_dias:  querAviso ? avisoDias : 0,
@@ -786,13 +833,54 @@ export default function FormRecorrencia({
           {/* ── QUANDO ────────────────────────────────────────────────────── */}
           <Pills
             label="Com que frequência"
-            valor={frequencia}
+            valor={freqTela}
             opcoes={FREQUENCIAS}
-            onChange={marcar(setFrequencia)}
+            onChange={marcar(setFreqTela)}
             colunas={3}
           />
 
-          {frequencia === 'semanal' ? (
+          {frequencia === 'dias' ? (
+            <div className="space-y-3">
+              <div className={`grid gap-3 ${freqTela === 'dias' ? 'grid-cols-2' : 'grid-cols-1'}`}>
+                {freqTela === 'dias' && (
+                  <Campo label="A cada quantos dias">
+                    <div className="relative">
+                      <input
+                        inputMode="numeric"
+                        value={intervaloTxt}
+                        onChange={(e) => { setSujo(true); setIntervaloTxt(e.target.value.replace(/[^0-9]/g, '').slice(0, 3)); }}
+                        aria-label="A cada quantos dias"
+                        aria-invalid={!intervalo}
+                        className={`${inputCls} tabular-nums pr-14`}
+                        style={{ height: 48 }}
+                      />
+                      <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">dias</span>
+                    </div>
+                  </Campo>
+                )}
+                <Campo label="Próxima vez">
+                  <input
+                    type="date"
+                    value={proxima}
+                    min={hojeSP()}
+                    onChange={(e) => { setSujo(true); setProximaMexida(true); setProxima(e.target.value); }}
+                    aria-label="Próxima vez"
+                    className={inputCls}
+                    style={{ height: 48 }}
+                  />
+                </Campo>
+              </div>
+              {freqTela === 'dias' && !intervalo ? (
+                <p className="text-xs font-medium" style={{ color: '#d97706' }} role="alert">
+                  Escolha um número de 2 a 365 dias.
+                </p>
+              ) : intervalo && proxima ? (
+                <p className="text-xs text-muted-foreground tabular-nums">
+                  Depois: {[1, 2, 3].map((k) => dataBR(somarDias(proxima, k * intervalo)).slice(0, 5)).join(', ')}…
+                </p>
+              ) : null}
+            </div>
+          ) : frequencia === 'semanal' ? (
             <div>
               <p className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground mb-2">Em que dia</p>
               <div role="radiogroup" aria-label="Dia da semana" className="grid grid-cols-7 gap-1.5">

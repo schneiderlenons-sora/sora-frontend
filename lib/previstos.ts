@@ -29,7 +29,8 @@ export type ItemRecorrente = {
   // recorrência anterior a ela é — então a projeção de quem não mexer nos
   // campos novos não muda em nada.
   descricao?: string | null;
-  frequencia?: 'semanal' | 'mensal' | 'anual' | null;
+  frequencia?: 'semanal' | 'mensal' | 'anual' | 'dias' | null;
+  intervalo_dias?: number | null;
   dia_semana?: number | null;
   mes_vencimento?: number | null;
   data_inicio?: string | null;

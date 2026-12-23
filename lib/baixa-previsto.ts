@@ -18,6 +18,8 @@
 // dentro do .tsx só daria pra verificar por cópia no eval.
 // =============================================================================
 
+import { variasNoMes } from './frequencia-recorrencia';
+
 export type ContaFixa = {
   dia_vencimento?: number | null;
   modo_lancamento?: string | null;
@@ -37,9 +39,9 @@ export function podeDarBaixa(
   estado: { paga?: boolean; pulada?: boolean; ocorrenciasNoMes?: number } = {},
 ): boolean {
   if (estado.paga || estado.pulada) return false;
-  // Semanal fica de fora: a baixa é por MÊS, e numa conta semanal ela
-  // esconderia as outras três semanas.
-  if ((i.frequencia || 'mensal') === 'semanal') return false;
+  // Semanal e "a cada X dias" ficam de fora: a baixa é por MÊS, e numa conta
+  // que cai várias vezes nele ela esconderia as outras ocorrências.
+  if (variasNoMes(i)) return false;
   // Valor variável tem o real diferente da estimativa — o Extrato Futuro, que
   // PERGUNTA o valor, é o lugar dela.
   if (i.valor_variavel) return false;

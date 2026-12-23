@@ -44,7 +44,7 @@ type Rec = {
   id: string; tipo: 'Gasto' | 'Recebimento'; valor: number | string;
   dia_vencimento?: number | null; descricao?: string | null; categoria?: string | null;
   valor_variavel?: boolean | null; frequencia?: string | null; dia_semana?: number | null;
-  mes_vencimento?: number | null; data_inicio?: string | null; data_fim?: string | null;
+  intervalo_dias?: number | null; mes_vencimento?: number | null; data_inicio?: string | null; data_fim?: string | null;
   modo_lancamento?: string | null; ativa?: boolean | null;
   /** Vem do servidor (services/resolvidasNoMes.js): paga OU pulada neste mês. */
   resolvida_no_mes?: boolean | null;

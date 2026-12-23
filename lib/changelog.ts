@@ -340,4 +340,10 @@ export const CHANGELOG: NovidadeEntry[] = [
     titulo: 'Conta conectada ao banco sem gasto em dobro',
     descricao: 'Nas contas conectadas pelo Open Finance, quem lança é o banco. Ao marcar uma conta fixa como paga, a Sora só marca o mês, sem criar outro gasto, e no dia do vencimento ela te lembra. Gasto feito em dinheiro ou em outra conta continua sendo anotado normalmente, pelo painel ou pelo WhatsApp.',
   },
+  {
+    versao: '1.55',
+    data: '2026-12-23',
+    titulo: 'Conta fixa quinzenal ou a cada X dias',
+    descricao: 'Barbeiro de 15 em 15 dias, diarista a cada duas semanas, remédio a cada 20 dias: ao criar uma conta fixa, escolha "Quinzenal" (a cada 14 dias) ou "Personalizada" e diga de quantos em quantos dias ela se repete e quando é a próxima vez. A projeção e os lembretes já contam cada uma das vezes no mês.',
+  },
 ];
