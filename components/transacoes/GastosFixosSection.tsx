@@ -11,7 +11,7 @@ import useSWR, { mutate as mutateGlobal, useSWRConfig } from 'swr';
 import { chave } from '@/lib/chaves-swr';
 import FormRecorrencia from '@/components/previstos/FormRecorrencia';
 import CategoriaIcon from '@/components/ui/CategoriaIcon';
-import { getCategoriaTheme, nomeCategoria } from '@/lib/categorias';
+import { nomeCategoria, temaDeContaFixa } from '@/lib/categorias';
 import { calcularSaldoProjetado, diaHojeSP } from '@/lib/saldo-projetado';
 import { contasDoPessoal } from '@/lib/conta-empresa';
 import { ocorrenciasNoMes, variasNoMes, descreveQuando } from '@/lib/frequencia-recorrencia';
@@ -1303,10 +1303,10 @@ function Linha({
   const querLembrete = item.lembrete !== false;
   const fmt = useFmt(fmtCru);
   const temaCategoria = useTemaCategoria();
-  const tema = temaCategoria(item.descricao);
-  // Emoji da categoria (se tiver) OU o do tema da descrição — ex.: "academia" → 💪
-  // (antes caía no 📦 genérico do CategoriaIcon quando a recorrência era "Outros").
-  const emoji = (item.categoria?.match(/^\p{Extended_Pictographic}/u)?.[0]) ?? tema.emoji;
+  // Categoria primeiro; a descrição só quando a categoria é genérica ("Outros"
+  // → "academia" ainda vira 💪). Ver `temaDeContaFixa`.
+  const tema = temaDeContaFixa(temaCategoria, item.descricao, item.categoria);
+  const emoji = tema.emoji;
   const ehGasto = item.tipo === 'Gasto';
   const regraVariavel = !!item.valor_variavel;
   // ⚠️ O VALOR DO LANÇAMENTO VENCE O DA REGRA — e tem de vencer AQUI também,

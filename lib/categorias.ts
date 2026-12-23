@@ -282,6 +282,33 @@ export function getCategoriaTheme(
   };
 }
 
+/**
+ * Tema (emoji + cor) de uma CONTA FIXA: o da CATEGORIA, e o da descrição só
+ * quando a categoria é genérica (📦 — "Outros", vazia, nome desconhecido).
+ *
+ * ⚠️ A ORDEM ERA A INVERSA e por isso "POLP" e "Supabase" (Assinaturas) e
+ * "Cama Box" (Casa e decoração, 🏡) saíam com a caixa 📦 (relato do dono,
+ * 23/12/2026): a descrição não bate com nada do catálogo e a categoria que a
+ * pessoa escolheu nunca era consultada. É a mesma ordem da aba Transações. A
+ * logo de MARCA continua vencendo tudo — quem resolve é o `CategoriaIcon`,
+ * pelo nome (a descrição).
+ *
+ * `tema` = o `useTemaCategoria()` (já com as categorias do usuário dentro).
+ */
+export function temaDeContaFixa<T extends { emoji: string }>(
+  tema: (nome: string) => T,
+  descricao?: string | null,
+  categoria?: string | null,
+): T {
+  const GENERICO = '📦';
+  const porCategoria = categoria ? tema(categoria) : null;
+  if (porCategoria && porCategoria.emoji !== GENERICO) return porCategoria;
+  const porDescricao = descricao ? tema(descricao) : null;
+  if (porDescricao && porDescricao.emoji !== GENERICO) return porDescricao;
+  // ⚠️ Não `tema('')`: texto vazio "está contido" em qualquer chave do catálogo e vira 🛒.
+  return porCategoria ?? porDescricao ?? tema('Outros');
+}
+
 // Extrai apenas o nome sem emoji.
 //
 // ⚠️ `Extended_Pictographic` + os invisíveis, NUNCA `\p{Emoji}`: a classe

@@ -44,7 +44,7 @@ import GraficoMeses, { BarraDividida, type BarraMes } from '@/components/previst
 import FormRecorrencia, { type RecorrenciaForm } from '@/components/previstos/FormRecorrencia';
 import { descreveQuando, descreveFim, ocorrenciasNoMes, hojeSP } from '@/lib/frequencia-recorrencia';
 import { criarPrevistoUnico } from '@/lib/previsto-unico';
-import { getCategoriaTheme } from '@/lib/categorias';
+import { temaDeContaFixa } from '@/lib/categorias';
 import CategoriaIcon from '@/components/ui/CategoriaIcon';
 import SectionSkeleton from '@/components/ui/SectionSkeleton';
 import { useDinheiro, useMoedaBase } from '@/lib/moeda-base';
@@ -759,10 +759,11 @@ export default function PrevistosClient({ phoneInicial }: { phoneInicial?: strin
       // ⚠️ MESMA RECEITA DE ÍCONE DA ABA TRANSAÇÕES. Aqui eu passava um
       // '🔁' fixo como reserva, então toda conta sem logo conhecida (Dentista,
       // Barbeiro) caía no mesmo ícone genérico — enquanto a outra aba, com os
-      // MESMOS dados, mostrava o dente e a tesoura. O tema vem da DESCRIÇÃO e
-      // o emoji da categoria vence quando ela tem um.
-      const tema = temaCategoria(r.descricao || r.categoria || '');
-      const emoji = (r.categoria?.match(/^\p{Extended_Pictographic}/u)?.[0]) ?? tema.emoji;
+      // MESMOS dados, mostrava o dente e a tesoura. Hoje o tema vem da CATEGORIA e,
+      // quando ela é genérica, da descrição.
+      // Categoria primeiro, descrição só se ela for genérica (`temaDeContaFixa`).
+      const tema = temaDeContaFixa(temaCategoria, r.descricao, r.categoria);
+      const emoji = tema.emoji;
       return {
         id: `rec:${r.id}`,
         titulo: r.descricao || r.categoria || 'Conta fixa',
