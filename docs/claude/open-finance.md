@@ -1091,3 +1091,34 @@ a autorização). Outras conexões do BB da mesma semana funcionavam.
 - A Polp **não devolve** o documento do pedido: não dá pra saber qual CPF saiu.
 - Motivo da recusa de um cliente: `/api/open-finance/diag-polp?key=…&debug=<consent>&foco=saldo&cru=1` → `consentimento.error`.
 - Evals: `eval:conectar-so-cartao` §3, `eval:instabilidade-of` §7 (backend), `eval:of-docs` §8 (frontend).
+
+## "Entre contas próprias" só com o CPF do titular (22/12/2026) — migration 239
+
+Relato do dono (Mercado Pago): Pix recebidos de outras pessoas e "Liberação de
+dinheiro Venda com Pix" caíam como Transferência e sumiam das receitas.
+
+- **Causa 1:** o sync marcava transferência sempre que `category_ref` era
+  `TRANSFER_IN/OUT_ACCOUNT_TRANSFER`. A Celcoin manda essa categoria pra Pix de
+  CPFs que NÃO são do titular (conta do dono: 49 linhas em 01/10–22/12, 23 do
+  próprio CPF e 26 de terceiros; base: 39 contas com 2+ CPFs nessas linhas).
+  **Correção:** `services/titularConta.js` (eval `eval:titular-conta`). Com o
+  titular conhecido, documento da contraparte (`partie_cnpj_cpf`) diferente →
+  Pix comum (`refSemEngano`), nos dois sentidos. Sem titular, conexão de
+  empresa ou linha sem documento: regra antiga. Cofrinho/caixinha
+  (`TRANSFERENCIA_SALDO_RESERVADO`) nunca vira terceiro.
+- **Titular:** a Celcoin NÃO devolve o CPF no consentimento (conferido com
+  `diag-polp&campos=`). Fica em `of_conexoes.titular_doc_hash` (239), só o
+  HMAC (`OF_DOC_PEPPER` ou `API_SECRET_TOKEN`): o CPF digitado ao conectar
+  (`/conectar`, update à parte e tolerante) ou aprendido no sync por cofrinho
+  ou nome completo cadastrado. ⚠️ Nunca "o CPF mais frequente". Medido: o
+  aprendizado só acha o titular em 3 de 116 contas antigas; o caminho certo é
+  o CPF digitado nas conexões novas.
+- **Causa 2:** o categorizador mandava "liberacao de dinheiro" pra
+  "Transferências", e a CATEGORIA sozinha já tira das receitas
+  (`resumoTransacoes.ehTransferencia`). Agora vai pra **Venda de produtos**
+  (antes do PIX e de "mercado pago"; espelhado em `lib/categorizar.ts`).
+  Medido: 4 grupos, 103 linhas, R$ 13.462 em 90 dias fora das receitas.
+- ⚠️ O sync só grava linha NOVA: o histórico não muda. Reclassificar o
+  passado depende do OK do dono, com números por cliente.
+- Diagnóstico só leitura: `diag-polp&txsconta=<of_conta_id>&de=YYYY-MM-DD`
+  (transações cruas da conta) e `&campos=<consent>` (campos do consentimento).
