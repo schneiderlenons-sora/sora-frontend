@@ -3,18 +3,22 @@
 import { useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import VideosEDicas from '@/components/ajuda/VideosEDicas';
+import Videoaulas from '@/components/ajuda/Videoaulas';
+import { secoesPublicadas, TODAS_AULAS } from '@/lib/videoaulas';
 import ComandosWhatsapp from '@/components/ajuda/ComandosWhatsapp';
 import SecaoSuporte from '@/components/suporte/SecaoSuporte';
 import Novidades from '@/components/suporte/Novidades';
 import { useChamadosNaoLidos } from '@/lib/useChamadosNaoLidos';
 import type { TipoChamado } from '@/lib/api';
-import { Lightbulb, MessageCircle, LifeBuoy, Sparkles } from 'lucide-react';
+import { Lightbulb, MessageCircle, LifeBuoy, Sparkles, PlayCircle } from 'lucide-react';
 
 // =============================================================================
 // Ajuda — antiga aba "Comandos".
 //
 // Quatro seções:
 //   · Dicas do painel    — como tirar proveito do painel
+//   · Videoaulas         — os tutoriais em vídeo (dez/2026; ver lib/videoaulas.ts).
+//                          A seção só aparece com ao menos uma aula publicada.
 //   · Comandos WhatsApp  — o catálogo, intacto
 //   · Suporte            — relatar problema, sugerir melhoria, tirar dúvida e
 //                          a conversa dos chamados (out/2026; era /reportar-bug)
@@ -31,16 +35,19 @@ import { Lightbulb, MessageCircle, LifeBuoy, Sparkles } from 'lucide-react';
 
 const BRAND = 'hsl(var(--primary))';
 
-type Aba = 'dicas' | 'comandos' | 'suporte' | 'novidades';
-const ABAS = ['dicas', 'comandos', 'suporte', 'novidades'] as const;
+type Aba = 'dicas' | 'aulas' | 'comandos' | 'suporte' | 'novidades';
+const TEM_AULAS = secoesPublicadas().length > 0;
+const ABAS = (['dicas', 'aulas', 'comandos', 'suporte', 'novidades'] as const)
+  .filter((a) => a !== 'aulas' || TEM_AULAS);
 const TIPOS: TipoChamado[] = ['problema', 'melhoria', 'duvida'];
 
-const SECOES: readonly [Aba, string, string, typeof Lightbulb][] = [
+const SECOES: readonly [Aba, string, string, typeof Lightbulb][] = ([
   ['dicas',     'Dicas do painel',    'Dicas',     Lightbulb],
+  ['aulas',     'Videoaulas',        'Aulas',     PlayCircle],
   ['comandos',  'Comandos WhatsApp', 'WhatsApp',  MessageCircle],
   ['suporte',   'Suporte',           'Suporte',   LifeBuoy],
   ['novidades', 'Novidades',         'Novidades', Sparkles],
-];
+] as [Aba, string, string, typeof Lightbulb][]).filter(([id]) => id !== 'aulas' || TEM_AULAS);
 
 // ⚠️ A página RECOMEÇA quando o endereço muda. Com ela aberta, tocar em
 // "Novidades" no menu muda só o `?aba=` — sem a `key`, o React reaproveitaria
@@ -64,9 +71,12 @@ function Ajuda() {
     const v = sp.get('aba');
     const tipoOk = TIPOS.includes(tipo as TipoChamado);
     const chamado = !!sp.get('chamado');
-    const abaUrl: Aba | null = tipoOk || chamado ? 'suporte'
+    // ?aula=<id> abre direto a videoaula (link de WhatsApp, e-mail, outra tela).
+    const aulaPedida = sp.get('aula');
+    const aula = TEM_AULAS && TODAS_AULAS.some((a) => a.id === aulaPedida && a.youtube) ? aulaPedida : null;
+    const abaUrl: Aba | null = tipoOk || chamado ? 'suporte' : aula ? 'aulas'
       : (ABAS as readonly string[]).includes(v || '') ? (v as Aba) : null;
-    return { abaUrl, tipo: tipoOk ? (tipo as TipoChamado) : null, chamado };
+    return { abaUrl, tipo: tipoOk ? (tipo as TipoChamado) : null, chamado, aula };
   });
   const [aba, setAba] = useState<Aba>(daUrl.abaUrl ?? 'dicas');
   const [escolheu, setEscolheu] = useState(daUrl.abaUrl !== null);
@@ -95,7 +105,7 @@ function Ajuda() {
       {/* Seletor de seção. No celular vira grade de 4 (ícone em cima, rótulo
           embaixo): em linha, os quatro rótulos não cabem em 375px. */}
       <div role="tablist" aria-label="Seções da ajuda"
-           className="grid grid-cols-4 sm:inline-flex sm:items-center gap-1 rounded-2xl p-1 w-full sm:w-auto"
+           className={`grid ${TEM_AULAS ? 'grid-cols-5' : 'grid-cols-4'} sm:inline-flex sm:items-center gap-1 rounded-2xl p-1 w-full sm:w-auto`}
            style={{ background: 'hsl(var(--bg-muted) / 0.4)', border: '1px solid hsl(var(--border) / 0.6)' }}>
         {SECOES.map(([id, label, curto, Icone]) => {
           const ativo = abaVisivel === id;
@@ -124,6 +134,7 @@ function Ajuda() {
       </div>
 
       {abaVisivel === 'dicas' && <VideosEDicas />}
+      {abaVisivel === 'aulas' && <Videoaulas aulaInicial={daUrl.aula} />}
       {abaVisivel === 'comandos' && <ComandosWhatsapp />}
       {abaVisivel === 'suporte' && (
         <div className="max-w-2xl">

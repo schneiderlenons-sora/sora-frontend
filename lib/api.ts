@@ -368,6 +368,16 @@ export const api = {
       req<{ ok: boolean }>(`/api/bug/${id}`, { method: 'DELETE' }),
   },
 
+  // ── VIDEOAULAS (Ajuda → Videoaulas; migration 244) ────────────
+  videoaulas: {
+    /** Notas que o cliente já deu, por aula. */
+    minhas: () =>
+      req<{ avaliacoes: Record<string, { nota: number; comentario: string }> }>('/api/videoaulas/minhas'),
+    /** Avalia uma aula (1–5 + comentário opcional). Mandar de novo substitui. */
+    avaliar: (body: { aula: string; nota: number; comentario?: string }) =>
+      req<{ ok: boolean }>('/api/videoaulas/feedback', { method: 'POST', body: JSON.stringify(body) }),
+  },
+
   // ── OPEN FINANCE (Pluggy) ─────────────────────────────────────
   pluggy: {
     /** Gera o connect token pro widget Pluggy Connect. itemId = reconectar. */

@@ -9,11 +9,12 @@ import OpenFinancePainel from '@/components/admin/OpenFinancePainel';
 import AfiliadosPainel from '@/components/admin/AfiliadosPainel';
 import SaudeFinanceira from '@/components/admin/SaudeFinanceira';
 import ChamadosPainel from '@/components/admin/ChamadosPainel';
+import VideoaulasPainel from '@/components/admin/VideoaulasPainel';
 import ClienteOpenFinance from '@/components/admin/ClienteOpenFinance';
 import {
   Shield, Search, RefreshCw, Users as UsersIcon, X, Trash2, Loader2,
   Check, Crown, Sparkles, ExternalLink, AlertTriangle, Zap, Phone, Copy, CircleDot, Send,
-  Infinity as InfinityIcon, Gem, Undo2, Megaphone, Repeat, XCircle, CalendarClock, Landmark, MessageSquare, Handshake,
+  Infinity as InfinityIcon, Gem, Undo2, Megaphone, Repeat, XCircle, CalendarClock, Landmark, MessageSquare, Handshake, PlayCircle,
   ChevronRight, Stethoscope, Inbox,
 } from 'lucide-react';
 
@@ -281,6 +282,7 @@ const ABAS = [
   ['saude', 'Saúde financeira', Stethoscope],
   ['comunicados', 'Comunicados', Megaphone],
   ['afiliados', 'Afiliados', Handshake],
+  ['videoaulas', 'Videoaulas', PlayCircle],
 ] as const;
 type Aba = (typeof ABAS)[number][0];
 
@@ -582,6 +584,8 @@ export default function AdminPage() {
 
         {tab === 'saude' ? (
           <SaudeFinanceira />
+        ) : tab === 'videoaulas' ? (
+          <VideoaulasPainel />
         ) : tab === 'afiliados' ? (
           <AfiliadosPainel />
         ) : tab === 'comunicados' ? (
