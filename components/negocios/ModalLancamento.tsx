@@ -15,7 +15,7 @@ import { useCategoriasNegocio } from '@/lib/useCategoriasNegocio';
 import {
   FORMAS_PAGAMENTO, fmtCent, doBanco, CAT_A_CLASSIFICAR, REPETICOES, rotuloRepeticao,
   type Lancamento, type TipoLancamento, type ContaNegocio, type CentroCusto, type Repeticao,
-  fimPorVezes, vezesAte, MAX_VEZES_SERIE,
+  fimPorVezes, vezesAte, MAX_VEZES_SERIE, ocorrenciaSerie, planoComEntrada,
 } from '@/lib/lancamentos';
 
 // Lançamento do caixa. Os campos de CONTA A PAGAR (vencimento) só aparecem
@@ -77,6 +77,14 @@ export default function ModalLancamento({
   const resumoSerie = repetir && serieAte ? vezesAte(ancoraSerie, repetir, serieAte) : null;
   const daSerie = editando && !!lancamento?.serie_id;
   const [aplicarSerie, setAplicarSerie] = useState(false);
+
+  // "Com entrada" (Jackson, 24/12/2026): uma parte agora, o resto em parcelas
+  // mensais. Vira DOIS lançamentos: a entrada já paga + uma série em aberto.
+  // O "Valor" passa a ser o TOTAL da venda/compra.
+  const [comEntrada, setComEntrada] = useState(false);
+  const [entrada, setEntrada] = useState('');
+  const [parcelas, setParcelas] = useState('');
+  const [primeiraParcela, setPrimeiraParcela] = useState('');
   // "Aprende" (migration 192): no que veio do banco, a categoria escolhida vale
   // pros próximos parecidos. Ligado por padrão — decisão do dono ("neutra +
   // aprende"); a pessoa desmarca quando é um caso isolado.
@@ -133,11 +141,30 @@ export default function ModalLancamento({
 
   const valorCent = parseInt(valor || '0', 10) || 0;
 
+  const entradaCent = parseInt(entrada || '0', 10) || 0;
+  const nParcelas = parseInt(parcelas, 10) || 0;
+  // 1ª parcela: um mês depois da data, até a pessoa escolher outra (derivado,
+  // então mudar a data da venda arrasta o padrão junto).
+  const vencPrimeira = primeiraParcela || ocorrenciaSerie(data || hoje(), 'mensal', 1);
+  const planoEntrada = comEntrada && valorCent > 0 && entradaCent > 0 && nParcelas > 0
+    ? planoComEntrada(valorCent, entradaCent, nParcelas)
+    : null;
+  const planoOk = planoEntrada && !('erro' in planoEntrada) ? planoEntrada : null;
+  const ultimaParcela = planoOk ? fimPorVezes(vencPrimeira, 'mensal', nParcelas) : '';
+  const dataBR = (d: string) => d.split('-').reverse().join('/');
+
   async function salvar() {
     if (salvando) return;
     setErro('');
     if (valorCent <= 0) { setErro('Informe um valor maior que zero.'); return; }
     if (!descricao.trim()) { setErro('Descreva o lançamento (ex.: "Venda balcão").'); return; }
+    let plano: { entrada: number; parcela: number } | null = null;
+    if (comEntrada && !editando) {
+      const p = planoComEntrada(valorCent, entradaCent, nParcelas);
+      if ('erro' in p) { setErro(p.erro); return; }
+      if (vencPrimeira < data) { setErro('A 1ª parcela não pode vencer antes da data da entrada.'); return; }
+      plano = p;
+    }
 
     setSalvando(true);
     try {
@@ -171,6 +198,10 @@ export default function ModalLancamento({
         conta_id: contaId,
         centro_custo_id: centroId,
       };
+      if (plano) {
+        await salvarComEntrada(body, plano);
+        return;
+      }
       if (!editando && repetir) {
         body.recorrencia = repetir;
         body.serie_ate = serieAte || null;
@@ -186,6 +217,44 @@ export default function ModalLancamento({
     } finally {
       setSalvando(false);
     }
+  }
+
+  // Entrada (já paga, na data) + parcelas (em aberto, mensais, a partir de
+  // `vencPrimeira`). Se as parcelas falharem, a entrada é desfeita: o caixa
+  // nunca fica com meia venda. Erros sobem pro `salvar`, que os mostra.
+  async function salvarComEntrada(
+    base: Parameters<typeof api.negocios.lancamentos.criar>[0],
+    plano: { entrada: number; parcela: number },
+  ) {
+    const desc = base.descricao;
+    const r = await api.negocios.lancamentos.criar({
+      ...base, descricao: `${desc} (entrada)`, valor: plano.entrada,
+      status: 'pago', vencimento: null,
+    });
+    const idEntrada = r?.lancamento?.id;
+    try {
+      await api.negocios.lancamentos.criar({
+        ...base,
+        descricao: nParcelas > 1 ? `${desc} (parcelas)` : `${desc} (restante)`,
+        valor: plano.parcela,
+        data: vencPrimeira,
+        status: 'pendente',
+        vencimento: vencPrimeira,
+        ...(nParcelas > 1
+          ? { recorrencia: 'mensal', serie_ate: fimPorVezes(vencPrimeira, 'mensal', nParcelas) }
+          : {}),
+      });
+    } catch (e) {
+      let desfez = false;
+      if (idEntrada) {
+        try { await api.negocios.lancamentos.deletar(idEntrada); desfez = true; } catch { /* abaixo */ }
+      }
+      throw new Error(desfez
+        ? `Não consegui criar as parcelas, então nada foi salvo. ${e instanceof Error ? e.message : ''}`.trim()
+        : 'A entrada foi salva, mas as parcelas não. Confira o caixa e lance as parcelas de novo.');
+    }
+    onSalvo(base.data);
+    onClose();
   }
 
   async function pararRepeticao() {
@@ -281,7 +350,7 @@ export default function ModalLancamento({
           {/* Valor — protagonista */}
           <div>
             <label htmlFor="lanc-valor" className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground mb-1.5 block">
-              Valor
+              {comEntrada ? 'Valor total' : 'Valor'}
             </label>
             <div className="relative">
               <input
@@ -485,8 +554,86 @@ export default function ModalLancamento({
             <input id="lanc-cp" value={contraparte} onChange={e => setContraparte(e.target.value)} className="input w-full" />
           </div>
 
+          {/* ── COM ENTRADA + PARCELAS (só ao criar) ─────────────────────── */}
+          {!editando && !travado && (
+          <div className="rounded-2xl border border-border/60 p-3.5">
+            <label className="flex items-center justify-between gap-3 cursor-pointer">
+              <span className="min-w-0">
+                <span className="block text-sm font-semibold text-foreground">
+                  Com entrada e parcelas
+                </span>
+                <span className="block text-xs text-muted-foreground mt-0.5">
+                  {ehEntrada
+                    ? 'Recebi uma parte agora; o resto fica em A receber, por mês'
+                    : 'Paguei uma parte agora; o resto fica em A pagar, por mês'}
+                </span>
+              </span>
+              <input type="checkbox" checked={comEntrada}
+                     onChange={e => { setComEntrada(e.target.checked); setErro(''); }}
+                     className="w-6 h-6 accent-primary flex-shrink-0" />
+            </label>
+
+            {comEntrada && (
+              <div className="mt-3 pt-3 border-t border-border/60 space-y-3">
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label htmlFor="lanc-entrada" className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground mb-1.5 block">
+                      Entrada
+                    </label>
+                    <input id="lanc-entrada" inputMode="numeric" placeholder="0,00" value={entrada}
+                           onChange={e => setEntrada(e.target.value.replace(/\D/g, '').slice(0, 12))}
+                           className="input w-full tabular" />
+                    <p className="text-xs text-muted-foreground mt-1 tabular">{fmtCent(entradaCent)}</p>
+                  </div>
+                  <div>
+                    <label htmlFor="lanc-parcelas" className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground mb-1.5 block">
+                      Parcelas do resto
+                    </label>
+                    <input id="lanc-parcelas" type="number" inputMode="numeric" min={1} max={MAX_VEZES_SERIE.mensal}
+                           placeholder="Ex.: 10" value={parcelas}
+                           onChange={e => setParcelas(e.target.value.replace(/\D/g, '').slice(0, 2))}
+                           className="input w-full" />
+                  </div>
+                </div>
+                <div>
+                  <label htmlFor="lanc-primeira" className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground mb-1.5 block">
+                    1ª parcela vence em
+                  </label>
+                  <input id="lanc-primeira" type="date" value={vencPrimeira} min={data}
+                         onChange={e => setPrimeiraParcela(e.target.value)} className="input w-full" />
+                </div>
+                <div className="text-xs leading-relaxed" aria-live="polite">
+                  {planoOk ? (
+                    <div className="rounded-xl bg-muted/40 p-3 space-y-1">
+                      <p className="font-semibold text-foreground tabular">
+                        Entrada de {fmtCent(planoOk.entrada)} em {dataBR(data)}, {ehEntrada ? 'já recebida' : 'já paga'}.
+                      </p>
+                      <p className="font-semibold text-foreground tabular">
+                        {nParcelas} {nParcelas === 1 ? 'parcela' : 'parcelas'} de {fmtCent(planoOk.parcela)}
+                        {nParcelas === 1
+                          ? `, vencendo em ${dataBR(vencPrimeira)}.`
+                          : `, de ${dataBR(vencPrimeira)} a ${dataBR(ultimaParcela)}.`}
+                      </p>
+                      <p className="text-muted-foreground tabular">
+                        Total: {fmtCent(valorCent)}.
+                        {planoOk.sobra > 0 && ` O resto não dividia certinho: os ${fmtCent(planoOk.sobra)} que sobraram foram para a entrada.`}
+                      </p>
+                    </div>
+                  ) : planoEntrada && 'erro' in planoEntrada ? (
+                    <p className="text-red-500 font-medium">{planoEntrada.erro}</p>
+                  ) : (
+                    <p className="text-muted-foreground">
+                      Em &quot;Valor&quot;, coloque o total. A Sora divide o resto em parcelas iguais.
+                    </p>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+          )}
+
           {/* Já foi pago? — desmarcar vira CONTA A PAGAR */}
-          {!travado && (
+          {!travado && !comEntrada && (
           <div className="rounded-2xl border border-border/60 p-3.5">
             <label className="flex items-center justify-between gap-3 cursor-pointer">
               <span className="min-w-0">
@@ -514,7 +661,7 @@ export default function ModalLancamento({
           )}
 
           {/* ── SE REPETE? (só ao criar) ─────────────────────────────────── */}
-          {!editando && !travado && (
+          {!editando && !travado && !comEntrada && (
             <div>
               <span className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground mb-1.5 flex items-center gap-1.5">
                 <Repeat size={12} aria-hidden /> Repetir

@@ -72,6 +72,29 @@ export function ocorrenciaSerie(ancora: string, rec: Repeticao, n: number): stri
   return `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 }
 
+/**
+ * Venda (ou compra) com ENTRADA + PARCELAS (pedido do Jackson, 24/12/2026):
+ * "vendi por 3.000, 500 de entrada e o resto em 10x". Tudo em centavos.
+ *
+ * As parcelas viram UMA série mensal, e a série copia o mesmo valor em todas.
+ * Então elas são iguais, e os centavos que não dividem (sempre menos que
+ * `parcelas`) vão para a ENTRADA. Assim entrada + parcelas = total, sempre.
+ */
+export function planoComEntrada(
+  totalCent: number, entradaCent: number, parcelas: number,
+): { entrada: number; parcela: number; sobra: number } | { erro: string } {
+  if (!(totalCent > 0)) return { erro: 'Informe o valor total.' };
+  if (!(entradaCent > 0)) return { erro: 'Informe o valor da entrada.' };
+  if (entradaCent >= totalCent) return { erro: 'A entrada precisa ser menor que o valor total.' };
+  if (!Number.isInteger(parcelas) || parcelas < 1) return { erro: 'Em quantas parcelas fica o restante?' };
+  if (parcelas > MAX_VEZES_SERIE.mensal) return { erro: `Até ${MAX_VEZES_SERIE.mensal} parcelas.` };
+  const resto = totalCent - entradaCent;
+  const parcela = Math.floor(resto / parcelas);
+  if (parcela < 1) return { erro: 'O restante é pequeno demais para tantas parcelas.' };
+  const sobra = resto - parcela * parcelas;
+  return { entrada: entradaCent + sobra, parcela, sobra };
+}
+
 /** Data da última de `vezes` ocorrências (contando a primeira). */
 export const fimPorVezes = (ancora: string, rec: Repeticao, vezes: number) =>
   ocorrenciaSerie(ancora, rec, Math.max(1, Math.floor(vezes)) - 1);
