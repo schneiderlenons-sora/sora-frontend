@@ -214,3 +214,18 @@ Relato (Sebastião): "não tem nenhuma ferramenta dizendo apagar ou excluir".
   - `npm run eval:serie-negocio` (front × back);
   - `node evals/serieNegocio.eval.js` (§3).
 - ⚠️ As séries antigas com fim são completadas pelo job das 05:15 sozinhas.
+
+## Com entrada e parcelas (24/12/2026, Jackson)
+
+- **Pedido:** "vendo recebendo uma entrada e o restante parcelado".
+- **No `ModalLancamento`**, só ao criar, há o cartão "Com entrada e parcelas". Com ele ligado:
+  - o campo "Valor" vira o **total**;
+  - somem "Já recebi" e "Repetir";
+  - aparecem Entrada, "Parcelas do resto" e "1ª parcela vence em" (padrão: um mês depois da data).
+- **Gravação: dois POSTs, sem mudar o backend.**
+  - A entrada vai paga, com a descrição "X (entrada)".
+  - As parcelas vão pendentes, com a descrição "X (parcelas)", como série mensal com `serie_ate = fimPorVezes(1ª, 'mensal', N)` e `data = vencimento`, igual ao que o gerador faz. Com 1 parcela não há série, e a descrição é "X (restante)".
+  - Se o 2º POST falha, a entrada é apagada. Se até isso falhar, a mensagem avisa.
+- **Conta:** `planoComEntrada` (`lib/lancamentos.ts`). As parcelas são iguais, porque a série copia o valor. Os centavos que não dividem vão para a entrada, e a tela avisa.
+  - Eval: `npm run eval:serie-negocio`, §4 (a soma sempre fecha, e o servidor gera N).
+- **Testado em produção:** venda de 3.000, com 500 de entrada, em 10 vezes. Saiu 1 paga de 500 e 10 em aberto de 250, de 24/01 a 24/10/2027. A empresa de teste foi apagada depois.
