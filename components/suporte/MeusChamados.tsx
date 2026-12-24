@@ -17,8 +17,9 @@ import { useSWRConfig } from 'swr';
 import { api, type ChamadoResumo, type ChamadoMensagem, type ChamadoDetalhe, type TipoChamado } from '@/lib/api';
 import {
   MessageSquare, Send, Loader2, ChevronLeft, CheckCircle2, Clock,
-  Paperclip, X, Bug, Lightbulb, HelpCircle,
+  Paperclip, X, Bug, Lightbulb, HelpCircle, Trash2,
 } from 'lucide-react';
+import { useConfirmar } from '@/contexts/ConfirmContext';
 
 /** Ícone de cada tipo de chamado (o rótulo vai junto no aria-label). */
 const ICONE_TIPO = { problema: Bug, melhoria: Lightbulb, duvida: HelpCircle } as const;
@@ -143,6 +144,8 @@ function Conversa({ id, onVoltar }: { id: string; onVoltar: () => void }) {
   const [imagem, setImagem] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState('');
+  const [excluindo, setExcluindo] = useState(false);
+  const confirmar = useConfirmar();
   const fimRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -195,6 +198,29 @@ function Conversa({ id, onVoltar }: { id: string; onVoltar: () => void }) {
     } finally { setEnviando(false); }
   }
 
+  // Pedido do Antonio (24/12/2026): abriu o chamado com pressa e queria tirá-lo.
+  // Some da lista e a conversa é apagada; o suporte ainda vê o relato de
+  // abertura no histórico (ver DELETE em routes/bug.js).
+  async function excluir() {
+    if (excluindo) return;
+    const ok = await confirmar({
+      titulo: 'Excluir este chamado?',
+      mensagem: 'Ele sai da sua lista e a conversa é apagada. Não dá pra desfazer.',
+      confirmar: 'Excluir',
+      perigo: true,
+    });
+    if (!ok) return;
+    setExcluindo(true); setErro('');
+    try {
+      await api.bug.excluir(id);
+      mutate((k) => typeof k === 'string' && k.startsWith('d:chamados:'));
+      onVoltar();
+    } catch (e: any) {
+      setErro(e?.message || 'Não consegui excluir. Tente de novo.');
+      setExcluindo(false);
+    }
+  }
+
   if (!dados) {
     return (
       <div className="flex justify-center py-10">
@@ -222,6 +248,11 @@ function Conversa({ id, onVoltar }: { id: string; onVoltar: () => void }) {
             <st.Icon size={10} /> {st.label}
           </span>
         </div>
+        <button onClick={excluir} disabled={excluindo}
+                className="h-9 px-3 rounded-xl inline-flex items-center gap-1.5 border border-border bg-card text-[13px] font-semibold text-muted-foreground hover:text-red-500 hover:bg-red-500/10 transition-colors flex-shrink-0 disabled:opacity-50">
+          {excluindo ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
+          Excluir
+        </button>
       </div>
 
       <div className="rounded-2xl border border-border bg-card p-4 space-y-3 max-h-[55vh] overflow-y-auto">

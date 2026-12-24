@@ -363,6 +363,9 @@ export const api = {
         method: 'POST',
         body: JSON.stringify(body),
       }),
+    /** O próprio cliente exclui o chamado (some da lista dele; a conversa é apagada). */
+    excluir: (id: string) =>
+      req<{ ok: boolean }>(`/api/bug/${id}`, { method: 'DELETE' }),
   },
 
   // ── OPEN FINANCE (Pluggy) ─────────────────────────────────────

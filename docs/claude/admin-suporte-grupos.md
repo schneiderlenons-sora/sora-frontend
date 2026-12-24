@@ -233,3 +233,7 @@ card seguinte cobria a parte de baixo do "Remover do grupo"; o card sobe pra
 ## Excluir conta apaga os arquivos (08/12/2026)
 
 O storage não sai em cascata: `lib/apagar-arquivos-conta.ts` esvazia a pasta da pessoa em `dados-arquivos` (Drive, Saúde e Agenda) e os prints dos chamados dela, antes de apagar a conta no admin. ⚠️ Se falhar, a conta não é apagada e dá pra repetir. Bucket novo com arquivo de cliente entra ali.
+
+## Cliente exclui o próprio chamado (24/12/2026, Antonio)
+
+Botão **Excluir** no topo da conversa do chamado (`components/suporte/MeusChamados.tsx`, com `useConfirmar` de perigo) → `DELETE /api/bug/:id` (`sora-backend/src/routes/bug.js`). Faz o mesmo que o **Encerrar** do admin (status `resolvido`, conversa e prints apagados) e ainda zera o `user_id`, por isso some da lista do cliente. ⚠️ O relato de abertura FICA no histórico do admin (contadores e "o que já foi pedido"), igual ao Encerrar. Sem migration: `user_id` já aceita nulo e o painel admin não usa a coluna. Anti-IDOR: só exclui chamado do próprio usuário (404 para os outros).
