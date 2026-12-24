@@ -237,3 +237,29 @@ O storage não sai em cascata: `lib/apagar-arquivos-conta.ts` esvazia a pasta da
 ## Cliente exclui o próprio chamado (24/12/2026, Antonio)
 
 Botão **Excluir** no topo da conversa do chamado (`components/suporte/MeusChamados.tsx`, com `useConfirmar` de perigo) → `DELETE /api/bug/:id` (`sora-backend/src/routes/bug.js`). Faz o mesmo que o **Encerrar** do admin (status `resolvido`, conversa e prints apagados) e ainda zera o `user_id`, por isso some da lista do cliente. ⚠️ O relato de abertura FICA no histórico do admin (contadores e "o que já foi pedido"), igual ao Encerrar. Sem migration: `user_id` já aceita nulo e o painel admin não usa a coluna. Anti-IDOR: só exclui chamado do próprio usuário (404 para os outros).
+
+## Videoaulas na Ajuda (24/12/2026)
+
+- Catálogo em `lib/videoaulas.ts` (18 aulas em 4 seções). O vídeo fica no
+  **YouTube, não listado**: a aula só guarda o id (`youtube`) e uma miniatura de
+  ~18 KB em `public/videoaulas/<id>.jpg` (quadro da gravação de tela, gerado com o
+  ffmpeg do Remotion em `sora-video/node_modules/@remotion/compositor-win32-x64-msvc`).
+- ⚠️ Aula com `youtube: ''` NÃO aparece; sem nenhuma publicada, a seção some da
+  Ajuda. Pra publicar: colar o id do vídeo no campo `youtube`.
+- ⚠️ `id` da aula é a chave das avaliações (`videoaula_feedbacks.aula`): não renomear.
+- Player (`components/ajuda/Videoaulas.tsx`): o script do YouTube só baixa no play
+  (capa com a miniatura antes), host `youtube-nocookie`, alvo do player é um div
+  criado à mão (o YouTube troca o nó pelo iframe). Velocidade 0,75× a 2× pelo
+  `setPlaybackRate`, lembrada no aparelho (`sora-videoaula-vel`); o menu do próprio
+  YouTube também atualiza os botões. Fim do vídeo (estado 0) rola até a avaliação.
+  Testado com vídeo público: velocidades, troca e fim funcionam.
+- Avaliação 1–5 + comentário opcional, uma por cliente e aula (upsert):
+  `POST /api/videoaulas/feedback`, `GET /api/videoaulas/minhas` (backend,
+  `routes/videoaulas.js`), migration **244**. Admin → aba **Videoaulas**
+  (`/api/admin/videoaulas`): média por aula + lista com comentário.
+- `?aba=aulas&aula=<id>` abre direto uma aula. "Dicas do painel" continua sendo a
+  seção que abre primeiro.
+- ⚠️ `relatorios-consultor` tem `foraDoIphone`: a gravação mostra o botão
+  "Comprar" créditos, e no app da Apple nada se vende.
+- O texto final dos vídeos manda abrir chamado em Ajuda › Suporte
+  (`sora-video/src/tutorial/fim.ts`).
