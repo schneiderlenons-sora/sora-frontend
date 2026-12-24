@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  X, Check, Loader2, Repeat, CircleDashed, Bell, BellOff, CalendarDays, Pencil,
+  X, Check, Loader2, Repeat, CircleDashed, Bell, BellOff, CalendarDays, Pencil, PiggyBank, Minus,
 } from 'lucide-react';
 import useSWR, { mutate as mutateGlobal } from 'swr';
 import { chave } from '@/lib/chaves-swr';
@@ -172,7 +172,16 @@ export type RecorrenciaForm = {
   intervalo_dias?: number | null;
   data_inicio?:    string | null;
   lembrete_dias?:  number | null;
+  // Migration 245: conta fixa de aporte (soma no investimento ou na meta).
+  aporte_destino_tipo?: 'investimento' | 'meta' | null;
+  aporte_destino_id?:   string | null;
 };
+
+/** Investimento que aceita aporte automático: sem ticker e fora do Open Finance
+ *  (mesma regra do servidor, services/aporteContaFixa.recusaDoDestino). */
+type InvDestino = { id: string; nome: string; ticker?: string | null; of_id?: string | null; origem?: string | null };
+type MetaDestino = { id: string; titulo: string; status?: string | null };
+const aceitaAporteFixo = (i: InvDestino) => !i.ticker && !i.of_id && i.origem !== 'of';
 
 // `moeda`/`taxa_brl`/`taxa_base` vêm do backend (migrations 144 e 168) — a conta
 // fixa é lida na moeda DA CONTA, igual à transação avulsa.
@@ -459,6 +468,21 @@ export default function FormRecorrencia({
   const valorNum = valorDasUnidades(centavos, moedaConta);
   const temValor = centavos > 0;
 
+  // ── Conta fixa de aporte (migration 245, Fabricio 24/12/2026) ────────────
+  // A vez paga sai dos gastos e soma no investimento ou na meta escolhida.
+  // Listas só carregam com a chave ligada (quem não usa não paga a consulta).
+  const [aporteTipo, setAporteTipo] = useState<'investimento' | 'meta' | ''>(editItem?.aporte_destino_tipo || '');
+  const [aporteId, setAporteId]     = useState<string>(editItem?.aporte_destino_id || '');
+  const aporteLigado = !!aporteTipo;
+  const podeAporte = tipo === 'Gasto' && !unica;
+  const { data: invsAporte } = useSWR(phone && podeAporte && aporteLigado ? 'd:aporte-fixo-investimentos' : null,
+    () => api.investimentos.listar(phone as string).catch(() => []) as Promise<InvDestino[]>, { revalidateOnFocus: false });
+  const { data: metasAporte } = useSWR(phone && podeAporte && aporteLigado ? 'd:aporte-fixo-metas' : null,
+    () => api.metas.listar(phone as string).catch(() => []) as Promise<MetaDestino[]>, { revalidateOnFocus: false });
+  const destinosInv = useMemo(() => (invsAporte || []).filter((i) => aceitaAporteFixo(i) || i.id === aporteId), [invsAporte, aporteId]);
+  const destinosMeta = useMemo(() => (metasAporte || []).filter((m) => m.status !== 'concluido' || m.id === aporteId), [metasAporte, aporteId]);
+  const contaEhCartao = /cr[eé]dito/i.test(String(contaSel?.tipo || ''));
+
   // ── Dividir com alguém (migration 212, Arisson 06/12/2026) ───────────────
   // A divisão mora em rota própria (/api/divisoes/recorrencia), não no PUT da
   // conta fixa: salvar a conta fixa continua exatamente como era. Sem a 212 o
@@ -556,6 +580,11 @@ export default function FormRecorrencia({
     if (!valido || !phone) return;
     setErro('');
 
+    if (podeAporte && aporteLigado) {
+      if (!aporteId) { setErro('Escolha em qual investimento ou meta o aporte soma.'); return; }
+      if (contaEhCartao) { setErro('Aporte sai de uma conta, não do cartão de crédito. Escolha a conta de onde o dinheiro sai.'); return; }
+    }
+
     // Divisão: confere ANTES de gravar qualquer coisa (erro aqui não pode
     // deixar a conta fixa salva pela metade).
     let pedidoDiv: DivisaoPedido | null = null;
@@ -608,6 +637,11 @@ export default function FormRecorrencia({
       repeticoes:     repeticoes ?? null,
       lembrete:       querAviso,
       lembrete_dias:  querAviso ? avisoDias : 0,
+      // Aporte (245): manda só quando liga, ou pra desligar um que existia —
+      // quem nunca usou continua com o mesmo pedido de antes.
+      ...(podeAporte && aporteLigado
+        ? { aporte_destino_tipo: aporteTipo, aporte_destino_id: aporteId }
+        : editItem?.aporte_destino_id ? { aporte_destino_tipo: null, aporte_destino_id: null } : {}),
     };
     try {
       let idRec: string | undefined = editItem?.id;
@@ -637,8 +671,12 @@ export default function FormRecorrencia({
       if (divisaoFalhou) {
         void avisar({ titulo: 'Divisão não salva', mensagem: 'A conta fixa foi salva, mas não consegui salvar a divisão agora. Abra a conta fixa e salve de novo.' });
       }
-    } catch {
-      setErro('Não consegui salvar. Tente de novo.');
+    } catch (e) {
+      // 400/409 trazem a frase do servidor pra pessoa (destino do aporte
+      // recusado, opção ainda sendo liberada…); o resto fica genérico.
+      const st = (e as { status?: number })?.status;
+      setErro((st === 400 || st === 409) && e instanceof Error && e.message
+        ? e.message : 'Não consegui salvar. Tente de novo.');
     } finally {
       setSalvando(false);
     }
@@ -1050,6 +1088,88 @@ export default function FormRecorrencia({
               </select>
             </Campo>
           </div>
+
+          {/* ── APORTE (migration 245) ─────────────────────────────────────
+              Só conta fixa de SAÍDA. A vez paga sai dos gastos e soma no
+              destino; o saldo da conta é descontado igual. */}
+          {podeAporte && (
+            <div>
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-foreground">É um aporte</p>
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    Guarda dinheiro num investimento ou numa meta: não conta como gasto.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={aporteLigado}
+                  aria-label="Esta conta fixa é um aporte"
+                  onClick={() => {
+                    setSujo(true);
+                    if (aporteLigado) { setAporteTipo(''); setAporteId(''); return; }
+                    setAporteTipo('investimento');
+                  }}
+                  className={`inline-flex items-center gap-1.5 text-[11.5px] font-bold px-2.5 h-8 rounded-lg transition-colors flex-shrink-0 ${
+                    aporteLigado ? 'text-foreground bg-muted/60' : 'text-muted-foreground hover:text-foreground hover:bg-muted/60'
+                  }`}
+                >
+                  {aporteLigado ? <><PiggyBank size={12} /> Ligado</> : <><Minus size={12} /> Desligado</>}
+                </button>
+              </div>
+              {aporteLigado && (
+                <div className="mt-3 space-y-2">
+                  <Campo label="Soma em">
+                    <select
+                      value={aporteId ? `${aporteTipo}:${aporteId}` : ''}
+                      onChange={(e) => {
+                        setSujo(true);
+                        const [t, ...resto] = e.target.value.split(':');
+                        setAporteTipo((t as 'investimento' | 'meta') || 'investimento');
+                        setAporteId(resto.join(':'));
+                        if (!categoria) {
+                          const sugerida = t === 'meta' ? 'Metas' : 'Investimentos';
+                          if (cats.includes(sugerida)) setCategoria(sugerida);
+                        }
+                      }}
+                      aria-label="Investimento ou meta que recebe o aporte"
+                      className={inputCls}
+                      style={{ height: 48 }}
+                    >
+                      <option value="">{invsAporte || metasAporte ? 'Escolha…' : 'Carregando…'}</option>
+                      {destinosInv.length > 0 && (
+                        <optgroup label="Investimentos">
+                          {destinosInv.map((i) => <option key={i.id} value={`investimento:${i.id}`}>{i.nome}</option>)}
+                        </optgroup>
+                      )}
+                      {destinosMeta.length > 0 && (
+                        <optgroup label="Metas">
+                          {destinosMeta.map((m) => <option key={m.id} value={`meta:${m.id}`}>{m.titulo}</option>)}
+                        </optgroup>
+                      )}
+                    </select>
+                  </Campo>
+                  {invsAporte && metasAporte && !destinosInv.length && !destinosMeta.length && (
+                    <p className="text-xs text-muted-foreground leading-relaxed">
+                      Você ainda não tem investimento nem meta que receba aporte automático. Crie um em Investimentos ou Metas e volte aqui.
+                    </p>
+                  )}
+                  {contaEhCartao ? (
+                    <p role="alert" className="text-xs font-semibold text-red-600 dark:text-red-400">
+                      Aporte sai de uma conta, não do cartão de crédito. Troque a conta acima.
+                    </p>
+                  ) : (
+                    <p className="text-xs text-muted-foreground leading-relaxed">
+                      {contaConectada
+                        ? 'Esta conta é do banco: o valor soma quando a cobrança chegar e for ligada a esta conta fixa.'
+                        : 'Quando a conta fixa for paga, o valor sai da conta, fica fora dos gastos do mês e soma no destino. Investimento com código na bolsa ou do Open Finance não aparece aqui: use o botão Aportar.'}
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
 
           {unica ? (
             <div

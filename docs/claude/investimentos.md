@@ -363,4 +363,31 @@ Pedido da Melissa (cofrinho de % do CDI). O que entrou:
 - **Eval:** `node evals/aporteTransferencia.eval.js`.
 - **NÃO feito:**
   - correção das linhas antigas: 52 aportes de investimento e 4 de meta, sem a marca, em 7 grupos. Aguarda o dono.
-  - conta fixa de aporte: marcar a linha faria a baixa da conta fixa deixar de descontar o saldo (`especial` em `alterarTransacao.js`/`quitacao.js`). Precisa de desenho próprio.
+  - conta fixa de aporte: feita, ver a seção abaixo.
+
+## Conta fixa de aporte (24/12/2026, Fabricio)
+
+- **O que faz:** a conta fixa de saída pode ser "É um aporte" com destino: um investimento ou uma meta. Quando a vez é **paga**, o lançamento vira transferência (sai dos gastos) e o valor soma no destino. O saldo da conta é descontado igual.
+- **Migration 245:** `recorrencias.aporte_destino_tipo/aporte_destino_id`, mais `transacao_id` (índice único) em `aportes` e `meta_aportes`.
+- **Regra:** `sora-backend/src/services/aporteContaFixa.js`. A fonte da verdade é o aporte com `transacao_id`. `sincronizarTransacao` é idempotente:
+  - cria o aporte quando a vez é paga;
+  - desfaz quando a linha é apagada, volta a pendente, é desvinculada ou o valor some;
+  - refaz quando o valor é editado.
+  - Trocar o destino ou desligar o aporte não mexe no que já somou.
+- ⚠️ **Saldo:** `especial` (alterarTransacao) e `mexeNoSaldo` (quitação) pulam linha com transferência. Por isso:
+  - a marca só entra depois de pago;
+  - quem calcula o saldo põe `aporte_fixo: true` (virtual, vindo de `ehAporteFixo`).
+  - Assim o "Ainda não paguei" devolve o dinheiro à conta.
+- **Onde sincroniza:**
+  - PUT e DELETE de transação;
+  - o "Paguei" (`/api/previstos/quitar`);
+  - confirmar e alterar pelo zap;
+  - o cron depois do lançamento pago;
+  - o **JOB 1Z** (minuto 20 de toda hora), rede de segurança para a cobrança do banco que assume a previsão e para a exclusão pelo zap.
+- **Não aceita:**
+  - investimento com ticker (o `atualizar-precos` apagaria o dinheiro);
+  - investimento do Open Finance;
+  - conta fixa em cartão;
+  - conta fixa de receita.
+- **Conta conectada:** o aporte só soma quando a cobrança do banco é ligada à conta fixa.
+- **Eval:** `npm run eval:aporte-conta-fixa`.
