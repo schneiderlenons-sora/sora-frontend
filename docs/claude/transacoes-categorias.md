@@ -455,3 +455,7 @@ cartão é o PESO no orçamento, não progresso.
   em espécie = tipo `Dinheiro`, exibido como "Dinheiro (espécie)" (valor
   gravado não mudou).
 
+
+## "Importar via OFX" do Open Finance abre a importação (24/12/2026, Antonio)
+
+O botão "Importar via OFX" da tela de Open Finance (e o link "importar o extrato (OFX)" das dúvidas) levava a `/contas-bancarias`, que não tem importação: o cliente caía em Contas sem onde escolher o arquivo. Agora vão a `/transacoes?importar=ofx`, e `TransacoesClient` abre o `ImportarModal` direto (aceita `ofx`, `csv`, `pdf`; respeita o plano; abre uma vez e tira o parâmetro da URL). ⚠️ Lido num efeito, não no valor inicial do `useState` (hydration mismatch), com `setTimeout` por causa do lint `set-state-in-effect`.

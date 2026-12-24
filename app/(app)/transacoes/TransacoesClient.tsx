@@ -140,6 +140,26 @@ export default function TransacoesClient({ phoneInicial, initialData }: { phoneI
     return () => { window.removeEventListener('resize', fechar); window.removeEventListener('scroll', fechar); };
   }, [importMenuOpen]);
   const [importarFormato, setImportarFormato] = useState<'ofx' | 'csv' | 'pdf' | null>(null);
+  // ?importar=ofx abre a importação direto (botão "Importar via OFX" da tela de
+  // Open Finance — antes ele levava a Contas, onde não há importação; relato do
+  // Antonio, 24/12/2026). Efeito, não valor inicial: ler a URL no 1º render
+  // divergiria do HTML do servidor. Espera o plano carregar e abre uma vez só.
+  const abriuPelaUrl = useRef(false);
+  useEffect(() => {
+    if (abriuPelaUrl.current || typeof window === 'undefined') return;
+    const p = new URLSearchParams(window.location.search);
+    const pedido = p.get('importar');
+    if (pedido !== 'ofx' && pedido !== 'csv' && pedido !== 'pdf') return;
+    const pode = pedido === 'ofx' ? podeImportarOFX : podeImportarCSV;
+    if (!pode) return;
+    abriuPelaUrl.current = true;
+    p.delete('importar');
+    const resto = p.toString();
+    window.history.replaceState(null, '', window.location.pathname + (resto ? `?${resto}` : ''));
+    // Sem limpar o timer: a marca acima já impede abrir duas vezes, e limpá-lo
+    // (efeito refeito no modo estrito ou com o plano mudando) perderia o pedido.
+    window.setTimeout(() => setImportarFormato(pedido), 0);
+  }, [podeImportarOFX, podeImportarCSV]);
   // `ir` = leva até onde a importação foi parar (mês ou fatura).
   const [importToast, setImportToast] = useState<{ texto: string; ir?: { rotulo: string; acao: () => void } } | null>(null);
   const [rowMenuOpen, setRowMenuOpen] = useState<string | null>(null);

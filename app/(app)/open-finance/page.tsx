@@ -634,13 +634,13 @@ export default function OpenFinancePage() {
                   <p>
                     Enquanto a nova conexão não chega, você consegue trazer{' '}
                     <b className="text-foreground font-semibold">todas as suas transações de uma vez</b> pela
-                    importação <b className="text-foreground font-semibold">OFX</b> nas Contas — é rápido e traz
+                    importação <b className="text-foreground font-semibold">OFX</b> em Transações — é rápido e traz
                     seu extrato completo. 😉
                   </p>
                 </div>
               </div>
 
-              <a href="/contas-bancarias"
+              <a href="/transacoes?importar=ofx"
                  className="inline-flex items-center justify-center gap-2 h-12 px-5 rounded-2xl text-white text-sm font-bold shadow-lg transition-all active:scale-[0.99]"
                  style={{ background: `linear-gradient(135deg, ${BRAND}, #3FA85A)`, minHeight: 44 }}>
                 <FileUp size={17} /> Importar via OFX <ArrowRight size={16} />
@@ -1544,7 +1544,7 @@ function ObservacoesOpenFinance() {
           Por isso faturas antigas podem aparecer com menos lançamentos do que tiveram de
           verdade. Isso se resolve sozinho com o tempo, e não afeta o mês corrente.
           {' '}Se quiser trazer o passado completo, dá para{' '}
-          <a href="/transacoes" className="underline underline-offset-2 hover:text-foreground">
+          <a href="/transacoes?importar=ofx" className="underline underline-offset-2 hover:text-foreground">
             importar o extrato (OFX)
           </a>{' '}
           do seu banco.
