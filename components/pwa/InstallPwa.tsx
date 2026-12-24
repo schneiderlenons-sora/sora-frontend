@@ -4,10 +4,11 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import {
-  X, Smartphone, Monitor, Apple, Share, Plus, Download,
+  X, Smartphone, Monitor, Apple, Download,
   Zap, Wifi, Bell, Check, Sparkles, ExternalLink, ShieldCheck,
 } from 'lucide-react';
 import { LINK_PLAY_STORE } from '@/lib/play-store';
+import { LINK_APP_STORE } from '@/lib/link-app-store';
 import { ehAppIos } from '@/lib/app-ios';
 
 // ════════════════════════════════════════════════════════════
@@ -160,11 +161,11 @@ function Modal({ deferred, onClose }: { deferred: any; onClose: (m?: 'x' | 'inst
               </div>
               <div className="min-w-0">
                 <h2 className="text-xl font-bold text-foreground leading-none">
-                  {aba === 'android' ? 'Baixar a Sora' : 'Instalar Sora'}
+                  {aba === 'desktop' ? 'Instalar Sora' : 'Baixar a Sora'}
                 </h2>
                 <p className="text-xs text-muted-foreground mt-1.5">
                   {aba === 'ios'
-                    ? 'Adicione à Tela de Início e use como um app'
+                    ? 'O app oficial da Sora, direto da App Store'
                     : aba === 'android'
                       ? 'O app oficial da Sora, direto da Google Play'
                       : 'Instale como app e abra em janela própria'}
@@ -202,8 +203,8 @@ function Modal({ deferred, onClose }: { deferred: any; onClose: (m?: 'x' | 'inst
 
         {/* Conteúdo rolável */}
         <div key={aba} className="flex-1 min-h-0 overflow-y-auto p-6 space-y-4 animate-fade-in">
-          {aba === 'ios'     && <PassosIos />}
-          {aba === 'android' && <BaixarAndroid onIr={() => onClose('instalado')} />}
+          {aba === 'ios'     && <BaixarLoja loja="ios" onIr={() => onClose('instalado')} />}
+          {aba === 'android' && <BaixarLoja loja="android" onIr={() => onClose('instalado')} />}
           {aba === 'desktop' && <PassosDesktop podeNativo={!!deferred} onInstalar={instalarNativo} instalando={instalando} />}
 
           {/* Por que instalar */}
@@ -237,50 +238,38 @@ function Modal({ deferred, onClose }: { deferred: any; onClose: (m?: 'x' | 'inst
 // ════════════════════════════════════════════════════════════
 // PASSOS POR PLATAFORMA
 // ════════════════════════════════════════════════════════════
-function PassosIos() {
-  return (
-    <Passos>
-      <Passo numero={1} titulo="Abra no Safari" icon={Apple} highlight="Safari">
-        A instalação só funciona pelo navegador <strong>Safari</strong> da Apple — Chrome no iPhone não suporta.
-      </Passo>
-      <Passo numero={2} titulo="Toque em Compartilhar" icon={Share}>
-        Na barra inferior do Safari, toque no ícone de <strong>Compartilhar</strong>
-        <Inline><Share size={11} /></Inline> (quadrado com seta pra cima).
-      </Passo>
-      <Passo numero={3} titulo="Adicionar à Tela de Início" icon={Plus}>
-        Role a lista e toque em <strong>Adicionar à Tela de Início</strong>. Depois toque em <strong>Adicionar</strong> no canto superior direito.
-      </Passo>
-      <Concluido texto="Pronto! O ícone da Sora aparece na sua tela inicial — abre como app de verdade, sem barra de endereço." />
-    </Passos>
-  );
-}
-
-// ANDROID agora é o app NATIVO da Play Store (público desde out/2026), não mais
-// PWA. O botão leva direto pra loja; `onIr` marca o prompt como resolvido pra
-// não insistir depois. iOS e desktop seguem no PWA (Apple não tem loja pra isso).
-function BaixarAndroid({ onIr }: { onIr: () => void }) {
+// iPhone e Android são apps NATIVOS nas lojas (Play desde out/2026, App Store
+// desde 23/11/2026 como "ForSora"), não mais PWA. O botão leva direto pra loja;
+// `onIr` marca o prompt como resolvido pra não insistir depois. Só o desktop
+// segue no PWA. ⚠️ Dentro do app de iPhone este modal nunca abre (`ehAppIos`).
+function BaixarLoja({ loja, onIr }: { loja: 'ios' | 'android'; onIr: () => void }) {
+  const ios = loja === 'ios';
   return (
     <div className="space-y-3">
       <div className="rounded-2xl p-4 border-2 border-primary/30 bg-primary/5 text-center">
         <span className="inline-grid place-items-center w-12 h-12 rounded-2xl bg-card border border-primary/30 shadow-sm mb-3">
-          {/* Triângulo do Play monocromático, na cor da marca */}
-          <svg viewBox="0 0 24 24" width={22} height={22} fill="hsl(var(--primary))" aria-hidden>
-            <path d="M5 3.6v16.8a1.1 1.1 0 0 0 1.66.95l14.5-8.4a1.1 1.1 0 0 0 0-1.9L6.66 2.65A1.1 1.1 0 0 0 5 3.6z" />
-          </svg>
+          {ios ? <Apple size={22} className="text-primary" aria-hidden /> : (
+            // Triângulo do Play monocromático, na cor da marca
+            <svg viewBox="0 0 24 24" width={22} height={22} fill="hsl(var(--primary))" aria-hidden>
+              <path d="M5 3.6v16.8a1.1 1.1 0 0 0 1.66.95l14.5-8.4a1.1 1.1 0 0 0 0-1.9L6.66 2.65A1.1 1.1 0 0 0 5 3.6z" />
+            </svg>
+          )}
         </span>
-        <p className="text-sm font-bold text-foreground">A Sora está na Google Play</p>
+        <p className="text-sm font-bold text-foreground">{ios ? 'A Sora está na App Store' : 'A Sora está na Google Play'}</p>
         <p className="text-xs text-muted-foreground mt-1 leading-relaxed max-w-xs mx-auto">
-          Baixe o app oficial e abra a Sora direto pelo ícone — mais rápido e sem barra de navegador.
+          {ios
+            ? <>Procure por <strong>ForSora</strong> ou toque no botão. Abre a Sora direto pelo ícone, sem barra de navegador.</>
+            : 'Baixe o app oficial e abra a Sora direto pelo ícone — mais rápido e sem barra de navegador.'}
         </p>
         <a
-          href={LINK_PLAY_STORE}
+          href={ios ? LINK_APP_STORE : LINK_PLAY_STORE}
           target="_blank"
           rel="noopener noreferrer"
           onClick={onIr}
           className="btn btn-primary w-full py-2.5 text-sm gap-2 shadow-glow-sm mt-3"
         >
           <Download size={14} />
-          Baixar na Play Store
+          {ios ? 'Baixar na App Store' : 'Baixar na Play Store'}
           <ExternalLink size={13} className="opacity-80" />
         </a>
       </div>

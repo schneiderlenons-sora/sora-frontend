@@ -2,6 +2,7 @@
 
 import { useLocale } from 'next-intl';
 import { LINK_PLAY_STORE } from '@/lib/play-store';
+import { LINK_APP_STORE } from '@/lib/link-app-store';
 
 // Selos OFICIAIS das lojas (public/landing/lojas), sem alteração de cor ou forma.
 // Do arquivo do Google saiu só a margem transparente, pra alinhar os dois.
@@ -9,7 +10,6 @@ import { LINK_PLAY_STORE } from '@/lib/play-store';
 // maior. As alturas abaixo dão a mesma ÁREA aos dois.
 // `pequeno` = topo e rodapé (o link mantém 44 px de toque); `topo` = sem adiar a carga.
 // ⚠️ Só em página pública: some no app de iPhone (`oculto-no-app-ios`).
-const LINK_APP_STORE = 'https://apps.apple.com/br/app/id6827597771';
 
 export default function SelosLojas({ className = '', topo = false, pequeno = topo }: { className?: string; topo?: boolean; pequeno?: boolean }) {
   const es = useLocale() === 'es';
