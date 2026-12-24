@@ -349,3 +349,18 @@ Pedido da Melissa (cofrinho de % do CDI). O que entrou:
 - Abas da página com `aria-label` (no celular eram só ícone).
 - ⚠️ **NÃO feito:** mudar a data da transação em Transações não muda a do aporte
   (não há vínculo `transacao_id` entre os dois — precisaria de migration).
+
+## Aporte é transferência, não gasto (24/12/2026, Fabricio)
+
+- **Relato:** aporte aparecia como despesa e inflava o resumo do mês, enquanto o resgate ficava fora.
+- **Causa:** `debitarConta` gravava o aporte como Gasto comum. `creditarConta`, usado no resgate, já marcava `transferencia: true`. O Open Finance também já marcava aplicação e resgate (categoria "Investimentos" + flag).
+- **Agora:** `debitarConta({ ..., movimentacao: true })` marca a transferência (`debitoEhTransferencia`). Passam a marca:
+  - os 2 débitos de `routes/investimentos.js` (cadastro com aporte e aporte);
+  - o de `routes/metas.js`.
+  - Dívida não passa: continua gasto.
+- ⚠️ **Pote de guardar** (divisão da renda) lia só `por_categoria` do resumo, então o aporte sumiria dele. `divisaoDoMes` agora soma também `aportesForaDoResumo`: Gasto + transferência em Investimentos/Metas ou subcategoria, fora Pix pra si e fatura. Os aportes do banco, que nunca entravam no pote, passam a entrar.
+- **Saldo:** a marca não mexe no débito (`moverSaldo` igual). Apagar ainda estorna. Editar o valor depois não move saldo, igual ao resgate.
+- **Eval:** `node evals/aporteTransferencia.eval.js`.
+- **NÃO feito:**
+  - correção das linhas antigas: 52 aportes de investimento e 4 de meta, sem a marca, em 7 grupos. Aguarda o dono.
+  - conta fixa de aporte: marcar a linha faria a baixa da conta fixa deixar de descontar o saldo (`especial` em `alterarTransacao.js`/`quitacao.js`). Precisa de desenho próprio.
