@@ -17,6 +17,7 @@
     "eval:conta-fixa-repetida": "npx tsx lib/conta-fixa-repetida.eval.mjs",
     "eval:data-br": "npx tsx lib/data-br.eval.mjs",
     "eval:previstos": "npx tsx lib/previstos.eval.mjs",
+    "eval:serie-negocio": "npx tsx lib/serie-negocio.eval.mjs",
     "eval:frequencia": "npx tsx lib/frequencia-recorrencia.eval.mjs",
     "eval:escala": "npx tsx lib/escala-grafico.eval.mjs",
     "eval:dinheiro": "npx tsx lib/dinheiro.eval.mjs",

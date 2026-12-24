@@ -15,6 +15,7 @@ import { useCategoriasNegocio } from '@/lib/useCategoriasNegocio';
 import {
   FORMAS_PAGAMENTO, fmtCent, doBanco, CAT_A_CLASSIFICAR, REPETICOES, rotuloRepeticao,
   type Lancamento, type TipoLancamento, type ContaNegocio, type CentroCusto, type Repeticao,
+  fimPorVezes, vezesAte, MAX_VEZES_SERIE,
 } from '@/lib/lancamentos';
 
 // Lançamento do caixa. Os campos de CONTA A PAGAR (vencimento) só aparecem
@@ -64,6 +65,16 @@ export default function ModalLancamento({
   // edição de uma ocorrência: aplicar às próximas ou parar de repetir.
   const [repetir, setRepetir] = useState<Repeticao | ''>('');
   const [repetirAte, setRepetirAte] = useState('');
+  // "Quantas vezes" (relato do Jackson, 24/12/2026): venda em 11 parcelas
+  // pensa em número, não em data. O número vira a data final ("até quando").
+  const [vezes, setVezes] = useState('');
+  const ancoraSerie = pago ? data : vencimento;
+  const nVezes = parseInt(vezes, 10);
+  // Derivado (não estado): mudar o vencimento recalcula a data final sozinho.
+  const serieAte = repetir && ancoraSerie && nVezes >= 1
+    ? fimPorVezes(ancoraSerie, repetir, Math.min(nVezes, MAX_VEZES_SERIE[repetir]))
+    : repetirAte;
+  const resumoSerie = repetir && serieAte ? vezesAte(ancoraSerie, repetir, serieAte) : null;
   const daSerie = editando && !!lancamento?.serie_id;
   const [aplicarSerie, setAplicarSerie] = useState(false);
   // "Aprende" (migration 192): no que veio do banco, a categoria escolhida vale
@@ -162,7 +173,7 @@ export default function ModalLancamento({
       };
       if (!editando && repetir) {
         body.recorrencia = repetir;
-        body.serie_ate = repetirAte || null;
+        body.serie_ate = serieAte || null;
       }
       if (daSerie && aplicarSerie) body.aplicar_serie = true;
       if (travado && aprender && catFinal) body.aprender = true;
@@ -527,14 +538,38 @@ export default function ModalLancamento({
               </div>
               {repetir && (
                 <div className="mt-3 space-y-2">
-                  <label htmlFor="lanc-ate" className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground block">
-                    Até quando <span className="normal-case tracking-normal font-medium">(deixe vazio se não tem fim)</span>
-                  </label>
-                  <input id="lanc-ate" type="date" value={repetirAte} min={pago ? data : vencimento}
-                         onChange={e => setRepetirAte(e.target.value)} className="input w-full" />
+                  <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-2">
+                    <div>
+                      <label htmlFor="lanc-vezes" className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground mb-1.5 block">
+                        Quantas vezes
+                      </label>
+                      <input id="lanc-vezes" type="number" inputMode="numeric" min={1} max={repetir ? MAX_VEZES_SERIE[repetir] : undefined}
+                             placeholder="Ex.: 11" value={vezes}
+                             onChange={e => {
+                               const v = e.target.value.replace(/\D/g, '').slice(0, 3);
+                               setVezes(v);
+                               setRepetirAte('');
+                             }}
+                             className="input w-full" />
+                    </div>
+                    <div>
+                      <label htmlFor="lanc-ate" className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground mb-1.5 block">
+                        Ou até quando
+                      </label>
+                      <input id="lanc-ate" type="date" value={serieAte} min={ancoraSerie}
+                             onChange={e => { setVezes(''); setRepetirAte(e.target.value); }} className="input w-full" />
+                    </div>
+                  </div>
+                  <p className="text-xs font-medium text-foreground" aria-live="polite">
+                    {resumoSerie
+                      ? `${resumoSerie.vezes} ${resumoSerie.vezes === 1 ? 'vez' : 'vezes'} no total, contando esta. A última vence em ${resumoSerie.ultima.split('-').reverse().join('/')}.`
+                      : 'Sem fim: deixe os dois vazios.'}
+                  </p>
                   <p className="text-xs text-muted-foreground leading-relaxed">
                     {pago ? 'Esta entra como já paga; as próximas ficam em aberto. ' : ''}
-                    A Sora cria as próximas {ehEntrada ? 'a receber' : 'a pagar'} e vai completando com o tempo.
+                    {resumoSerie
+                      ? `A Sora cria todas as ${ehEntrada ? 'contas a receber' : 'contas a pagar'} de uma vez. `
+                      : `A Sora cria as próximas ${ehEntrada ? 'a receber' : 'a pagar'} e vai completando com o tempo. `}
                     Quando o banco trouxer o pagamento com o mesmo valor, ela dá baixa sozinha.
                   </p>
                 </div>

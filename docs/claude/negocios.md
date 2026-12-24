@@ -200,3 +200,17 @@ Relato (Sebastião): "não tem nenhuma ferramenta dizendo apagar ou excluir".
   /contas/:id). Sem isso a carteira "só da empresa" sumia do pessoal E do
   Negócios (backend da62737).
 - Não há "restaurar" na tela: volta só pelo banco (`ativa=true`).
+
+## Parcelas com fim saem inteiras + "Quantas vezes" (24/12/2026, Jackson)
+
+- **Relato:** venda em 11 parcelas no A receber mostrava só 7 (até 25/06).
+- **Causa:** `planejarSerie` (`sora-backend/src/services/serieNegocio.js`) cortava até a série COM fim no horizonte (mensal 186 dias). O resto só aparecia um mês por vez, pelo JOB 1T.
+- **Agora:**
+  - Com "até quando", gera tudo até o fim, com teto de 5 anos (`TETO_COM_FIM_DIAS`) e 60 por passada (o job completa o resto).
+  - Sem fim, nada muda.
+- **Formulário (`ModalLancamento`):** ganhou "Quantas vezes (contando esta)". O número vira `serie_ate` por `fimPorVezes`, porte fiel de `ocorrencia` em `lib/lancamentos.ts`. A tela mostra "N vezes no total, a última vence em…".
+  - Máximo por tipo cabe no teto: semanal 260, mensal 60, anual 5.
+- **Evals:**
+  - `npm run eval:serie-negocio` (front × back);
+  - `node evals/serieNegocio.eval.js` (§3).
+- ⚠️ As séries antigas com fim são completadas pelo job das 05:15 sozinhas.

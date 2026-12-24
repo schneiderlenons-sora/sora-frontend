@@ -49,6 +49,41 @@ export const REPETICOES = [
 export type Repeticao = typeof REPETICOES[number]['v'];
 export const rotuloRepeticao = (r?: string | null) => REPETICOES.find((x) => x.v === r)?.label.toLowerCase() || null;
 
+/** Máximo de vezes que o formulário aceita: cabe no teto de 5 anos do servidor
+ *  (TETO_COM_FIM_DIAS em serieNegocio.js). */
+export const MAX_VEZES_SERIE: Record<Repeticao, number> = { semanal: 260, mensal: 60, anual: 5 };
+
+/**
+ * A n-ésima ocorrência a partir da âncora (n = 0 é a própria âncora).
+ * ⚠️ PORTE FIEL de `ocorrencia` em sora-backend/src/services/serieNegocio.js
+ * (eval: lib/serie-negocio.eval.mjs compara os dois). O dia do mês é o da
+ * âncora: 31/jan → 28/fev → 31/mar.
+ */
+export function ocorrenciaSerie(ancora: string, rec: Repeticao, n: number): string {
+  if (rec === 'semanal') {
+    const d = new Date(`${ancora}T12:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + 7 * n);
+    return d.toISOString().slice(0, 10);
+  }
+  const [Y, M, D] = ancora.split('-').map(Number);
+  const base = new Date(Date.UTC(Y, M - 1 + (rec === 'anual' ? 12 * n : n), 1));
+  const y = base.getUTCFullYear(); const m = base.getUTCMonth();
+  const d = Math.min(D, new Date(Date.UTC(y, m + 1, 0)).getUTCDate());
+  return `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}
+
+/** Data da última de `vezes` ocorrências (contando a primeira). */
+export const fimPorVezes = (ancora: string, rec: Repeticao, vezes: number) =>
+  ocorrenciaSerie(ancora, rec, Math.max(1, Math.floor(vezes)) - 1);
+
+/** Quantas ocorrências cabem da âncora até `ate` (inclusive) e a data da última. */
+export function vezesAte(ancora: string, rec: Repeticao, ate: string): { vezes: number; ultima: string } | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(ancora || '') || !/^\d{4}-\d{2}-\d{2}$/.test(ate || '') || ate < ancora) return null;
+  let n = 0;
+  while (n < 2000 && ocorrenciaSerie(ancora, rec, n + 1) <= ate) n++;
+  return { vezes: n + 1, ultima: ocorrenciaSerie(ancora, rec, n) };
+}
+
 /** O lançamento está ligado a uma transação do banco (veio de lá ou foi juntado). */
 export const doBanco = (l: Pick<Lancamento, 'transacao_id' | 'origem'>) =>
   !!l.transacao_id || l.origem === 'banco';
