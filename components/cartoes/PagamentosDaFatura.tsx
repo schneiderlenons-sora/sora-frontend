@@ -28,6 +28,9 @@ import { fmtDataBR } from '@/lib/data-br';
 type Pagamento = {
   id: string; competencia: string; valor: number; data: string;
   transacao_id: string | null; conta: string | null; transacao_existe: boolean;
+  /** Registrado sozinho ao lançar uma compra parcelada com a parcela marcada
+   *  como já paga (migration 247). Não tem lançamento nem saldo por trás. */
+  da_parcela?: boolean;
 };
 
 export default function PagamentosDaFatura({
@@ -69,11 +72,12 @@ export default function PagamentosDaFatura({
       mensagem: (
         <>
           A fatura volta a mostrar <b className="text-foreground">{fmt(p.valor)}</b> em aberto
-          {devolve
-            ? <> e o valor retorna para a conta <b className="text-foreground">{p.conta}</b>.</>
-            : <>. O lançamento correspondente não foi encontrado, então nenhum saldo será alterado.</>}
-          <br /><br />
-          O lançamento desta fatura também será apagado.
+          {p.da_parcela
+            ? <>. Ele foi registrado quando você marcou a parcela como paga ao lançar a compra. Nenhum saldo será alterado.</>
+            : devolve
+              ? <> e o valor retorna para a conta <b className="text-foreground">{p.conta}</b>.</>
+              : <>. O lançamento correspondente não foi encontrado, então nenhum saldo será alterado.</>}
+          {!p.da_parcela && <><br /><br />O lançamento desta fatura também será apagado.</>}
         </>
       ),
       confirmar: 'Desfazer pagamento',
@@ -122,7 +126,8 @@ export default function PagamentosDaFatura({
               </p>
               <p className="text-[11px] text-muted-foreground">
                 {p.data ? fmtDataBR(p.data) : ''}
-                {!p.transacao_existe && (
+                {p.da_parcela && <span className="ml-1">· parcela marcada como paga</span>}
+                {!p.transacao_existe && !p.da_parcela && (
                   <span className="inline-flex items-center gap-1 ml-1 text-amber-600 dark:text-amber-400">
                     <AlertCircle size={10} /> sem lançamento
                   </span>

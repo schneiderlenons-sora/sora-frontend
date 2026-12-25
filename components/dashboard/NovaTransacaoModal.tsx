@@ -801,7 +801,7 @@ export default function NovaTransacaoModal({ phone, wallets: walletsTodas, onClo
                     );
                   })}
                 </div>
-                <p className="text-[10px] text-muted-foreground mt-1.5">Já marcamos as que venceram até hoje. Ajuste se precisar.</p>
+                <p className="text-[10px] text-muted-foreground mt-1.5">Já marcamos as que venceram até hoje. Ajuste se precisar. Nas faturas que já venceram, as marcadas contam como pagas.</p>
               </div>
               )}
             </div>

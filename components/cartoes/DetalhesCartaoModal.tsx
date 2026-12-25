@@ -21,6 +21,7 @@ import { useTemaCategoria } from '@/contexts/CategoriasUserContext';
 import PagamentosDaFatura from '@/components/cartoes/PagamentosDaFatura';
 import DivisoesDaFatura from '@/components/divisao/DivisoesDaFatura';
 import ComprasParceladas from '@/components/cartoes/ComprasParceladas';
+import PagarFaturaModal from '@/components/cartoes/PagarFaturaModal';
 
 const BRAND = 'hsl(var(--primary))';
 // 'YYYY-MM-DD' → 'DD/MM' (rótulo do período da fatura).
@@ -71,6 +72,7 @@ export default function DetalhesCartaoModal({ phone, cartao, offsetInicial = 0, 
   const [loading, setLoading]  = useState(false);
   const [verTudo, setVerTudo]  = useState(false);
   const [antecipando, setAntecipando] = useState(false);
+  const [pagando, setPagando] = useState(false);
   const [contas, setContas] = useState<any[]>([]);
   const [escolhendoConta, setEscolhendoConta] = useState(false);
   // Quão à frente/atrás da `competenciaAtual` está a fatura exibida.
@@ -295,6 +297,14 @@ export default function DetalhesCartaoModal({ phone, cartao, offsetInicial = 0, 
     return localStorage.getItem(`sora-fatura-${cartao.id}-${mesRef}`) === 'paga';
   }, [cartao?.id, mesRef]);
   const pagoFlag = quitadaServidor || pagoFlagLS;
+
+  // Pagar a fatura AQUI, onde o selo diz "Atrasada" (relato do Antonio,
+  // 25/12/2026: o único botão ficava no card da página Cartões e ele não
+  // achou). Mesmas travas de lá: cartão manual, na moeda do grupo. Só fatura
+  // vencida ou a atual — a futura se adianta por "Antecipar".
+  const podePagarAqui = !cartao?.of_conta_id && !antecipacaoTravada && !pagoFlag
+    && situacao !== 'rolada' && restanteApi !== null && restanteApi > 0.009
+    && mesRef <= competenciaAtual(cartao);
 
   // ⚠️ Pagamento PARCIAL existe e é comum (no Mercado Pago dá pra ir abatendo
   //    a fatura em curso). Mostrar "Valor pago R$ 0,00" com R$ 2.854,70 pagos
@@ -618,7 +628,33 @@ export default function DetalhesCartaoModal({ phone, cartao, offsetInicial = 0, 
                 </span>
               </div>
             </div>
+
+            {podePagarAqui && (
+              <button
+                type="button"
+                onClick={() => setPagando(true)}
+                className={`mt-4 w-full min-h-[44px] rounded-xl inline-flex items-center justify-center gap-2 text-sm font-bold transition-colors active:scale-[0.98] ${
+                  situacao === 'atrasada'
+                    ? 'bg-red-600 text-white hover:bg-red-700'
+                    : 'bg-primary/10 text-primary hover:bg-primary hover:text-white'
+                }`}
+              >
+                <CreditCard size={15} />
+                Pagar fatura de {mesNome}
+              </button>
+            )}
           </div>
+
+          {pagando && cartao?.id && restanteApi !== null && (
+            <PagarFaturaModal
+              cartaoId={cartao.id}
+              cartaoNome={cartao.nome}
+              valorFatura={restanteApi}
+              competencia={mesRef}
+              onClose={() => setPagando(false)}
+              onPago={recarregarFatura}
+            />
+          )}
 
           {/* Compras divididas com outra pessoa (migration 206): quem deve quanto
               NESTA fatura, em cima das mesmas compras listadas abaixo. Some
