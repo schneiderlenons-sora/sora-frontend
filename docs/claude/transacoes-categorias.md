@@ -459,3 +459,13 @@ cartão é o PESO no orçamento, não progresso.
 ## "Importar via OFX" do Open Finance abre a importação (24/12/2026, Antonio)
 
 O botão "Importar via OFX" da tela de Open Finance (e o link "importar o extrato (OFX)" das dúvidas) levava a `/contas-bancarias`, que não tem importação: o cliente caía em Contas sem onde escolher o arquivo. Agora vão a `/transacoes?importar=ofx`, e `TransacoesClient` abre o `ImportarModal` direto (aceita `ofx`, `csv`, `pdf`; respeita o plano; abre uma vez e tira o parâmetro da URL). ⚠️ Lido num efeito, não no valor inicial do `useState` (hydration mismatch), com `setTimeout` por causa do lint `set-state-in-effect`.
+
+## Categoria excluída não deixava recriar (25/12/2026, Cesar)
+
+- **Relato:** excluiu as categorias para recriar e nenhuma criava ("já existe"). O "Restaurar padrão" também não resolvia.
+- **Causa:** o DELETE só marca `ativa = false`. O índice `categorias_grupo_pai_nome_uidx` (087) é `(grupo, coalesce(pai, grupo), lower(btrim(nome)))` e vale também para as excluídas. As funções `criar_cat_v4`/`criar_sub_v4` achavam a excluída e pulavam. Medido: 6.193 excluídas em 173 grupos.
+- ⚠️ A unique **não** é `(grupo_id, nome)` desde a 087: o mesmo nome pode existir sob pais diferentes (1.429 casos na base).
+- **Agora:**
+  - `POST /api/categorias`, em conflito, procura a excluída com a mesma chave do índice (mesmo pai, `ilike` sem curinga) e a reativa, com o mesmo id e o ícone, a cor e o tipo pedidos. Ativa de verdade continua 409.
+  - **Migration 246:** `restaurar_categorias_padrao` liga `sora.reativar_categorias` na transação; só então as duas funções reativam. Grupo novo e os outros chamadores não mudam. Sem a 246, a rota cai na `criar_categorias_padrao` de antes.
+- Testado em produção (conta comercial): recriar categoria e subcategoria.
