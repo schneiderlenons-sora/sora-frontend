@@ -877,3 +877,12 @@ atual em 22; conectado errava ~2 em 3 barras.
   avisa e manda `novo: true`; o servidor recusa com 409 (`services/nomeConta.js`,
   porte `lib/nome-conta.ts`, `eval:nome-conta` nos dois repos). Sem `novo`, o
   POST segue como antes: é assim que a criação de CONTA ainda funciona.
+
+## Parcela "já paga" ao lançar deixa a fatura vencida paga (Antonio, 25/12/2026) — migration 247
+
+- ⚠️ No cartão, `pago` da parcela é "já caiu na fatura" (aumenta a dívida do cartão), **não** "fatura paga". Quem quita é `pagamentos_fatura`; o `/parcelado` não gravava nada lá, e compra antiga lançada num cartão novo deixava as faturas vencidas "Atrasadas" + aviso de vencida no WhatsApp.
+- Agora o `/parcelado` grava um pagamento por parcela marcada como paga **em fatura que já venceu** (antes de hoje), com o valor da parcela, `transacao_id` null, `data` = vencimento, sem mexer em saldo (`services/parcelaPagaAoLancar.js`). Só cartão manual, na moeda do grupo, com dia de vencimento.
+- O pagamento fica preso à parcela (`parcela_tx_id`, on delete cascade): excluir a compra por qualquer caminho apaga junto. Editar a parcela (PUT e `alterarTx` do WhatsApp) chama `sincronizarParcela`: acompanha valor/fatura ou sai; edição nunca cria.
+- O aviso de atraso das 9h e o selo da fatura (`situacaoDaFatura`, `antesDoCartao`) ignoram fatura que terminou antes de o cartão existir, a mesma parada de `faturasAtrasadas`.
+- A tela da fatura (`DetalhesCartaoModal`) tem "Pagar fatura de <mês>" quando ela está vencida ou é a atual (cartão manual, moeda do grupo); a lista de pagamentos mostra "parcela marcada como paga" (`da_parcela`).
+- Medido em 25/12: 136 faturas antigas, em 20 grupos, têm parcelas pagas lançadas depois do vencimento e nenhum pagamento. **Não foram mexidas** (só lançamentos novos). Trava: `eval:parcela-paga-ao-lancar`.
