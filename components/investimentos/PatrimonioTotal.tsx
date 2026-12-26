@@ -140,6 +140,7 @@ export default function PatrimonioTotal({ dados, falhou, tentando, onTentar, onA
             <p className="text-xs text-muted-foreground mt-2 leading-relaxed">
               <span aria-hidden className="inline-block w-4 align-middle mr-1.5" style={{ borderTop: '2px dashed hsl(var(--primary))' }} />
               Tracejado: estimativa de antes de você cadastrar, a partir da data de compra e da rentabilidade média de cada investimento.
+              {visao === 'total' && ' Contas e caixinhas ficam com o saldo do primeiro dia registrado.'}
             </p>
           )}
           {visao === 'investido' && dados.hoje.reserva > 0 && <p className="text-xs text-muted-foreground mt-2">Inclui a reserva de emergência.</p>}
