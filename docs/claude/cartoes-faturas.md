@@ -900,4 +900,4 @@ atual em 22; conectado errava ~2 em 3 barras.
 - Transição: a fatura que abre depois de `ate` vai até o 1º fechamento novo que cai a partir de `desde`. ⚠️ **Competência é única.** O fechamento mais novo que venceria no mesmo mês do anterior é absorvido. Arisson (fecha 25/vence 1 → 29/5, em 26/12): 26/11–25/12 vence 01/01 (igual), 26/12–29/01 vence 05/02.
 - ⚠️ Defeito antigo, não mexido: "fecha 30, vence 31" já repete o mês (fevereiro). São 7 cartões manuais em 585 (medido em 26/12).
 - Trava: `eval:ciclo-historico` (144 mil conferências; 3 mutações pegas) + caso 10 de `eval:ciclo` (10 mil faturas TS × JS).
-- ⚠️ Antes da 250 nada muda: a rota só grava se `select('*')` traz a coluna. As leituras do backend que escolhem colunas (19, com `dia_fechamento`) precisam de `ciclos_anteriores` depois da 250.
+- 250 rodada e testada em produção 26/12 (19/19, cartão de teste apagado). As 18 leituras de wallets que escolhem colunas trazem `ciclos_anteriores` (fora `copiarGrupo.js`); leitura nova de cartão que calcule fatura precisa dela. A tela de editar o cartão avisa que as faturas fechadas não mudam.
