@@ -414,3 +414,10 @@ Relato: (1) evolução do patrimônio mostrava a data do cadastro, não a da com
 - **Evolução** — `completarHistorico` no `/patrimonio-total`: dias com foto antes do CADASTRO ganham a estimativa (valor dos aportes à taxa média); antes da 1ª foto, um ponto por dia só de "investido", e só se TODO o investido for manual (senão o do banco faltaria e daria salto falso). Pontos `estimado: true` → tracejado + legenda (`GraficoPatrimonioTotal`). Um investimento antigo cadastrado hoje deixa todo o passado tracejado (de propósito: aqueles dias têm estimativa).
 - Cadastro: todo papel de renda fixa (`TIPOS_COM_INDEXADOR`) pergunta "Rende por"; CDI/Selic pedem só o % (100 preenchido), IPCA/pré pedem a taxa; Tesouro sabe pelo título (Selic → Selic 100%). Edição (`AtualizarValorModal`) ganhou "Rende por" — fundo/previdência não têm.
 - Evals: `eval:rendimento-investimento` (backend, 32, 4 mutações pegas), `eval:renda-fixa` (frontend, 13).
+
+## Evolução pelo total e resgate de investimento apagado (Cesar, 26/12/2026) — sem migration
+
+- **Aba "Total" do gráfico:** antes da 1ª foto o total passou a ter estimativa: os investimentos estimados mais o saldo de contas e caixinhas da 1ª foto, parado. Se a 1ª foto não tem saldo (anterior à 228), o total segue sem estimativa. A legenda explica.
+- **Hora da foto:** `serieDoPatrimonio` devolve `foto_em`. Um investimento falta numa foto quando foi cadastrado DEPOIS da hora dela, e não mais "no dia seguinte". A foto é das 23:59 UTC (20h59 em São Paulo). O Cesar cadastrou R$ 43 mil às 22h, e isso virou uma queda falsa. Série sem `foto_em` continua pela regra do dia.
+- **Resgate de investimento apagado:** `oQuePode` libera excluir o resgate sem custo quando o investimento não existe mais (`inv` nulo), porque não há posição a desfazer. Investimento apagado deixa `aportes.investimento_id` nulo. Em 26/12 havia 17 linhas soltas em 4 contas, 8 delas resgates presos.
+- Travas: `eval:rendimento-investimento` (34), `eval:patrimonio`, `eval:editar-aporte-investimento` (31). As 3 correções foram desfeitas uma a uma, e os testes pegaram todas. Testado em produção em 26/12 (11/11).
