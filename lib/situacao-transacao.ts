@@ -38,7 +38,7 @@
 //
 // Rodar: npm run eval:situacao-transacao
 // =============================================================================
-import { cicloPorFechamento, dataDaFatura, diaNaProximaDe } from './ciclo-fatura';
+import { cicloPorFechamento, competenciaDoDiaComHistorico, dataDaFatura, diaNaProximaDe } from './ciclo-fatura';
 import { diaDe } from './data-br';
 
 export type Situacao =
@@ -72,6 +72,9 @@ type TxSituacao = {
  */
 export function competenciaDaData(cartao: CartaoCiclo, dia: string): string {
   if (!cartao?.dia_fechamento) return dia.slice(0, 7);
+  // Cartão que trocou os dias (migration 250): a fatura do dia pelo histórico.
+  const comHist = competenciaDoDiaComHistorico(cartao, dia);
+  if (comHist !== undefined) return comHist;
   const [Y, M] = dia.split('-').map(Number);
   // ⚠️ `fimExcl`, não `fim`: com a opção "dia do fechamento vai pra próxima"
   // (migration 200) o próprio dia do fechamento já é da fatura seguinte.

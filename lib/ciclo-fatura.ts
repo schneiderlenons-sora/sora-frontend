@@ -37,6 +37,16 @@ export interface CartaoCiclo {
   fechamento_dia_proxima?: boolean | null;
   // Só importa se existe; algumas telas tipam o id como número.
   of_conta_id?: string | number | null;
+  /** Dias antigos de fechamento/vencimento (migration 250). Nulo = nunca trocou. */
+  ciclos_anteriores?: RegimeAnterior[] | string | null;
+}
+
+/** Os dias que valeram até o fechamento `ate` (inclusive); `desde` = dia da troca. */
+export interface RegimeAnterior {
+  ate: string;
+  desde?: string | null;
+  fechamento: number;
+  vencimento?: number | null;
 }
 
 /**
@@ -130,6 +140,85 @@ export function cicloMesCalendario(comp: string, diaVencimento?: number | null):
   };
 }
 
+// ── TROCA DE DIAS SEM MEXER NO PASSADO (Arisson, dez/2026; migration 250) ────
+// Porte fiel de services/cicloFatura.js (o cabeçalho completo está lá). Faturas
+// que fecharam até `ate` usam os dias antigos; a seguinte vai do dia depois
+// dele até o 1º fechamento novo (nunca antes do dia da troca). Competência é
+// única: o 1º fechamento novo que venceria no mesmo mês da última antiga é
+// absorvido. SEM histórico, os caminhos antigos seguem intactos.
+
+type RegimeOk = { ate: string; desde: string | null; fechamento: number; vencimento: number | null };
+
+export function regimesDo(cartao: CartaoCiclo | null | undefined): RegimeOk[] | null {
+  if (!cartao?.dia_fechamento) return null;
+  let l: unknown = cartao.ciclos_anteriores;
+  if (typeof l === 'string') { try { l = JSON.parse(l); } catch { l = null; } }
+  if (!Array.isArray(l)) return null;
+  const ok = (l as Partial<RegimeAnterior>[])
+    .filter((r) => r && /^\d{4}-\d{2}-\d{2}$/.test(r.ate || '') && Number(r.fechamento) >= 1 && Number(r.fechamento) <= 31)
+    .map((r) => ({ ate: r.ate as string, desde: /^\d{4}-\d{2}-\d{2}$/.test(r.desde || '') ? (r.desde as string) : null, fechamento: Number(r.fechamento), vencimento: Number(r.vencimento) || null }))
+    .sort((a, b) => a.ate.localeCompare(b.ate));
+  return ok.length ? ok : null;
+}
+
+const mesIdx = (s: string) => { const [Y, M] = s.split('-').map(Number); return Y * 12 + (M - 1); };
+const deIdx = (k: number): [number, number] => [Math.floor(k / 12), ((k % 12) + 12) % 12];
+const dUTC = (s: string) => { const [Y, M, D] = s.split('-').map(Number); return dataUTC(Y, M - 1, D); };
+
+function fechamentosComHistorico(cartao: CartaoCiclo, regs: RegimeOk[], k0: number, k1: number) {
+  const todos: { ate: string | null; desde?: string | null; fechamento: number | null | undefined; vencimento: number | null | undefined }[] =
+    [...regs, { ate: null, fechamento: cartao.dia_fechamento, vencimento: cartao.dia_vencimento }];
+  const out: { fim: string; venc: string }[] = [];
+  for (let i = 0; i < todos.length; i++) {
+    const r = todos[i], ant = todos[i - 1];
+    for (let k = k0; k <= k1; k++) {
+      const [Y, M0] = deIdx(k);
+      const f = iso(fechamentoDe(Y, M0, r.fechamento));
+      if (ant && (f <= (ant.ate as string) || (ant.desde && f < ant.desde))) continue;
+      if (r.ate && f > r.ate) break;
+      out.push({ fim: f, venc: iso(vencimentoApos(dUTC(f), r.vencimento)) });
+    }
+  }
+  out.sort((a, b) => a.fim.localeCompare(b.fim));
+  // Competência única: o fechamento mais novo que venceria no mesmo mês do
+  // anterior é absorvido (a fatura antiga nunca muda).
+  const unicos: { fim: string; venc: string }[] = [];
+  for (const x of out) {
+    if (unicos.length && x.venc.slice(0, 7) <= unicos[unicos.length - 1].venc.slice(0, 7)) continue;
+    unicos.push(x);
+  }
+  return unicos;
+}
+
+export function ciclosComHistorico(cartao: CartaoCiclo, regs: RegimeOk[], k0: number, k1: number): Ciclo[] {
+  const naProxima = diaNaProximaDe(cartao);
+  const fs = fechamentosComHistorico(cartao, regs, k0 - 3, k1);
+  const out: Ciclo[] = [];
+  for (let i = 1; i < fs.length; i++) {
+    if (mesIdx(fs[i].fim) < k0) continue;
+    const ini = dUTC(fs[i - 1].fim);
+    if (!naProxima) ini.setUTCDate(ini.getUTCDate() + 1);
+    const fimExcl = dUTC(fs[i].fim);
+    if (!naProxima) fimExcl.setUTCDate(fimExcl.getUTCDate() + 1);
+    const ultimo = new Date(fimExcl); ultimo.setUTCDate(ultimo.getUTCDate() - 1);
+    out.push({
+      ini: iso(ini), fim: fs[i].fim, fimExcl: iso(fimExcl), ultimo: iso(ultimo),
+      venc: fs[i].venc, competencia: fs[i].venc.slice(0, 7),
+      label: `${dm(ini)} a ${dm(ultimo)}`, porCiclo: true,
+    });
+  }
+  return out;
+}
+
+/** Em que fatura cai um DIA, quando o cartão tem histórico; undefined sem histórico. */
+export function competenciaDoDiaComHistorico(cartao: CartaoCiclo, dia: string): string | undefined {
+  const regs = regimesDo(cartao);
+  if (!regs || !/^\d{4}-\d{2}-\d{2}$/.test(dia || '')) return undefined;
+  const k = mesIdx(dia);
+  const c = ciclosComHistorico(cartao, regs, k, k + 2).find((x) => dia >= x.ini && dia < x.fimExcl);
+  return c ? c.competencia : undefined;
+}
+
 /**
  * Competência da fatura "atual" = a do PRÓXIMO vencimento a partir de hoje.
  * Ex.: fecha 21 / vence 28 — em 26/07 a atual é a que fechou 21/07 (vence
@@ -138,6 +227,12 @@ export function cicloMesCalendario(comp: string, diaVencimento?: number | null):
 export function competenciaAtual(cartao: CartaoCiclo, hojeStr?: string): string {
   const hoje = hojeStr || hojeSP();
   if (!cartao?.dia_fechamento) return hoje.slice(0, 7);
+  const regs = regimesDo(cartao);
+  if (regs) {
+    const k = mesIdx(hoje);
+    const c = ciclosComHistorico(cartao, regs, k - 1, k + 3).find((x) => x.venc >= hoje);
+    if (c) return c.competencia;
+  }
   const [Y, M] = hoje.split('-').map(Number);
   // Começa no ciclo que fechou no mês ANTERIOR: quando o vencimento é antes do
   // fechamento (ex.: fecha 24, vence 5), a fatura que vence hoje fechou no mês
@@ -154,6 +249,13 @@ export function competenciaAtual(cartao: CartaoCiclo, hojeStr?: string): string 
 export function cicloPorCompetencia(cartao: CartaoCiclo, competencia?: string): Ciclo {
   const comp = /^\d{4}-\d{2}$/.test(competencia || '') ? (competencia as string) : hojeSP().slice(0, 7);
   if (!cartao?.dia_fechamento) return cicloMesCalendario(comp, cartao?.dia_vencimento);
+  const regs = regimesDo(cartao);
+  if (regs) {
+    const k = mesIdx(comp + '-01');
+    const cs = ciclosComHistorico(cartao, regs, k - 3, k + 1);
+    const c = cs.find((x) => x.competencia === comp) || cs.find((x) => x.competencia > comp);
+    if (c) return c;
+  }
   const [Y, M] = comp.split('-').map(Number);
   const op = opcoesDo(cartao);
   for (const off of [0, -1, 1, -2]) {
@@ -169,6 +271,13 @@ export function competenciaVizinha(cartao: CartaoCiclo, competencia: string, del
   if (!cartao?.dia_fechamento) {
     const [Y, M] = base.competencia.split('-').map(Number);
     return ym(new Date(Date.UTC(Y, (M - 1) + delta, 1, 12)));
+  }
+  const regs = regimesDo(cartao);
+  if (regs) {
+    const k = mesIdx(base.fim);
+    const cs = ciclosComHistorico(cartao, regs, Math.min(k, k + delta) - 2, Math.max(k, k + delta) + 2);
+    const i = cs.findIndex((x) => x.fim === base.fim);
+    if (i >= 0 && cs[i + delta]) return cs[i + delta].competencia;
   }
   const [fY, fM] = base.fim.split('-').map(Number);
   return cicloPorFechamento(fY, (fM - 1) + delta, cartao.dia_fechamento, cartao.dia_vencimento, opcoesDo(cartao)).competencia;

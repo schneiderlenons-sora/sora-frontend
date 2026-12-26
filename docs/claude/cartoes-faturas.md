@@ -886,3 +886,18 @@ atual em 22; conectado errava ~2 em 3 barras.
 - O aviso de atraso das 9h e o selo da fatura (`situacaoDaFatura`, `antesDoCartao`) ignoram fatura que terminou antes de o cartão existir, a mesma parada de `faturasAtrasadas`.
 - A tela da fatura (`DetalhesCartaoModal`) tem "Pagar fatura de <mês>" quando ela está vencida ou é a atual (cartão manual, moeda do grupo); a lista de pagamentos mostra "parcela marcada como paga" (`da_parcela`).
 - Medido em 25/12: 136 faturas antigas, em 20 grupos, têm parcelas pagas lançadas depois do vencimento e nenhum pagamento. **Não foram mexidas** (só lançamentos novos). Trava: `eval:parcela-paga-ao-lancar`.
+
+## Parcela mostra a data da COMPRA (Arisson, 26/12/2026) — sem migration
+
+- A parcela N fica gravada com `data` = compra + (N−1) meses: é ela que decide a fatura e **não muda**. Na fatura (`DetalhesCartaoModal`) e em Transações aparece também "compra 20/12" (`data_compra`).
+- `data_compra` sai da parcela 1 do mesmo `parcela_grupo` (`services/dataDaCompra.js`, porte em `lib/data-da-compra.ts`, ligado no GET `/api/transacoes/:phone` e no SSR `transacoesDireto`). Sem a parcela 1: volta N−1 meses, só com dia ≤ 28 (31/01 + 1 mês vira 03/03 no JS). Parcela 1 não ganha o campo.
+- Open Finance: o sync não guarda a data crua da compra; só aparece quando a parcela 1 está no banco. Trava: `eval:data-da-compra` (18 casos, paridade com o backend).
+
+## Trocar fechamento/vencimento não mexe nas faturas antigas (Arisson, 26/12/2026) — migration 250
+
+- Antes, TODA fatura era recalculada com os dias de hoje do cartão. Agora `wallets.ciclos_anteriores` = `[{ate, desde, fechamento, vencimento}]`: os dias que valeram até o fechamento `ate`. A rota `PUT /api/wallets/:id` grava (`historicoAoTrocar`) quando os dias mudam, **só em cartão manual** e só se havia compra até `ate`. `ate` = último fechamento ANTES de hoje (a fatura que fecha hoje já pega os dias novos); `desde` = dia da troca.
+- A conta (`regimesDo`/`ciclosComHistorico` em `services/cicloFatura.js`, porte fiel em `lib/ciclo-fatura.ts`) só roda em cartão com histórico. Sem histórico, os caminhos antigos ficam intactos. Ela passa por `cicloPorCompetencia`, `competenciaAtual`, `competenciaVizinha` e `competenciaDoDiaComHistorico` (este último é usado por `divisoesLista.js` e `competenciaDaData`).
+- Transição: a fatura que abre depois de `ate` vai até o 1º fechamento novo que cai a partir de `desde`. ⚠️ **Competência é única.** O fechamento mais novo que venceria no mesmo mês do anterior é absorvido. Arisson (fecha 25/vence 1 → 29/5, em 26/12): 26/11–25/12 vence 01/01 (igual), 26/12–29/01 vence 05/02.
+- ⚠️ Defeito antigo, não mexido: "fecha 30, vence 31" já repete o mês (fevereiro). São 7 cartões manuais em 585 (medido em 26/12).
+- Trava: `eval:ciclo-historico` (144 mil conferências; 3 mutações pegas) + caso 10 de `eval:ciclo` (10 mil faturas TS × JS).
+- ⚠️ Antes da 250 nada muda: a rota só grava se `select('*')` traz a coluna. As leituras do backend que escolhem colunas (19, com `dia_fechamento`) precisam de `ciclos_anteriores` depois da 250.
