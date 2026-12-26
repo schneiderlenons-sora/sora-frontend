@@ -57,3 +57,6 @@ export function camposDeRendimento(idx: Indexador, pct: number, taxa: number) {
     taxa_anual: rotuloDaTaxa(idx) && Number.isFinite(taxa) ? taxa : null,
   };
 }
+
+/** "do CDI" / "da Selic" — a Selic é feminina ("a taxa Selic"). */
+export const doIndice = (idx: string) => (idx === 'Selic' ? 'da Selic' : 'do CDI');

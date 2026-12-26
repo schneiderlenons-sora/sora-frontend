@@ -22,7 +22,7 @@ import { X, TrendingUp, TrendingDown, Loader2 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useDinheiro, useSimboloMoeda } from '@/lib/moeda-base';
 import { parseValorBR, parseNumeroDigitado } from '@/lib/formato-br';
-import { INDEXADORES, TIPOS_COM_INDEXADOR, camposDeRendimento, ehPosFixado, indexadorDe, percentualValido, rotuloDaTaxa, type Indexador } from '@/lib/renda-fixa';
+import { INDEXADORES, TIPOS_COM_INDEXADOR, camposDeRendimento, doIndice, ehPosFixado, indexadorDe, percentualValido, rotuloDaTaxa, type Indexador } from '@/lib/renda-fixa';
 
 export default function AtualizarValorModal({
   investimento, onClose, onSuccess,
@@ -209,7 +209,7 @@ export default function AtualizarValorModal({
               </div>
               {ehPosFixado(idx) ? (
                 <div>
-                  <label htmlFor="av-pct" className="block text-xs font-semibold text-muted-foreground mb-1.5">% do {idx}</label>
+                  <label htmlFor="av-pct" className="block text-xs font-semibold text-muted-foreground mb-1.5">% {doIndice(idx)}</label>
                   <input id="av-pct" type="text" inputMode="decimal" value={pctTxt} onChange={(e) => setPctTxt(e.target.value)} placeholder="100"
                          aria-invalid={pctRuim}
                          className="w-full h-11 px-3 rounded-xl border border-border bg-background text-base sm:text-sm tabular outline-none focus:border-primary" />

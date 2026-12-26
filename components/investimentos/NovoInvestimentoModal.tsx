@@ -7,7 +7,7 @@ import AutocompleteTicker, { TickerResult } from './AutocompleteTicker';
 import { useMoedaBase, useSimboloMoeda } from '@/lib/moeda-base';
 import { parseNumeroDigitado, numeroParaCampo } from '@/lib/formato-br';
 import { hojeSP } from '@/lib/ciclo-fatura';
-import { INDEXADORES, INDEXADOR_DO_TESOURO, TIPOS_COM_INDEXADOR, camposDeRendimento, ehPosFixado, indexadorDe, percentualValido, rotuloDaTaxa } from '@/lib/renda-fixa';
+import { INDEXADORES, INDEXADOR_DO_TESOURO, TIPOS_COM_INDEXADOR, camposDeRendimento, doIndice, ehPosFixado, indexadorDe, percentualValido, rotuloDaTaxa } from '@/lib/renda-fixa';
 
 const TIPOS = [
   { v: 'Ações',           emoji: '📈', desc: 'Brasileiras e internacionais', autoTicker: true },
@@ -165,7 +165,7 @@ export default function NovoInvestimentoModal({ phone, onClose, onSuccess }: Pro
     }
     if (walletId && valorInicial > 0 && dataCompra > hoje) { setErro('Para descontar de uma conta, escolha hoje ou uma data que já passou.'); return; }
     if (ehPosFixado(idxEfetivo) && pctIndexador.trim() && !percentualValido(numQ(pctIndexador))) {
-      setErro(`Informe quanto do ${idxEfetivo} ele rende, entre 10 e 300 (ex.: 100 ou 110).`); return;
+      setErro(`Informe quanto ${doIndice(idxEfetivo)} ele rende, entre 10 e 300 (ex.: 100 ou 110).`); return;
     }
     const rend = camposDeRendimento(idxEfetivo, pctIndexador.trim() ? numQ(pctIndexador) : NaN, taxaAnual.trim() ? numQ(taxaAnual) : NaN);
 
@@ -350,7 +350,7 @@ export default function NovoInvestimentoModal({ phone, onClose, onSuccess }: Pro
                   </div>
                   {ehPosFixado(idxEfetivo) ? (
                     <div>
-                      <label htmlFor="inv-pct" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2 block">% do {idxEfetivo}</label>
+                      <label htmlFor="inv-pct" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2 block">% {doIndice(idxEfetivo)}</label>
                       <input id="inv-pct" type="text" inputMode="decimal" autoComplete="off" value={pctIndexador} onChange={e => setPctIndexador(e.target.value)} placeholder="100" className="input tabular" />
                     </div>
                   ) : rotuloTaxa ? (
