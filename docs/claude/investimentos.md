@@ -402,3 +402,15 @@ Pedido da Melissa (cofrinho de % do CDI). O que entrou:
 - **Recusas com motivo:** aporte de conta fixa (desfaz em Contas fixas/Transações), investimento do banco (exclui a linha, não mexe na posição), movimentação do banco (sem lápis).
 - ⚠️ **O vínculo com a conta é `conta_tx_id`, nunca `transacao_id`.** `transacao_id` é da conta fixa (245) e o `conferirTudo` de hora em hora desfaz todo aporte cujo `transacao_id` aponta pra lançamento sem conta fixa.
 - ⚠️ Não se lê cota da descrição ("Aporte: 2 cotas"): a pessoa pode ter digitado isso sem somar cota.
+
+## CDI/Selic rende sozinho, média desde a compra, evolução pela compra (Cesar, 26/12/2026) — migration 249
+
+Relato: (1) evolução do patrimônio mostrava a data do cadastro, não a da compra; (2) no CDI/Selic o cadastro pedia taxa junto e o valor ficava parado ("calcula 0%"); (3) sugestão: média desde a compra pra quem atualiza o valor à mão.
+
+- ⚠️ Antes disto NADA lia `indexador`/`percentual_indexador`: era só texto no cartão.
+- **Rende sozinho** — `services/rendaFixaPosFixada.js` + `taxasBcb.js` (SGS do BC: série 12 = CDI, 11 = Selic, % ao dia, só dias úteis; faixa sem dado = 404 "not found" = lista vazia). Só MANUAL, sem ticker, CDI/Selic, % entre 10 e 300 (espelho em `lib/renda-fixa.ts`). JOB 4a às 23:30 UTC, antes da foto das 23:59. `rendimento_ate` = último dia de taxa aplicado; o update trava por `valor_atual` E `rendimento_ate` lidos (valor digitado no meio vence). Valor BRUTO (antes do IR).
+- ⚠️ Sem retroativo pro que já existia (33 investimentos em 22 contas em 26/12): `rendimento_ate` nulo = começa ontem. Retroativo só no CADASTRO com data de compra antiga e valor = aplicado (nasce com o dia anterior à compra). Valor digitado à mão ou indexador editado = recomeça de ontem.
+- **Média** — `services/rentabilidadeMedia.js`: TIR desde a compra com a data de cada aporte (a conta simples erra com aporte no meio). Inicial = aplicado − aportes + custo dos resgates; resgate SEM custo (todo resgate antes da 248) = sem média. <30 dias ou valor = aplicado = null; <1 ano mostra "a.m.". Vem em `media` no `GET /investimentos/:phone`; cartão mostra "média X% a.a." embaixo do valor (só renda fixa/fundos, não ação).
+- **Evolução** — `completarHistorico` no `/patrimonio-total`: dias com foto antes do CADASTRO ganham a estimativa (valor dos aportes à taxa média); antes da 1ª foto, um ponto por dia só de "investido", e só se TODO o investido for manual (senão o do banco faltaria e daria salto falso). Pontos `estimado: true` → tracejado + legenda (`GraficoPatrimonioTotal`). Um investimento antigo cadastrado hoje deixa todo o passado tracejado (de propósito: aqueles dias têm estimativa).
+- Cadastro: todo papel de renda fixa (`TIPOS_COM_INDEXADOR`) pergunta "Rende por"; CDI/Selic pedem só o % (100 preenchido), IPCA/pré pedem a taxa; Tesouro sabe pelo título (Selic → Selic 100%). Edição (`AtualizarValorModal`) ganhou "Rende por" — fundo/previdência não têm.
+- Evals: `eval:rendimento-investimento` (backend, 32, 4 mutações pegas), `eval:renda-fixa` (frontend, 13).
