@@ -263,3 +263,7 @@ Botão **Excluir** no topo da conversa do chamado (`components/suporte/MeusChama
   "Comprar" créditos, e no app da Apple nada se vende.
 - O texto final dos vídeos manda abrir chamado em Ajuda › Suporte
   (`sora-video/src/tutorial/fim.ts`).
+- **As 18 publicadas em 25/12/2026**, canal "Sora Organiza", todas não listadas. O final
+  antigo dizia só "forsora.com"; o novo, "Ficou com dúvida? Abra um chamado em Ajuda ›
+  Suporte". Conferir no YouTube antes de colar um id: pular pra `duration - 2.5` no
+  watch (o Studio redireciona `/video/<id>/edit` pra lista).
