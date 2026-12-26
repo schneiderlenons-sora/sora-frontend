@@ -87,16 +87,16 @@ export const SECOES_VIDEOAULAS: SecaoVideoaulas[] = [
   {
     id: 'grow', titulo: 'Sora Grow',
     aulas: [
-      { id: 'habitos-tarefas', titulo: 'Hábitos e tarefas', duracao: 157, youtube: '',
+      { id: 'habitos-tarefas', titulo: 'Hábitos e tarefas', duracao: 157, youtube: 'XmSh8SIeYtY',
         resumo: 'Criar hábitos, acompanhar a constância e organizar tarefas.',
         partes: ['Os hábitos de hoje', 'Criar um hábito', 'Acompanhar a constância', 'Tarefas', 'Organizar e concluir'] },
-      { id: 'agenda', titulo: 'Agenda e lembretes', duracao: 143, youtube: '',
+      { id: 'agenda', titulo: 'Agenda e lembretes', duracao: 143, youtube: 'jLbKUMTxkbY',
         resumo: 'Compromissos, aniversários, briefing e calendários.',
         partes: ['Tudo do seu dia num lugar', 'Novo compromisso', 'Aniversários e datas', 'Briefing e calendários'] },
-      { id: 'saude-estudos', titulo: 'Saúde, bem-estar, metas e estudos', duracao: 142, youtube: '',
+      { id: 'saude-estudos', titulo: 'Saúde, bem-estar, metas e estudos', duracao: 142, youtube: 'vS7W8dovxsA',
         resumo: 'Cuidar do corpo, da cabeça e dos seus objetivos.',
         partes: ['Saúde', 'Bem-estar', 'Metas de vida', 'Estudos'] },
-      { id: 'drive-casa', titulo: 'Drive e Casa', duracao: 119, youtube: '',
+      { id: 'drive-casa', titulo: 'Drive e Casa', duracao: 119, youtube: '5KgLLLx6ueg',
         resumo: 'Guardar documentos, despensa e lista de compras.',
         partes: ['Seu Drive', 'Guardar arquivos e informações', 'Despensa', 'Lista de compras'] },
     ],
@@ -104,7 +104,7 @@ export const SECOES_VIDEOAULAS: SecaoVideoaulas[] = [
   {
     id: 'negocios', titulo: 'Sora Negócios',
     aulas: [
-      { id: 'negocios', titulo: 'Sora Negócios', duracao: 129, youtube: '',
+      { id: 'negocios', titulo: 'Sora Negócios', duracao: 129, youtube: 'ieKJ4eapKoA',
         resumo: 'A sua empresa separada das finanças pessoais.',
         partes: ['Cadastrar a empresa', 'Registrar o que entra e sai', 'Saídas e contas a pagar', 'Tudo da sua loja'] },
     ],
