@@ -443,6 +443,16 @@ export default function AdicionarCartaoModal({ phone, cartaoExistente, onClose, 
             </div>
           </div>
 
+          {/* Trocar os dias não mexe nas faturas que já fecharam (migration 250). */}
+          {ediMode && !ehDoBanco && !!cartaoExistente?.dia_fechamento && diaFechamento !== '' && (
+            diaFechamento !== cartaoExistente.dia_fechamento
+            || (diaVencimento !== '' && diaVencimento !== cartaoExistente.dia_vencimento)
+          ) && (
+            <p role="status" className="text-xs text-muted-foreground leading-relaxed -mt-1">
+              As faturas que já fecharam continuam como estavam. Os dias novos valem a partir da fatura aberta.
+            </p>
+          )}
+
           {/* Compra no dia do fechamento: em qual fatura? Só cartão manual. */}
           {!ehDoBanco && diaFechamento !== '' && (
             <button type="button" onClick={() => setFechaNaProxima((v) => !v)}
