@@ -391,3 +391,14 @@ Pedido da Melissa (cofrinho de % do CDI). O que entrou:
   - conta fixa de receita.
 - **Conta conectada:** o aporte só soma quando a cobrança do banco é ligada à conta fixa.
 - **Eval:** `npm run eval:aporte-conta-fixa`.
+
+## Editar e excluir aporte/resgate (Cesar, 25/12/2026) — migration 248
+
+- **Relato:** aporte lançado errado não tinha como corrigir nem apagar.
+- **Onde:** Investimentos → Aportes, lápis nas linhas lançadas à mão → `AlterarMovimentoModal`. Rotas `PUT/DELETE /api/investimentos/aportes/:id`; regra pura em `sora-backend/src/services/editarAporteInvestimento.js` (`npm run eval:editar-aporte`). A lista traz `pode` ({editar, excluir, motivo}) por linha.
+- **Excluir aporte:** tira o valor do aportado e do atual; as cotas só saem se a linha guardou (`quantidade`). O lançamento da conta ligado (`conta_tx_id`) é apagado e o saldo volta (mesma regra do DELETE de transação). Aporte antigo, sem vínculo: o lançamento fica em Transações e a tela diz isso.
+- **Editar aporte:** valor, cotas (só se a linha guardou), data e observação. Desfaz o antigo e aplica o novo; o lançamento da conta acompanha valor e data.
+- **Resgate:** só se exclui, e só os lançados depois da 248 (guardam `custo` = quanto saiu do aportado, porque o abatimento é proporcional).
+- **Recusas com motivo:** aporte de conta fixa (desfaz em Contas fixas/Transações), investimento do banco (exclui a linha, não mexe na posição), movimentação do banco (sem lápis).
+- ⚠️ **O vínculo com a conta é `conta_tx_id`, nunca `transacao_id`.** `transacao_id` é da conta fixa (245) e o `conferirTudo` de hora em hora desfaz todo aporte cujo `transacao_id` aponta pra lançamento sem conta fixa.
+- ⚠️ Não se lê cota da descrição ("Aporte: 2 cotas"): a pessoa pode ter digitado isso sem somar cota.

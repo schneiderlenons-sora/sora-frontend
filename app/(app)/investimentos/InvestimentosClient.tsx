@@ -10,6 +10,7 @@ import { useTheme } from 'next-themes';
 import NovoInvestimentoModal from '@/components/investimentos/NovoInvestimentoModal';
 import AtualizarValorModal from '@/components/investimentos/AtualizarValorModal';
 import MovimentoModal from '@/components/investimentos/MovimentoModal';
+import AlterarMovimentoModal, { type MovimentoManual } from '@/components/investimentos/AlterarMovimentoModal';
 import PatrimonioTotal from '@/components/investimentos/PatrimonioTotal';
 import { baixarInvestimentos } from '@/lib/baixar-arquivo';
 import { fmtDataBR } from '@/lib/data-br';
@@ -139,6 +140,8 @@ export default function InvestimentosClient({ phoneInicial, initialData }: { pho
   const [novoOpen,     setNovoOpen]     = useState(false);
   // Aporte/resgate — o mesmo modal, dois sentidos.
   const [movimento,    setMovimento]    = useState<{ tipo: 'aporte' | 'resgate'; invId?: string } | null>(null);
+  // Alterar/excluir um aporte ou resgate lançado à mão (Cesar, dez/2026).
+  const [alterando,    setAlterando]    = useState<MovimentoManual | null>(null);
   const [feedback,     setFeedback]     = useState('');
 
   // Dados via SWR — revisita instantânea (só busca com acesso ao recurso).
@@ -439,7 +442,8 @@ export default function InvestimentosClient({ phoneInicial, initialData }: { pho
         {!falhouInvs && tab === 'aportes' && (
           <TabAportes aportes={movimentos} invs={invs}
             onAportar={() => setMovimento({ tipo: 'aporte' })}
-            onResgatar={() => setMovimento({ tipo: 'resgate' })} />
+            onResgatar={() => setMovimento({ tipo: 'resgate' })}
+            onAlterar={(a) => setAlterando(a)} />
         )}
       </div>
 
@@ -462,6 +466,14 @@ export default function InvestimentosClient({ phoneInicial, initialData }: { pho
           investimentos={invs}
           investimentoId={movimento.invId}
           onClose={() => setMovimento(null)}
+          onSuccess={carregar}
+        />
+      )}
+
+      {alterando && (
+        <AlterarMovimentoModal
+          mov={alterando}
+          onClose={() => setAlterando(null)}
           onSuccess={carregar}
         />
       )}
@@ -1699,9 +1711,10 @@ function estiloMovimento(tipo?: string) {
   return { Icone: ArrowUpRight, cor: 'hsl(var(--fg))', rotulo: 'Aporte', sinal: '' };
 }
 
-function TabAportes({ aportes, invs, onAportar, onResgatar }: {
+function TabAportes({ aportes, invs, onAportar, onResgatar, onAlterar }: {
   aportes: any[]; invs: any[];
   onAportar: () => void; onResgatar: () => void;
+  onAlterar: (a: MovimentoManual) => void;
 }) {
   const fmt = useDinheiro({ entrada: 'ouZero' });
   const hoje = new Date();
@@ -1778,6 +1791,7 @@ function TabAportes({ aportes, invs, onAportar, onResgatar }: {
                 <th className="text-left px-4 py-3 font-bold">Investimento</th>
                 <th className="text-left px-4 py-3 font-bold">Descrição</th>
                 <th className="text-right px-4 py-3 font-bold">Valor</th>
+                <th className="w-12 px-1 py-3"><span className="sr-only">Alterar</span></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border/60">
@@ -1818,6 +1832,18 @@ function TabAportes({ aportes, invs, onAportar, onResgatar }: {
                     </td>
                     <td className="px-4 py-3 text-right font-bold tabular" style={{ color: m.cor }}>
                       {m.sinal}{fmt(a.valor || 0)}
+                    </td>
+                    <td className="px-1 py-1 text-right">
+                      {/* Só o que foi lançado à mão: o do banco vem pronto e
+                          volta a cada sincronização. O modal explica quando a
+                          linha não pode mudar (conta fixa, resgate antigo). */}
+                      {a.origem === 'manual' && a.pode && (
+                        <button type="button" onClick={() => onAlterar(a)}
+                                aria-label={`Alterar ${m.rotulo.toLowerCase()} de ${fmtDataBR(a.data, { day: '2-digit', month: '2-digit' })}`}
+                                className="inline-grid h-11 w-11 place-items-center rounded-xl text-muted-foreground hover:bg-muted/60 hover:text-foreground transition-colors">
+                          <Pencil size={15} />
+                        </button>
+                      )}
                     </td>
                   </tr>
                 );

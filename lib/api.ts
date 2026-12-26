@@ -1013,6 +1013,18 @@ export const api = {
        */
       resgatar: (body: { investimento_id: string; valor: number; descricao?: string; wallet_id?: string; data?: string }) =>
         req<any>('/api/investimentos/resgates', { method: 'POST', body: JSON.stringify(body) }),
+      /**
+       * Alterar um aporte lançado à mão (Cesar, dez/2026). O investimento e o
+       * lançamento da conta, quando ligado, acompanham. Regra no backend:
+       * services/editarAporteInvestimento.js.
+       */
+      editar: (id: string, body: { valor: number; quantidade?: number | null; data?: string; descricao?: string }) =>
+        req<{ ok: true; conta: { nome: string; aviso: string | null } | null }>(
+          `/api/investimentos/aportes/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+      /** Excluir aporte ou resgate: desfaz no investimento e apaga o lançamento da conta ligado. */
+      excluir: (id: string) =>
+        req<{ ok: true; conta: { nome: string; apagado?: boolean; aviso?: string } | null; aviso_cotas: boolean; sem_vinculo: boolean }>(
+          `/api/investimentos/aportes/${id}`, { method: 'DELETE' }),
     },
 
     metas: {
