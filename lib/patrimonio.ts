@@ -3,7 +3,11 @@
 // (services/patrimonio.js); aqui só a leitura pra tela.
 // =============================================================================
 export type PartesPatrimonio = { em_conta: number; caixinhas: number; reserva: number; investido: number; total: number };
-export type PontoPatrimonio = { data: string; em_conta: number | null; caixinhas: number | null; reserva: number | null; investido: number | null; total: number | null };
+export type PontoPatrimonio = {
+  data: string; em_conta: number | null; caixinhas: number | null; reserva: number | null; investido: number | null; total: number | null;
+  /** Dia antes do cadastro de algum investimento: valor reconstruído pela data de compra (backend: services/rentabilidadeMedia.js). */
+  estimado?: boolean;
+};
 export type Patrimonio = { hoje: PartesPatrimonio; historico: PontoPatrimonio[]; dia: string };
 export type Visao = 'total' | 'investido';
 export type Periodo = '7' | '30' | '90' | '365' | 'all';

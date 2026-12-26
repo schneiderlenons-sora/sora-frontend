@@ -21,12 +21,16 @@ import { createPortal } from 'react-dom';
 import { X, TrendingUp, TrendingDown, Loader2 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useDinheiro, useSimboloMoeda } from '@/lib/moeda-base';
-import { parseValorBR } from '@/lib/formato-br';
+import { parseValorBR, parseNumeroDigitado } from '@/lib/formato-br';
+import { INDEXADORES, TIPOS_COM_INDEXADOR, camposDeRendimento, ehPosFixado, indexadorDe, percentualValido, rotuloDaTaxa, type Indexador } from '@/lib/renda-fixa';
 
 export default function AtualizarValorModal({
   investimento, onClose, onSuccess,
 }: {
-  investimento: { id: string; nome: string; ticker?: string | null; valor_aportado?: number | null; valor_atual?: number | null };
+  investimento: {
+    id: string; nome: string; ticker?: string | null; valor_aportado?: number | null; valor_atual?: number | null;
+    tipo?: string | null; indexador?: string | null; percentual_indexador?: number | null; taxa_anual?: number | null;
+  };
   onClose: () => void;
   onSuccess: () => void;
 }) {
@@ -44,6 +48,13 @@ export default function AtualizarValorModal({
    *  só tinha a saída de EXCLUIR e recadastrar — perdendo o histórico. */
   const [ticker, setTicker] = useState(String(investimento.ticker || '').trim());
   const tickerOriginal = String(investimento.ticker || '').trim();
+  /** Como rende (Cesar, dez/2026): um Tesouro Selic salvo com "taxa 0" só se
+   *  corrigia excluindo e cadastrando de novo. Só renda fixa. */
+  const ehRendaFixa = TIPOS_COM_INDEXADOR.includes(String(investimento.tipo || '')) || investimento.tipo === 'Tesouro Direto';
+  const idxOriginal = indexadorDe(investimento.indexador);
+  const [idx, setIdx] = useState<Indexador>(idxOriginal);
+  const [pctTxt, setPctTxt] = useState(investimento.percentual_indexador != null ? String(investimento.percentual_indexador).replace('.', ',') : '');
+  const [taxaTxt, setTaxaTxt] = useState(investimento.taxa_anual != null ? String(investimento.taxa_anual).replace('.', ',') : '');
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState('');
 
@@ -56,7 +67,14 @@ export default function AtualizarValorModal({
   const valorMexido = texto.trim() !== textoOriginal;
   const valorMudou = valorMexido && valido && Math.abs(novo - atual) > 0.005;
   const tickerMudou = ticker !== tickerOriginal;
-  const podeSalvar = nomeLimpo !== '' && !(valorMexido && !valido) && (valorMudou || nomeMudou || tickerMudou);
+  const lerNum = (s: string) => (s.trim() ? parseNumeroDigitado(s, { dinheiro: false }) : NaN);
+  const rend = camposDeRendimento(idx, lerNum(pctTxt), lerNum(taxaTxt));
+  const mesmoNum = (a: number | null, b: number | null | undefined) => (a ?? null) === (b === null || b === undefined ? null : Number(b));
+  const rendMudou = ehRendaFixa && !ticker.trim() && (idx !== idxOriginal
+    || !mesmoNum(rend.percentual_indexador, investimento.percentual_indexador)
+    || !mesmoNum(rend.taxa_anual, investimento.taxa_anual));
+  const pctRuim = ehPosFixado(idx) && pctTxt.trim() !== '' && !percentualValido(lerNum(pctTxt));
+  const podeSalvar = nomeLimpo !== '' && !(valorMexido && !valido) && !pctRuim && (valorMudou || nomeMudou || tickerMudou || rendMudou);
   // Prévia do resultado: é o que responde "ficou lucro ou prejuízo?" antes de
   // salvar, sem a pessoa precisar fazer a conta de cabeça.
   const lucro = valido ? novo - aportado : 0;
@@ -70,10 +88,11 @@ export default function AtualizarValorModal({
       if (valorMudou) await api.investimentos.atualizarValor(investimento.id, novo);
       // ⚠️ Só chama o PUT genérico quando o código ou o nome MUDOU: ele é outra
       // rota e outro risco. `null` (não undefined) para poder APAGAR o código.
-      if (tickerMudou || nomeMudou) {
+      if (tickerMudou || nomeMudou || rendMudou) {
         await api.investimentos.editar(investimento.id, {
           ...(tickerMudou ? { ticker: ticker || null } : {}),
           ...(nomeMudou ? { nome: nomeLimpo } : {}),
+          ...(rendMudou ? rend : {}),
         });
       }
       onSuccess();
@@ -174,6 +193,43 @@ export default function AtualizarValorModal({
           O valor que você investiu continua {fmt(aportado)} — para dinheiro novo,
           use <b className="text-foreground">Aportar</b>.
         </p>
+
+        {/* ── Como rende (só renda fixa sem código de bolsa) ─────────── */}
+        {ehRendaFixa && !ticker.trim() && (
+          <div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="av-idx" className="block text-xs font-semibold text-muted-foreground mb-1.5">Rende por</label>
+                <select id="av-idx" value={idx}
+                        onChange={(e) => { const v = e.target.value as Indexador; setIdx(v); if (ehPosFixado(v) && !pctTxt.trim()) setPctTxt('100'); }}
+                        className="w-full h-11 px-3 rounded-xl border border-border bg-background text-base sm:text-sm outline-none focus:border-primary">
+                  <option value="">—</option>
+                  {INDEXADORES.map((i) => <option key={i} value={i}>{i}</option>)}
+                </select>
+              </div>
+              {ehPosFixado(idx) ? (
+                <div>
+                  <label htmlFor="av-pct" className="block text-xs font-semibold text-muted-foreground mb-1.5">% do {idx}</label>
+                  <input id="av-pct" type="text" inputMode="decimal" value={pctTxt} onChange={(e) => setPctTxt(e.target.value)} placeholder="100"
+                         aria-invalid={pctRuim}
+                         className="w-full h-11 px-3 rounded-xl border border-border bg-background text-base sm:text-sm tabular outline-none focus:border-primary" />
+                </div>
+              ) : rotuloDaTaxa(idx) ? (
+                <div>
+                  <label htmlFor="av-taxa" className="block text-xs font-semibold text-muted-foreground mb-1.5">{rotuloDaTaxa(idx)}</label>
+                  <input id="av-taxa" type="text" inputMode="decimal" value={taxaTxt} onChange={(e) => setTaxaTxt(e.target.value)}
+                         className="w-full h-11 px-3 rounded-xl border border-border bg-background text-base sm:text-sm tabular outline-none focus:border-primary" />
+                </div>
+              ) : null}
+            </div>
+            {pctRuim && <p className="text-[11px] text-red-600 dark:text-red-400 mt-1.5">Use um número entre 10 e 300 (ex.: 100 ou 110).</p>}
+            {ehPosFixado(idx) && !pctRuim && (
+              <p className="text-[11px] text-muted-foreground mt-1.5 leading-relaxed">
+                A Sora atualiza o valor sozinha, todo dia útil, pela taxa {idx === 'CDI' ? 'do CDI' : 'Selic'} do Banco Central, a partir do valor de hoje acima. É o valor bruto, antes do imposto de renda.
+              </p>
+            )}
+          </div>
+        )}
 
         {/* ── Código do ativo ────────────────────────────────────────────
             ⚠️ ESTE CAMPO RESOLVE UM BECO SEM SAÍDA. Quem cadastrou uma ação sem

@@ -7,6 +7,7 @@ import AutocompleteTicker, { TickerResult } from './AutocompleteTicker';
 import { useMoedaBase, useSimboloMoeda } from '@/lib/moeda-base';
 import { parseNumeroDigitado, numeroParaCampo } from '@/lib/formato-br';
 import { hojeSP } from '@/lib/ciclo-fatura';
+import { INDEXADORES, INDEXADOR_DO_TESOURO, TIPOS_COM_INDEXADOR, camposDeRendimento, ehPosFixado, indexadorDe, percentualValido, rotuloDaTaxa } from '@/lib/renda-fixa';
 
 const TIPOS = [
   { v: 'Ações',           emoji: '📈', desc: 'Brasileiras e internacionais', autoTicker: true },
@@ -37,7 +38,6 @@ const TIPOS = [
 ];
 
 const TESOURO_TIPOS = ['Selic', 'IPCA+', 'Prefixado', 'IPCA+ com juros semestrais'];
-const INDEXADORES = ['CDI', 'IPCA', 'Pré-fixado', 'Selic'];
 
 interface Props {
   phone: string;
@@ -164,6 +164,10 @@ export default function NovoInvestimentoModal({ phone, onClose, onSuccess }: Pro
       return;
     }
     if (walletId && valorInicial > 0 && dataCompra > hoje) { setErro('Para descontar de uma conta, escolha hoje ou uma data que já passou.'); return; }
+    if (ehPosFixado(idxEfetivo) && pctIndexador.trim() && !percentualValido(numQ(pctIndexador))) {
+      setErro(`Informe quanto do ${idxEfetivo} ele rende, entre 10 e 300 (ex.: 100 ou 110).`); return;
+    }
+    const rend = camposDeRendimento(idxEfetivo, pctIndexador.trim() ? numQ(pctIndexador) : NaN, taxaAnual.trim() ? numQ(taxaAnual) : NaN);
 
     setLoading(true);
     try {
@@ -177,10 +181,12 @@ export default function NovoInvestimentoModal({ phone, onClose, onSuccess }: Pro
         preco_unitario: numQ(precoUnitario) || numD(valorAportado),
         data_compra:    dataCompra,
         is_reserva_emergencia: isReserva,
-        taxa_anual:     taxaAnual && Number.isFinite(numQ(taxaAnual)) ? numQ(taxaAnual) : null,
+        // Previdência guarda a taxa que a pessoa informar; renda fixa segue o
+        // indexador (lib/renda-fixa.ts): CDI/Selic não têm taxa.
+        taxa_anual:     isPrev ? (taxaAnual && Number.isFinite(numQ(taxaAnual)) ? numQ(taxaAnual) : null) : rend.taxa_anual,
         data_vencimento: dataVencimento || null,
-        indexador:      indexador || null,
-        percentual_indexador: pctIndexador && Number.isFinite(numQ(pctIndexador)) ? numQ(pctIndexador) : null,
+        indexador:      rend.indexador,
+        percentual_indexador: rend.percentual_indexador,
       };
       if (walletId && valorInicial > 0) payload.wallet_id = walletId;
       const r = await api.investimentos.criar(payload) as { debito?: { erro?: string } | null } | null;
@@ -201,9 +207,13 @@ export default function NovoInvestimentoModal({ phone, onClose, onSuccess }: Pro
 
   const isMercado = tipoSel?.autoTicker || tipoSel?.autoCripto;
   const isTesouro = tipoSel?.v === 'Tesouro Direto';
-  const isCDB     = tipoSel?.v === 'CDB' || tipoSel?.isReserva;
+  // Todo papel de renda fixa pergunta como rende (antes só o CDB perguntava).
+  const isCDB     = TIPOS_COM_INDEXADOR.includes(tipoSel?.v || '') || !!tipoSel?.isReserva;
   const isPrev    = tipoSel?.v === 'Previdência';
   const isImovel  = tipoSel?.v === 'Imóveis';
+  // Como rende: no Tesouro o próprio título diz; nos papéis, a pessoa escolhe.
+  const idxEfetivo = isTesouro ? (INDEXADOR_DO_TESOURO[tesouroTipo] || '') : (isCDB ? indexadorDe(indexador) : '');
+  const rotuloTaxa = rotuloDaTaxa(idxEfetivo);
 
   return (
     <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center p-4" onClick={onClose}>
@@ -324,35 +334,53 @@ export default function NovoInvestimentoModal({ phone, onClose, onSuccess }: Pro
                 </div>
               )}
 
-              {/* CDB / Reserva */}
+              {/* Papéis de renda fixa: como rende. ⚠️ CDI/Selic pedem SÓ o
+                  percentual — pedir taxa junto fazia quem tem "100% do CDI"
+                  digitar 0% e achar que a Sora calculava 0% (Cesar, dez/2026). */}
               {isCDB && (
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2 block">Indexador</label>
-                    <select value={indexador} onChange={e => setIndexador(e.target.value)} className="input">
+                    <label htmlFor="inv-indexador" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2 block">Rende por</label>
+                    <select id="inv-indexador" value={indexadorDe(indexador)}
+                            onChange={e => { setIndexador(e.target.value); if (ehPosFixado(e.target.value) && !pctIndexador.trim()) setPctIndexador('100'); }}
+                            className="input">
                       <option value="">—</option>
                       {INDEXADORES.map(i => <option key={i} value={i}>{i}</option>)}
                     </select>
                   </div>
-                  <div>
-                    <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2 block">% do indexador</label>
-                    <input type="text" inputMode="decimal" autoComplete="off" value={pctIndexador} onChange={e => setPctIndexador(e.target.value)} placeholder="100" className="input tabular" />
-                  </div>
+                  {ehPosFixado(idxEfetivo) ? (
+                    <div>
+                      <label htmlFor="inv-pct" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2 block">% do {idxEfetivo}</label>
+                      <input id="inv-pct" type="text" inputMode="decimal" autoComplete="off" value={pctIndexador} onChange={e => setPctIndexador(e.target.value)} placeholder="100" className="input tabular" />
+                    </div>
+                  ) : rotuloTaxa ? (
+                    <div>
+                      <label htmlFor="inv-taxa" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2 block">{rotuloTaxa}</label>
+                      <input id="inv-taxa" type="text" inputMode="decimal" autoComplete="off" value={taxaAnual} onChange={e => setTaxaAnual(e.target.value)} className="input tabular" />
+                    </div>
+                  ) : null}
                 </div>
               )}
 
-              {/* Tesouro / CDB / Previdência: taxa */}
+              {/* Taxa (Tesouro IPCA+/Prefixado e Previdência) e vencimento */}
               {(isTesouro || isCDB || isPrev) && (
                 <div className="grid grid-cols-2 gap-3">
+                  {(isPrev || (isTesouro && rotuloTaxa)) && (
+                    <div>
+                      <label htmlFor="inv-taxa2" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2 block">{isPrev ? 'Taxa anual (%)' : rotuloTaxa}</label>
+                      <input id="inv-taxa2" type="text" inputMode="decimal" autoComplete="off" value={taxaAnual} onChange={e => setTaxaAnual(e.target.value)} className="input tabular" />
+                    </div>
+                  )}
                   <div>
-                    <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2 block">Taxa anual (%)</label>
-                    <input type="text" inputMode="decimal" autoComplete="off" value={taxaAnual} onChange={e => setTaxaAnual(e.target.value)} className="input tabular" />
-                  </div>
-                  <div>
-                    <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2 block">Vencimento</label>
-                    <input type="date" value={dataVencimento} onChange={e => setDataVencimento(e.target.value)} className="input" />
+                    <label htmlFor="inv-venc" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2 block">Vencimento</label>
+                    <input id="inv-venc" type="date" value={dataVencimento} onChange={e => setDataVencimento(e.target.value)} className="input" />
                   </div>
                 </div>
+              )}
+              {ehPosFixado(idxEfetivo) && (
+                <p className="text-[11px] text-muted-foreground -mt-2 leading-snug">
+                  A Sora atualiza o valor sozinha, todo dia útil, pela taxa {idxEfetivo === 'CDI' ? 'do CDI' : 'Selic'} do Banco Central{dataCompra < hoje ? ', já contando desde a data da compra' : ''}. É o valor bruto, antes do imposto de renda.
+                </p>
               )}
 
               {/* Valor + Data (sempre) */}
@@ -362,7 +390,7 @@ export default function NovoInvestimentoModal({ phone, onClose, onSuccess }: Pro
                   <input type="text" inputMode="decimal" autoComplete="off" value={valorAportado} onChange={e => setValorAportado(e.target.value)} className="input tabular text-right font-bold" />
                 </div>
                 <div>
-                  <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2 block">Data</label>
+                  <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2 block">Data da compra</label>
                   <input type="date" value={dataCompra} onChange={e => setDataCompra(e.target.value)} className="input" />
                 </div>
               </div>

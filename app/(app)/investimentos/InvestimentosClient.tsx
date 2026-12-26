@@ -960,6 +960,21 @@ function ChipCarencia({ ate }: { ate: string }) {
   );
 }
 
+/* ── Rentabilidade média desde a compra ─────────────────────────────── */
+type Media = { anual: number; mensal: number; periodo: 'ano' | 'mes'; desde: string; dias: number };
+function MediaDesdeACompra({ m }: { m: Media }) {
+  const ano = m.periodo === 'ano';
+  const v = (ano ? m.anual : m.mensal) * 100;
+  const txt = `${v < 0 ? '−' : ''}${Math.abs(v).toLocaleString('pt-BR', { minimumFractionDigits: ano ? 1 : 2, maximumFractionDigits: ano ? 1 : 2 })}%`;
+  const desde = m.desde.split('-').reverse().join('/');
+  return (
+    <span className="text-[11px] text-muted-foreground tabular inline-flex items-center gap-1"
+          title={`Média desde ${desde}, contando a data de cada aporte.`}>
+      <TrendingUp size={9} aria-hidden /> média de {txt} ao {ano ? 'ano' : 'mês'} desde {ano ? desde.slice(3) : desde.slice(0, 5)}
+    </span>
+  );
+}
+
 /* ── Card de uma posição (ou de um grupo de aplicações iguais) ───────── */
 function CardPosicao({ g, cor, expandido, onExpandir, onDelete, onEditarValor }: any) {
   const fmt = useDinheiro({ entrada: 'ouZero' });
@@ -1045,6 +1060,11 @@ function CardPosicao({ g, cor, expandido, onExpandir, onDelete, onEditarValor }:
                       : vencPrimeiro.txt}
                   </span>
                 )}
+                {/* Média desde a compra (Cesar, dez/2026): pra quem atualiza o
+                    valor de tempos em tempos, "+40%" não diz se foi em 1 ou em 5
+                    anos. Calculada no servidor (services/rentabilidadeMedia.js),
+                    respeitando a data de cada aporte. */}
+                {!varios && g.itens[0]?.media && <MediaDesdeACompra m={g.itens[0].media} />}
               </>
             )}
           </div>
