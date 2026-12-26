@@ -7,6 +7,7 @@ import { proximoVencimento, hojeSP } from './vencimento-divida';
 import { usaValorPago, saldoDaDivida, proximaParcela } from './saldo-divida';
 import { normalizarMoeda, casasDaMoeda } from './moeda';
 import type { LayoutPainel } from './painel-layout';
+import { gruposSemPrimeira, marcarDataDaCompra } from './data-da-compra';
 
 // =============================================================================
 // Leitura DIRETA no Supabase para o SSR — corta o hop lento do Render no
@@ -209,8 +210,17 @@ export async function transacoesDireto(
     }
     data = r.data; count = r.count;
   }
-  const transacoes = (data || []).map((t: any) => ({ ...t, wallet_nome: t.carteira_nome }));
-  return { transacoes, total: count || 0 };
+  const lista = (data || []).map((t: any) => ({ ...t, wallet_nome: t.carteira_nome }));
+  // `data_compra` nas parcelas 2+ — porte do comDataDaCompra do backend
+  // (lib/data-da-compra.ts). Falha de leitura = lista sem a data, nunca erro.
+  const { primeiras, faltam } = gruposSemPrimeira(lista);
+  for (let i = 0; i < faltam.length; i += 200) {
+    const { data: um, error: e1 } = await supabaseAdmin.from('transacoes').select('parcela_grupo, data')
+      .eq('grupo_id', grupoId).eq('parcela_num', 1).in('parcela_grupo', faltam.slice(i, i + 200));
+    if (e1) break;
+    for (const r of um || []) if (!primeiras.has(r.parcela_grupo)) primeiras.set(r.parcela_grupo, r.data);
+  }
+  return { transacoes: marcarDataDaCompra(lista, primeiras), total: count || 0 };
 }
 
 // ── Carteiras, com o saldo já convertido pra BRL ───────────────────────────

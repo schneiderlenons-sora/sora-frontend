@@ -42,6 +42,7 @@
     "eval:despensa": "npx tsx lib/despensa.eval.mjs",
     "eval:patrimonio": "npx tsx lib/patrimonio.eval.mjs",
     "eval:renda-fixa": "npx tsx lib/renda-fixa.eval.mjs",
+    "eval:data-da-compra": "npx tsx lib/data-da-compra.eval.mjs",
     "eval:ordem-contas": "npx tsx lib/ordem-contas.eval.mjs",
     "eval:of-docs": "npx tsx lib/open-finance-docs.eval.mjs",
     "eval:previstos-atrasados": "npx tsx lib/previstos-atrasados.eval.mjs",

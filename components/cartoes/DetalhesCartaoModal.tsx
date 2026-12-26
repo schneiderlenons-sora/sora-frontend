@@ -14,6 +14,7 @@ import { somarFatura } from '@/lib/valor-fatura';
 import { marcaDe } from '@/components/ui/IconeMarca';
 import CategoriaIcon from '@/components/ui/CategoriaIcon';
 import { fmtDataBR } from '@/lib/data-br';
+import { textoDataDaCompra } from '@/lib/data-da-compra';
 import { useFmt } from '@/lib/valores-ocultos';
 import { useDinheiro, useMoedaBase } from '@/lib/moeda-base';
 import { cartaoForaDaBase } from '@/lib/moeda';
@@ -806,7 +807,12 @@ export default function DetalhesCartaoModal({ phone, cartao, offsetInicial = 0, 
             ) : txs.length === 0 ? null : (
               <div className="space-y-2">
                 {(verTudo ? txs : txs.slice(0, 8)).map((tx, i) => {
-                  const data = fmtDataBR(tx.data, { day: '2-digit', month: 'short' }).replace('.', '');
+                  // Parcela 2+: a data da COMPRA, como no extrato do banco
+                  // (Arisson, dez/2026: "na fatura de maio, parcela 5/10 com a
+                  // data 20/12"). A fatura em que ela cai continua pela cobrança.
+                  const data = tx.data_compra
+                    ? textoDataDaCompra(tx.data_compra, tx.data)
+                    : fmtDataBR(tx.data, { day: '2-digit', month: 'short' }).replace('.', '');
                   return (
                     <div
                       key={tx.id || i}

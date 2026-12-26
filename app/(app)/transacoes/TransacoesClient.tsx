@@ -38,6 +38,7 @@ import { temMarcaConhecida } from '@/components/ui/IconeMarca';
 // payload antigo no cache do SWR, onde `saldo` ja e BRL.
 import { saldoNaBase, cartaoForaDaBase } from '@/lib/moeda';
 import { fmtDataBR } from '@/lib/data-br';
+import { textoDataDaCompra } from '@/lib/data-da-compra';
 import useSWR, { useSWRConfig } from 'swr';
 import { contaDebitoDoFiltro, saldoInicialDaConta, saldoPrevistoDaConta } from '@/lib/saldo-conta';
 import { ymHojeSP, somarMeses } from '@/lib/previstos';
@@ -2164,9 +2165,16 @@ function TransactionRow({
         )}
       </div>
 
-      {/* Data */}
-      <div className="flex items-center">
+      {/* Data — a da cobrança (decide o mês e a fatura). Parcela 2+ mostra
+          também quando a compra foi feita (Arisson, dez/2026), como no extrato
+          do banco; `data_compra` vem do servidor (services/dataDaCompra.js). */}
+      <div className="flex flex-col justify-center">
         <span className="text-xs text-muted-foreground tabular whitespace-nowrap">{fmtData(tx.data)}</span>
+        {tx.data_compra && (
+          <span className="text-[10px] text-muted-foreground/80 tabular whitespace-nowrap" title="Data em que a compra foi feita">
+            compra {textoDataDaCompra(tx.data_compra, tx.data)}
+          </span>
+        )}
       </div>
 
       {/* Valor + status */}
