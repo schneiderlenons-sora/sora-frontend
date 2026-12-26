@@ -967,11 +967,14 @@ function MediaDesdeACompra({ m }: { m: Media }) {
   const v = (ano ? m.anual : m.mensal) * 100;
   const txt = `${v < 0 ? '−' : ''}${Math.abs(v).toLocaleString('pt-BR', { minimumFractionDigits: ano ? 1 : 2, maximumFractionDigits: ano ? 1 : 2 })}%`;
   const desde = m.desde.split('-').reverse().join('/');
+  // Curto e sem quebrar: no celular a coluna do nome tem ~60px e a frase
+  // inteira empurrava o valor. O "desde quando" vai no title/leitor de tela.
+  const completo = `Rentabilidade média de ${txt} ao ${ano ? 'ano' : 'mês'} desde ${desde}, contando a data de cada aporte.`;
   return (
-    <span className="text-[11px] text-muted-foreground tabular inline-flex items-center gap-1"
-          title={`Média desde ${desde}, contando a data de cada aporte.`}>
-      <TrendingUp size={9} aria-hidden /> média de {txt} ao {ano ? 'ano' : 'mês'} desde {ano ? desde.slice(3) : desde.slice(0, 5)}
-    </span>
+    <p className="text-[11px] text-muted-foreground tabular whitespace-nowrap" title={completo}>
+      <span aria-hidden>média {txt} {ano ? 'a.a.' : 'a.m.'}</span>
+      <span className="sr-only">{completo}</span>
+    </p>
   );
 }
 
@@ -1060,11 +1063,6 @@ function CardPosicao({ g, cor, expandido, onExpandir, onDelete, onEditarValor }:
                       : vencPrimeiro.txt}
                   </span>
                 )}
-                {/* Média desde a compra (Cesar, dez/2026): pra quem atualiza o
-                    valor de tempos em tempos, "+40%" não diz se foi em 1 ou em 5
-                    anos. Calculada no servidor (services/rentabilidadeMedia.js),
-                    respeitando a data de cada aporte. */}
-                {!varios && g.itens[0]?.media && <MediaDesdeACompra m={g.itens[0].media} />}
               </>
             )}
           </div>
@@ -1095,6 +1093,11 @@ function CardPosicao({ g, cor, expandido, onExpandir, onDelete, onEditarValor }:
               </p>
             )
           )}
+          {/* Média desde a compra (Cesar, dez/2026): pra quem atualiza o valor
+              de tempos em tempos, "+40%" não diz se foi em 1 ou em 5 anos.
+              Vem do servidor (services/rentabilidadeMedia.js), que respeita a
+              data de cada aporte. Só renda fixa/fundos: ação tem cotação. */}
+          {!varios && !zerado && g.classe !== 'variavel' && g.itens[0]?.media && <MediaDesdeACompra m={g.itens[0].media} />}
         </div>
 
         {/* ── Carência e IR: o que os docs da Celcoin já mandavam ────────

@@ -122,7 +122,7 @@ export default function PatrimonioTotal({ dados, falhou, tentando, onTentar, onA
                   {subiu ? <ArrowUpRight size={14} aria-hidden /> : <ArrowDownRight size={14} aria-hidden />}
                   {subiu ? '+' : '-'}{fmt(Math.abs(mudou.valor))}{mudou.pct !== null && ` (${mudou.pct >= 0 ? '+' : ''}${mudou.pct.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%)`}
                 </span>
-                <span className="text-muted-foreground">desde {diaCurto(mudou.desde)}</span>
+                <span className="text-muted-foreground">desde {diaCurto(mudou.desde)}{mudou.desde.slice(0, 4) !== dados.dia.slice(0, 4) ? `/${mudou.desde.slice(0, 4)}` : ''}</span>
               </>
             )}
           </p>
