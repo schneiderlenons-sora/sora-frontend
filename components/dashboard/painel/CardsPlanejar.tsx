@@ -1,8 +1,8 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { CalendarClock, CreditCard, Flag, HandCoins, Landmark, Target, Gauge } from 'lucide-react';
+import { AlertCircle, CalendarClock, CreditCard, Flag, HandCoins, Landmark, Target, Gauge } from 'lucide-react';
 import { useApi } from '@/lib/useApi';
 import { useVisivel } from '@/lib/useVisivel';
 import { api, type FaturaCartao } from '@/lib/api';
@@ -11,6 +11,7 @@ import { faturaNaBase } from '@/lib/moeda';
 import { useMoedaBase } from '@/lib/moeda-base';
 import { previstosRestantesDoMes } from '@/lib/ainda-vem-mes';
 import { usoDosLimites } from '@/lib/uso-limites';
+import { corDoPote, type DivisaoDoMes } from '@/lib/divisao-renda';
 import { hojeSP } from '@/lib/ciclo-fatura';
 import { fatias as fatiasPatrimonio } from '@/lib/patrimonio';
 import { usePainel } from './contexto';
@@ -30,7 +31,7 @@ function useSobDemanda<T>(key: string | null, buscar: () => Promise<T>) {
   const { phone, pronto } = usePainel();
   const { ref, visivel } = useVisivel<HTMLDivElement>(pronto);
   const { data, error } = useApi<T>(phone && pronto && visivel ? key : null, buscar, { portao: false });
-  return { ref, data, carregando: data === undefined && !error };
+  return { ref, data, carregando: data === undefined && !error, visivel };
 }
 
 /** Card pequeno que leva pra aba dele. */
@@ -135,14 +136,92 @@ export function Faturas() {
   );
 }
 
-// ── Limites por categoria ───────────────────────────────────────────────────
+// ── Limites: por categoria ou pela renda ────────────────────────────────────
+// Pedido de cliente (Cesar, 28/12/2026): quem divide a renda em potes quer ver
+// os potes no painel, não só os tetos por categoria. A troca só aparece pra quem
+// tem a divisão e fica guardada no aparelho. Os potes vêm da MESMA rota e da
+// MESMA chave de cache da aba "Pela renda": o número daqui nunca discorda do de lá.
+type ModoLimites = 'categorias' | 'renda';
+const CHAVE_MODO_LIMITES = 'sora:painel:limites-modo';
+const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+
 export function Limites() {
-  const { phone, mes, resumo, categorias, fmt } = usePainel();
-  const { ref, data, carregando } = useSobDemanda<any>(chave.limites(phone, mes), () => api.limites.listar(phone, mes));
+  const { phone, mes, resumo, categorias, fmt, pronto } = usePainel();
+  const { ref, data, carregando, visivel } = useSobDemanda<any>(chave.limites(phone, mes), () => api.limites.listar(phone, mes));
+  const { data: rendaData, error: rendaErro } = useApi<{ plano: DivisaoDoMes | null; mes?: string }>(
+    phone && pronto && visivel ? chave.limitesRenda(phone) : null, () => api.limites.renda(phone), { portao: false });
   const usos = useMemo(() => usoDosLimites(data, resumo?.por_categoria, categorias), [data, resumo, categorias]);
+  const plano = rendaData?.plano ?? null;
+  const rendaCarregando = rendaData === undefined && !rendaErro;
+
+  // Card só do cliente (`ssr: false` em registro.tsx): pode ler o aparelho já no 1º render.
+  const [escolhido, setEscolhido] = useState<ModoLimites | null>(() => {
+    try {
+      const v = localStorage.getItem(CHAVE_MODO_LIMITES);
+      return v === 'categorias' || v === 'renda' ? v : null;
+    } catch { return null; }                 // sem armazenamento: fica no automático
+  });
+  const escolher = (m: ModoLimites) => {
+    setEscolhido(m);
+    try { localStorage.setItem(CHAVE_MODO_LIMITES, m); } catch { /* ignora */ }
+  };
+
+  // Sem escolha: mostra o que a pessoa tem (tetos primeiro, como sempre foi).
+  const modo: ModoLimites = escolhido && (escolhido === 'categorias' || plano)
+    ? escolhido
+    : usos.length ? 'categorias' : plano ? 'renda' : 'categorias';
+  const esperando = carregando || (modo === 'categorias' && !usos.length && rendaCarregando);
+  const mm = Number(String(rendaData?.mes || '').split('-')[1]);
+  const mesPlano = mm >= 1 && mm <= 12 ? MESES[mm - 1] : null;
+
   return (
-    <CardBloco refEl={ref} titulo="Limites" icon={Target} cor="#d97706" href="/limites-de-gastos">
-      {carregando ? <Esqueleto linhas={4} /> : !usos.length
+    <CardBloco refEl={ref} titulo="Limites" icon={Target} cor="#d97706"
+               href={modo === 'renda' ? '/limites-de-gastos?aba=renda' : '/limites-de-gastos'}>
+      {plano && !esperando && (
+        <div role="tablist" aria-label="O que o card mostra" className="inline-flex self-start rounded-full bg-muted p-0.5 mb-4 -mt-1">
+          {([['categorias', 'Categorias'], ['renda', 'Pela renda']] as const).map(([v, rotulo]) => (
+            <button key={v} type="button" role="tab" aria-selected={modo === v} onClick={() => escolher(v)}
+                    className={`px-3 min-h-[32px] rounded-full text-xs font-medium transition-colors ${modo === v ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}>
+              {rotulo}
+            </button>
+          ))}
+        </div>
+      )}
+      {esperando ? <Esqueleto linhas={4} /> : modo === 'renda' && plano ? (
+        <>
+          <p className="text-xs text-muted-foreground mb-3 tabular">
+            Renda{mesPlano ? ` de ${mesPlano}` : ''}: <span className="font-semibold text-foreground">{fmt(plano.renda.valor)}</span>
+          </p>
+          <ul className="space-y-4">
+            {plano.potes.slice(0, 4).map((p, i) => {
+              const cor = corDoPote(p, i);
+              const passou = p.tipo !== 'guardar' && p.restante < -0.004;
+              return (
+                <li key={p.id}>
+                  <div className="flex items-baseline justify-between gap-3 mb-1.5">
+                    <span className="text-sm text-foreground truncate flex items-center gap-2 min-w-0">
+                      <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: cor }} aria-hidden />
+                      <span className="truncate">{p.nome}</span>
+                    </span>
+                    <span className="text-xs text-muted-foreground tabular whitespace-nowrap">
+                      <span className="text-sm font-semibold text-foreground">{fmt(p.usado)}</span> de {fmt(p.planejado)}
+                    </span>
+                  </div>
+                  <Barra valor={p.pct_usado} cor={passou ? VERMELHO : cor} />
+                  {passou && (
+                    <p className="text-[11px] mt-1 flex items-center gap-1" style={{ color: VERMELHO }}>
+                      <AlertCircle size={11} aria-hidden /> Passou {fmt(-p.restante)}
+                    </p>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+          {plano.potes.length > 4 && (
+            <p className="text-[11px] text-muted-foreground mt-3">E mais {plano.potes.length - 4} {plano.potes.length - 4 === 1 ? 'pote' : 'potes'} em Ver tudo.</p>
+          )}
+        </>
+      ) : !usos.length
         ? <Vazio texto="Escolha um teto para as categorias em que você quer gastar menos." acao="Criar limite" href="/limites-de-gastos" />
         : (
           <ul className="space-y-4">

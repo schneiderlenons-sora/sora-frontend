@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, useCallback, useMemo } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { api } from '@/lib/api';
 import { chave } from '@/lib/chaves-swr';
@@ -81,7 +82,9 @@ export default function LimitesClient({ phoneInicial, initialData }: { phoneInic
   const hoje = new Date();
   const mesRef = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}`;
 
-  const [tab, setTab] = useState<Tab>('geral');
+  // `?aba=renda` (o card Limites do painel no modo "Pela renda") abre direto nos potes.
+  const abaDaUrl = useSearchParams()?.get('aba');
+  const [tab, setTab] = useState<Tab>(abaDaUrl === 'renda' || abaDaUrl === 'categoria' ? abaDaUrl : 'geral');
   // Pedido de cliente (set/2026): "limites mensais e anuais — o de vocês é
   // somente mensal". Gasto sazonal (IPVA, seguro, viagem) estoura um mês e
   // cabe no ano; sem teto anual não há como planejar isso. Migration 171.
