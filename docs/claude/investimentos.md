@@ -421,3 +421,9 @@ Relato: (1) evolução do patrimônio mostrava a data do cadastro, não a da com
 - **Hora da foto:** `serieDoPatrimonio` devolve `foto_em`. Um investimento falta numa foto quando foi cadastrado DEPOIS da hora dela, e não mais "no dia seguinte". A foto é das 23:59 UTC (20h59 em São Paulo). O Cesar cadastrou R$ 43 mil às 22h, e isso virou uma queda falsa. Série sem `foto_em` continua pela regra do dia.
 - **Resgate de investimento apagado:** `oQuePode` libera excluir o resgate sem custo quando o investimento não existe mais (`inv` nulo), porque não há posição a desfazer. Investimento apagado deixa `aportes.investimento_id` nulo. Em 26/12 havia 17 linhas soltas em 4 contas, 8 delas resgates presos.
 - Travas: `eval:rendimento-investimento` (34), `eval:patrimonio`, `eval:editar-aporte-investimento` (31). As 3 correções foram desfeitas uma a uma, e os testes pegaram todas. Testado em produção em 26/12 (11/11).
+
+## Aportes antigos sumiam da aba (Cesar, 28/12/2026)
+
+- `GET /api/investimentos/:phone/aportes` tinha `.limit(50)`: quem passava de 50 (o Cesar tinha 103) não via nem editava os antigos, e os totais da aba (mês, ano, aporte médio) somavam só os 50 mais recentes.
+- Agora a rota lê TODOS, em lotes de 1000 (`range`, desempate por `id`), e a aba Aportes pagina de 20 em 20 ("Mais recentes" / "Mais antigas").
+- Testado em produção na conta de testes com 55 aportes temporários (apagados depois): rota devolveu 55, a aba mostrou 3 páginas, a última com o mais antigo e o lápis de editar.
