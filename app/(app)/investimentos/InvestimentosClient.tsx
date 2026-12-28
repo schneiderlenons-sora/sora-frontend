@@ -17,7 +17,7 @@ import { fmtDataBR } from '@/lib/data-br';
 import {
   Plus, RefreshCw, BarChart3, Briefcase, Shield, Calculator, Coins,
   Trash2, Pencil, ArrowUpRight, ArrowDownRight, Search, Loader2, Crown, TrendingUp,
-  PiggyBank, Landmark, ChevronRight, ChevronDown, CalendarClock, Percent,
+  PiggyBank, Landmark, ChevronLeft, ChevronRight, ChevronDown, CalendarClock, Percent,
   Archive, Layers, CloudOff, Building2, Download,
 } from 'lucide-react';
 import { useDinheiro, useSimboloMoeda } from '@/lib/moeda-base';
@@ -1740,6 +1740,14 @@ function TabAportes({ aportes, invs, onAportar, onResgatar, onAlterar }: {
   onAlterar: (a: MovimentoManual) => void;
 }) {
   const fmt = useDinheiro({ entrada: 'ouZero' });
+  // Páginas de 20: quem tem 100+ aportes chega aos antigos sem rolar sem fim
+  // (Cesar, 28/12/2026 — a lista parava nos 50 mais recentes). A página se
+  // ajusta sozinha se a lista encolher (excluiu o último da última página).
+  const POR_PAGINA = 20;
+  const [pagina, setPagina] = useState(0);
+  const totalPaginas = Math.max(1, Math.ceil(aportes.length / POR_PAGINA));
+  const pag = Math.min(pagina, totalPaginas - 1);
+  const daPagina = aportes.slice(pag * POR_PAGINA, (pag + 1) * POR_PAGINA);
   const hoje = new Date();
   const mesAtual = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}`;
   const anoAtual = String(hoje.getFullYear());
@@ -1818,7 +1826,7 @@ function TabAportes({ aportes, invs, onAportar, onResgatar, onAlterar }: {
               </tr>
             </thead>
             <tbody className="divide-y divide-border/60">
-              {aportes.map((a, i) => {
+              {daPagina.map((a, i) => {
                 const inv = invs.find(x => x.id === a.investimento_id);
                 const m = estiloMovimento(a.tipo);
                 return (
@@ -1873,6 +1881,22 @@ function TabAportes({ aportes, invs, onAportar, onResgatar, onAlterar }: {
               })}
             </tbody>
           </table>
+          {totalPaginas > 1 && (
+            <nav aria-label="Páginas das movimentações"
+                 className="flex items-center justify-between gap-2 border-t border-border px-2 py-1.5">
+              <button type="button" onClick={() => setPagina(pag - 1)} disabled={pag === 0}
+                      className="inline-flex h-11 items-center gap-1 rounded-xl px-3 text-sm font-semibold text-foreground hover:bg-muted/60 disabled:opacity-40 disabled:pointer-events-none transition-colors">
+                <ChevronLeft size={16} /> Mais recentes
+              </button>
+              <span className="text-xs text-muted-foreground tabular" aria-live="polite">
+                Página {pag + 1} de {totalPaginas} · {aportes.length} movimentações
+              </span>
+              <button type="button" onClick={() => setPagina(pag + 1)} disabled={pag >= totalPaginas - 1}
+                      className="inline-flex h-11 items-center gap-1 rounded-xl px-3 text-sm font-semibold text-foreground hover:bg-muted/60 disabled:opacity-40 disabled:pointer-events-none transition-colors">
+                Mais antigas <ChevronRight size={16} />
+              </button>
+            </nav>
+          )}
         </div>
       )}
     </div>
