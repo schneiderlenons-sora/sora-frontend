@@ -587,7 +587,7 @@ function SecaoPlano() {
         criadoEm={perfil?.created_at ? new Date(perfil.created_at) : null}
         isVitalicio={!!perfil?.vitalicio}
         vitalicioEm={perfil?.vitalicio_em ? new Date(perfil.vitalicio_em) : null}
-        temAssinaturaConexao={(Number(perfil?.of_conexoes_pagas) || 0) > 0}
+        temAssinaturaConexao={(Number(perfil?.of_conexoes_pagas) || 0) > 0 || !!perfil?.of_assinatura_id}
       />
 
       {/* ⚠️ Dentro do app a venda é pela Google Play — a grade do Stripe abaixo

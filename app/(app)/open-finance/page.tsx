@@ -699,7 +699,8 @@ export default function OpenFinancePage() {
                 vitalício não via o portal em lugar nenhum do painel (o botão
                 de /configuracoes era escondido pra ele). Medido: os 13
                 pagantes eram todos vitalícios. */}
-            {!ehIos && <GerenciarCobrancaConexao pagas={Number(perfil?.of_conexoes_pagas) || 0} />}
+            {!ehIos && <GerenciarCobrancaConexao pagas={Number(perfil?.of_conexoes_pagas) || 0}
+                                         assinatura={!!perfil?.of_assinatura_id} />}
 
             {/* ⚠️ GRUPO FORA DO REAL (migration 168). O Open Finance brasileiro
                 só fala real: contas e cartões entram em real e cada lançamento é
@@ -1292,11 +1293,17 @@ function EscolhaConexao<T extends string>({ titulo, nome, valor, aoMudar, opcoes
 // Abre o Customer Portal do Stripe, que só precisa de `stripe_customer_id` —
 // que o vitalício ganha justamente ao contratar a conexão.
 // ─────────────────────────────────────────────────────────────────────────────
-function GerenciarCobrancaConexao({ pagas }: { pagas: number }) {
+function GerenciarCobrancaConexao({ pagas, assinatura = false }: { pagas: number; assinatura?: boolean }) {
   const [indo, setIndo] = useState(false);
   const [erro, setErro] = useState('');
 
-  if (pagas <= 0) return null;   // sem cobrança, nada a gerenciar
+  // ⚠️ PAGAMENTO QUE NÃO PASSOU (relato do Bruno, 28/12/2026). Com a cobrança
+  // mensal recusada, o webhook zera `of_conexoes_pagas`, mas a assinatura
+  // continua (`of_assinatura_id`) e o Stripe ainda tenta de novo. Antes isto
+  // sumia justamente aí: a pessoa queria trocar o cartão e não achava onde.
+  // Assinatura encerrada limpa `of_assinatura_id`, então sem ela não há nada.
+  const pagamentoFalhou = pagas <= 0 && assinatura;
+  if (pagas <= 0 && !pagamentoFalhou) return null;   // sem cobrança, nada a gerenciar
 
   async function abrir() {
     setErro(''); setIndo(true);
@@ -1315,13 +1322,22 @@ function GerenciarCobrancaConexao({ pagas }: { pagas: number }) {
          style={{ background: 'hsl(var(--bg-card) / 0.5)' }}>
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div className="min-w-0">
-          <p className="text-[13px] font-semibold text-foreground">
-            Você paga por {pagas} {pagas === 1 ? 'conexão' : 'conexões'}
-          </p>
-          <p className="text-[11.5px] text-muted-foreground mt-0.5 leading-relaxed">
-            Cancele ou troque o cartão quando quiser. O banco continua conectado até o
-            fim do período já pago.
-          </p>
+          {pagamentoFalhou ? (<>
+            <p className="text-[13px] font-semibold text-foreground">
+              O pagamento da sua conexão não passou
+            </p>
+            <p className="text-[11.5px] text-muted-foreground mt-0.5 leading-relaxed">
+              Troque o cartão em Gerenciar cobrança para manter o banco conectado.
+            </p>
+          </>) : (<>
+            <p className="text-[13px] font-semibold text-foreground">
+              Você paga por {pagas} {pagas === 1 ? 'conexão' : 'conexões'}
+            </p>
+            <p className="text-[11.5px] text-muted-foreground mt-0.5 leading-relaxed">
+              Cancele ou troque o cartão quando quiser. O banco continua conectado até o
+              fim do período já pago.
+            </p>
+          </>)}
         </div>
         <button onClick={abrir} disabled={indo}
           className="flex-shrink-0 inline-flex items-center gap-2 h-10 px-3.5 rounded-xl border border-border text-xs font-bold text-foreground hover:bg-foreground/5 transition-colors disabled:opacity-60"

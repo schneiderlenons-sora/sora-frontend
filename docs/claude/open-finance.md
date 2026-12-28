@@ -1124,3 +1124,18 @@ dinheiro Venda com Pix" caíam como Transferência e sumiam das receitas.
   grupos, 90 dias).
 - Diagnóstico só leitura: `diag-polp&txsconta=<of_conta_id>&de=YYYY-MM-DD`
   (transações cruas da conta) e `&campos=<consent>` (campos do consentimento).
+
+## Trocar o cartão com a conexão atrasada (Bruno, 28/12/2026)
+
+- Relato: "preciso mudar o cartão da cobrança automática do Open Finance, mas não
+  acho 'Gerenciar cobrança'". Vitalício com a conexão avulsa recusada
+  (`past_due`, 5 tentativas): o webhook zera `of_conexoes_pagas` e
+  `of_assinatura_id` continua.
+- ⚠️ O botão SUMIA justamente aí: a caixa da aba Open Finance saía com
+  `pagas <= 0` e o botão de /configuracoes só aparece pro vitalício com
+  `temAssinaturaConexao`, que também lia só `pagas`. E o 409 do
+  `POST /api/stripe/conexao-of` manda a pessoa a "Gerenciar cobrança".
+- Agora os dois também contam `of_assinatura_id` (encerrada limpa o id, então
+  só sobra o caso de pagamento falho). Na aba Open Finance o texto vira "O
+  pagamento da sua conexão não passou — troque o cartão". Medido: 3 contas
+  nessa situação (2 vitalícias).
