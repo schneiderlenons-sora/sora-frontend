@@ -23,6 +23,7 @@ const TIERS = {
   kit:      { amount: 47, titulo: 'Kit Organização',      selo: 'Acesso Vitalício' },
   completa: { amount: 97, titulo: 'Sora Completa',        selo: 'Acesso Vitalício' },
   upgrade:  { amount: 50, titulo: 'Upgrade pra Completa', selo: 'Upgrade Vitalício' },
+  platinum: { amount: 147, titulo: 'Sora Platinum',       selo: 'Acesso Vitalício' },
 } as const;
 
 function CheckoutContent() {

@@ -374,7 +374,7 @@ function PlanosContent() {
               <div>
                 <p className="text-amber-400 text-[11px] font-bold uppercase tracking-widest">Fundador</p>
                 <p className="text-white font-bold text-lg leading-tight">
-                  {planoAtual === 'kit' ? 'Você tem o Kit Vitalício 🐳' : 'Você é Premium Vitalício 🐳'}
+                  {planoAtual === 'kit' ? 'Você tem o Kit Vitalício 🐳' : planoAtual === 'platinum' ? 'Você é Platinum Vitalício 🐳' : 'Você é Premium Vitalício 🐳'}
                 </p>
                 <p className="text-white/60 text-sm">
                   {planoAtual === 'kit'

@@ -165,7 +165,10 @@ function SignupWizard() {
         // + InitiateCheckout NÃO disparam aqui — o /checkout-vitalicio já
         // dispara os dois sozinho ao montar (mesmo ponto que cobre quem
         // chega direto de /oferta ou /kit); duplicaria se disparasse nos 2 lados.
-        const tierQ = searchParams.get('tier') === 'kit' ? '?tier=kit' : '';
+        // ⚠️ O Platinum vitalício (só por link) também volta com o tier: sem
+        // isto o visitante caía na Completa de R$ 97.
+        const tierPedido = searchParams.get('tier');
+        const tierQ = tierPedido === 'kit' || tierPedido === 'platinum' ? `?tier=${tierPedido}` : '';
         router.push('/checkout-vitalicio' + tierQ);
         return;
       }

@@ -22,6 +22,8 @@ export const VITALICIO_TIERS: Record<string, { amount: number; plano: string; ti
   // Upgrade kit → completa: só a diferença. Validado no servidor (só quem tem
   // o Kit paga R$50; qualquer outro cai pra Completa cheia).
   upgrade:  { amount: 50, plano: 'premium', titulo: 'Upgrade pra Sora Completa (vitalício)' },
+  // Platinum vitalício (dez/2026): oferta manual, só por link — ver lib/vitalicio-tier.ts.
+  platinum: { amount: 147, plano: 'platinum', titulo: 'Sora Platinum (vitalício)' },
 };
 export function tierConfig(tier?: string) {
   return VITALICIO_TIERS[tier || 'completa'] || VITALICIO_TIERS.completa;

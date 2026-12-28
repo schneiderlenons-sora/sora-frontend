@@ -14,11 +14,15 @@
 // fica preso a quem tem o Kit — quem não tem usaria e levaria a Completa por 47.
 // ─────────────────────────────────────────────────────────────────────────────
 
-export type TierVitalicio = 'kit' | 'completa' | 'upgrade';
+// ⚠️ 'platinum' (R$ 147, dez/2026): vitalício do Platinum, oferta MANUAL do dono
+// (caso Fernanda). Não aparece em tela nenhuma — só pelo link
+// /checkout-vitalicio?tier=platinum. Vale pra qualquer conta, Kit inclusive
+// (paga cheio: o upgrade de R$ 50 é só Kit → Completa).
+export type TierVitalicio = 'kit' | 'completa' | 'upgrade' | 'platinum';
 
 /** O tier pedido na URL/corpo. Qualquer coisa desconhecida é a Completa. */
 export function normalizarTier(raw?: string | null): TierVitalicio {
-  return raw === 'kit' || raw === 'upgrade' ? raw : 'completa';
+  return raw === 'kit' || raw === 'upgrade' || raw === 'platinum' ? raw : 'completa';
 }
 
 /** O tier que a conta de fato compra, dado o plano atual dela. */

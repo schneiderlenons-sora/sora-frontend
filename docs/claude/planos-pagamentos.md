@@ -98,6 +98,7 @@ Purchase até 17/12; agora os dois usam `lib/dados-anuncio.ts` (`eval:dados-anun
 | **Kit** | R$47 | `plano='kit'` | Vitalício **SEM WhatsApp** — só painel (as "8 ferramentas" do Kit) |
 | **Completa** | R$97 | `plano='premium'` | Vitalício **COM WhatsApp** — tudo (Sora no zap + Negócios + Grow completo) |
 | **Upgrade** | +R$50 | `plano='premium'` | Só pra quem já tem o Kit; senão cobra a Completa cheia |
+| **Platinum** | R$147 | `plano='platinum'` | ⚠️ dez/2026, oferta MANUAL do dono (caso Fernanda): não aparece em tela nenhuma, só pelo link `/checkout-vitalicio?tier=platinum&rec=1` (`rec=1` = quem já tem conta vai pro login e volta). Kit paga cheio. Eval: `eval:vitalicio-tier` |
 
 - **Kit no WhatsApp:** `plano='kit'` NÃO atende pelo zap — o `processarMensagem` responde com CTA de upgrade (`webhook.js`). Kit organiza só pelo painel.
 - ⚠️ **Quem vê qual oferta no painel: `lib/ofertas-plano.ts`** (`eval:ofertas-plano`),

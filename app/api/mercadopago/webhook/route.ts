@@ -23,14 +23,17 @@ export async function POST(req: NextRequest) {
 
     const payment = await mpGetPayment(String(paymentId));
     if (payment.status === 'approved' && payment.external_reference) {
-      const plano = payment.metadata?.plano === 'kit' ? 'kit' : 'premium';
+      // O plano vem do tier cobrado no /process. Só os três que o vitalício vende;
+      // qualquer outra coisa cai no Premium, como antes.
+      const md0 = payment.metadata?.plano;
+      const plano = md0 === 'kit' || md0 === 'platinum' ? md0 : 'premium';
       await ativarVitalicio(payment.external_reference, plano, payment.transaction_amount);
       console.log(`💎 [mp/webhook] vitalício ativado p/ ${payment.external_reference} (pagamento ${paymentId})`);
 
       // Dados de match capturados no /process (o webhook do MP não vê os cookies/IP
       // do comprador). event_id determinístico → dedup se o MP reenviar o webhook.
       const md = (payment.metadata || {}) as Record<string, string | undefined>;
-      const nomePlano = plano === 'kit' ? 'Kit Vitalício' : 'Premium Vitalício';
+      const nomePlano = plano === 'kit' ? 'Kit Vitalício' : plano === 'platinum' ? 'Platinum Vitalício' : 'Premium Vitalício';
       const contentId = `vitalicio-${plano}`; // estável — não usa slugify pra não puxar lib/analytics num arquivo tão pequeno
       sendCAPIEvent({
         event_name: 'Purchase',
