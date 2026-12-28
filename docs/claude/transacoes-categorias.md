@@ -439,6 +439,12 @@ limite, fatura nem relatório.
   por lançamento de quem não usa; salvar/apagar limpa o cache.
 - ⚠️ As rotas `PUT/DELETE /api/limites/renda` ficam ANTES do `DELETE /:id`.
 
+- **Card Limites do painel (Cesar, 28/12/2026):** troca "Categorias / Pela renda"
+  no topo do card, só pra quem tem divisão; a escolha fica no aparelho
+  (`sora:painel:limites-modo`). Sem escolha, mostra os tetos se houver, senão os
+  potes. Mesma rota e chave da aba (`chave.limitesRenda`), então os números
+  batem. "Ver tudo" leva a `/limites-de-gastos?aba=renda` (a página lê `?aba=`).
+  ⚠️ A rota da renda é sempre do mês ATUAL: o card diz "Renda de <mês>".
 ## Itens do orçamento da meta (Fernando, 21/12/2026) — migration 235
 
 "Meta Viagem: hospedagem, refeições, lazer, cada um com valor, e no final o
