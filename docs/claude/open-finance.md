@@ -533,11 +533,37 @@ N/M) e `category_ref = LOAN_PAYMENTS_CREDIT_CARD_PAYMENT`. ⚠️ O regex antigo
 `credit\s*card\s*payment` **não** casava com esse enum — o separador é
 UNDERSCORE, não espaço; agora há comparação direta.
 
-> **Pendente conhecido:** carteira DUPLICADA ao reconectar o banco. Medido: 2
-> grupos, 4 carteiras. O consent novo traz `of_conta_id` novo pro mesmo cartão
-> físico, `upsertWallet` não reconhece, cria outra e o nome ganha " (OF)" —
-> transações entram nas duas. Precisa de fix próprio (merge por
-> `payment_methods.identification_number` + nome), com medição à parte.
+## Reconectar o banco duplicava a conta (dez/2026, caso Bruno) — CORRIGIDO
+
+O consent novo traz `of_conta_id` NOVO pra mesma conta/cartão; `upsertWallet`
+não achava e criava "Nubank (OF)" / "Nubank Croma 6470" ao lado das antigas, e
+o histórico reenviado entrava em dobro (Bruno: 450 repetidas, 154 delas
+renomeadas por ele na conta antiga).
+
+- **Adoção** (`services/adocaoCarteiraOf.js`, eval `adocaoCarteiraOf`): a conexão
+  nova adota a carteira de mesmo provedor, TIPO e NOME (o nome do banco — a
+  colisão era o que gerava o sufixo), cartão com os mesmos 4 dígitos, cuja
+  conexão MORREU (consent fora de `of_conexoes`; desconectar apaga a linha).
+  Só com UMA candidata; sem `of_consent_id` não adota. Medido: 5 carteiras em
+  3 grupos, 0 nas outras 407. Depois, o `reconciliarReprocesso` já existente
+  resolve as gêmeas (ids novos na mesma carteira).
+- ⚠️ **Fatura com id novo** (`faturasSubstituidas` em `faturasBanco.js`): a velha
+  da MESMA competência sai — com duas na competência, `faturaDaCompetencia`
+  (maybeSingle) devolve null e a tela perde o valor. Não apaga mês que o banco
+  não manda mais nem quando o próprio lote traz duas no mês.
+- ⚠️ **Pagamento de fatura** (`planejarPagamentosOF` em `faturaRollover.js`): a
+  transação velha apagada deixa o pagamento com `transacao_id` null (FK set
+  null) e a nova gerava OUTRO → fatura paga em dobro. Agora o órfão de mesmo
+  cartão/competência/valor/dia é RELIGADO.
+- **Já existiam antes, não mexidos:** 43 competências com duas faturas do
+  próprio banco (11 cartões, as duas seguem atualizando) e 2 pagamentos em
+  dobro; outras 2 contas de cliente com a carteira duplicada pela reconexão
+  (o código novo não junta o que já duplicou — precisa de reparo como o do Bruno).
+- **Reparo de conta já duplicada** (feito à mão no Bruno): par 1-a-1 por dia +
+  valor + tipo + descrição e, nas que sobram, dia + valor + tipo (o cliente
+  RENOMEIA); a ANTIGA fica e herda o `of_tx_id` novo; as faturas do banco da nova
+  substituem as da mesma competência; a carteira antiga passa a seguir a
+  conexão nova. Backup em `Sora/backups/`.
 
 ## `unbilled_amount` 0 = emissor sem transação, não fatura zerada (set/2026)
 
