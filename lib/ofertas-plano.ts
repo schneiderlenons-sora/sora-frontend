@@ -10,7 +10,7 @@ import type { Plano } from './plans';
 //
 //   · Kit ........................ SÓ o upgrade pra Completa (+R$ 50).
 //   · Assinante (mensal/anual) ... as assinaturas; a Completa vitalícia NÃO.
-//   · Sem plano pago (inativo, grátis) ... as assinaturas E a Completa (R$ 97).
+//   · Sem plano pago (inativo, grátis) ... SÓ as assinaturas (ver dez/2026).
 //   · Vitalício completo ......... as assinaturas (pode MIGRAR), sem a Completa.
 //
 // ⚠️ MUDANÇA out/2026: o vitalício completo PASSOU A VER a grade de assinaturas.
@@ -20,6 +20,13 @@ import type { Plano } from './plans';
 // vitalício à mão antes. Agora ele vê os planos e, ao assinar, o webhook
 // converte a conta (tira o vitalício) — self-service, sem remendo. A Completa
 // vitalícia ele não vê (já tem). Relato: Yoshima/Davidson.
+//
+// ⚠️ MUDANÇA dez/2026 (pedido do dono, caso Fernanda): o painel NÃO oferece
+// mais a Completa vitalícia a ninguém — só os planos mensais/anuais. Quem
+// estava sem plano via o card "Premium pra sempre" na /planos e perguntava pelo
+// vitalício. O vitalício continua vendido só pelo funil de anúncio (/oferta →
+// /checkout-vitalicio) e pela recuperação de quem já abriu esse checkout. O
+// upgrade do Kit fica: é pra quem JÁ comprou o Kit.
 //
 // ⚠️ NO APP ANDROID NADA É VENDIDO. Política do Google Play: assinatura dentro
 // do app exige Play Billing, e link ou texto persuasivo pra outro meio de
@@ -62,6 +69,6 @@ export function ofertasDoPlano(p: {
   // Vitalício completo: vê as assinaturas (pode migrar), mas NÃO a Completa — já
   // tem o vitalício. Ao assinar, o webhook converte a conta (zera `vitalicio`).
   if (p.vitalicio) return { assinaturas: true, upgradeKit: false, completaVitalicia: false };
-  const semPlanoPago = p.plano === 'inativo' || p.plano === 'gratis';
-  return { assinaturas: true, upgradeKit: false, completaVitalicia: semPlanoPago };
+  // Sem plano pago (inativo/grátis) ou assinante: só as assinaturas.
+  return { assinaturas: true, upgradeKit: false, completaVitalicia: false };
 }

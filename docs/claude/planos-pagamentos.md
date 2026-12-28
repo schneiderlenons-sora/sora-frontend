@@ -104,7 +104,10 @@ Purchase até 17/12; agora os dois usam `lib/dados-anuncio.ts` (`eval:dados-anun
   usado pela `/planos` E por Configurações → Plano e Cobrança. Regra do usuário
   (set/2026): **Kit vê SÓ o upgrade** (+R$ 50, sem assinaturas); **assinante
   (mensal/anual) não vê a Completa vitalícia**; sem plano pago (inativo/grátis)
-  vê as assinaturas e a Completa; vitalício completo não vê oferta; **no app
+  vê **só as assinaturas** (⚠️ dez/2026, pedido do dono, caso Fernanda: antes
+  via também o card "Premium pra sempre" e perguntava pelo vitalício — o
+  vitalício agora só sai pelo funil /oferta e pela recuperação); vitalício
+  completo vê as assinaturas (pode migrar); **no app
   Android nada é vendido**. Antes Configurações mostrava a grade mensal pra todo
   mundo (a conta Kit via só os mensais) e o hero chamava o Kit de "Sora Premium".
 
