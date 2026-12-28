@@ -908,3 +908,40 @@ atual em 22; conectado errava ~2 em 3 barras.
 - `services/parcelasNaFatura.js`: no `PUT /api/wallets/:id`, quando os dias de um cartão MANUAL mudam, as parcelas das faturas abertas e futuras **mantêm a distância em faturas que tinham com os dias antigos** (`planoDeParcelas(novo, parcelas, hoje, antes)`). A referência é a última parcela numa fatura já fechada, ou a 1ª. A parcela fora do lugar ganha o mesmo dia do mês dentro da fatura certa; se não couber, vai para a ponta mais perto. A hora gravada fica. A resposta traz `parcelas_movidas`.
 - ⚠️ É "a distância de antes", NÃO "uma por fatura". Em 6 de 164 cartões manuais há séries que já pulam uma fatura de propósito. Sem troca, 0 parcelas mudam (medido em 28/12).
 - Trava: `eval:parcelas-na-fatura` (44 mil conferências). Testado em produção em 28/12: fevereiro ficou com R$ 200, e não R$ 400, e 8 parcelas andaram.
+
+## Fatura simulada inflada: anterior em aberto e plástico fora do limite (Ricardo, 28/12/2026) — sem migration
+
+Relato: fevereiro do Itaú Uniclass com **R$ 13.923,59** na Sora contra **R$ 3.187,80**
+no app do banco. O simulado é `used_amount − unbilled_amount` (19.974,37 − 6.050,78),
+e as duas parcelas da conta estavam erradas:
+
+1. **O limite usado ainda tinha a fatura de janeiro** (fechou 25/12, vence 04/01,
+   R$ 6.573,64 em aberto). Entre o fechamento e o pagamento, todo simulado traz as
+   duas faturas. `simuladoSemAAnterior` (`faturaVista.js`, ramo 2) tira o "restante"
+   da anterior VIZINHA publicada — a mesma conta do ramo 1, então é o restante que a
+   tela mostra nela. ⚠️ Só com `of_limite_usado` (o simulado do Mercado Pago é o
+   campo legado e NÃO traz a anterior). ⚠️ Piso: se sobrar menos que as compras que
+   nós vemos no ciclo (`st.fatura − st.pago`), ou nada, cai no ramo 3 (ciclo +
+   previstas) — protege da defasagem "banco liberou o limite, pagamento ainda não
+   chegou". Medido em 260 faturas exibidas de 180 cartões: **12 mudam, todas pra
+   perto da soma do ciclo** (Nubank 2.965,44 → 745,91 com o ciclo em 745,99).
+2. **O `unbilled_amount` só cobre os plásticos que o `limits[]` lista** (doc
+   `credit-cards__show.txt`: "filtradas pelo identification_number do limite"); o
+   `used_amount` cobre o cartão todo. O cartão dele tinha 7 plásticos fora da lista
+   com R$ 2.204,65 de parcelas futuras. Refeita pela fórmula da doc, a soma dos
+   listados dá 6.050,78, o número do banco ao centavo. `unbilledForaDoLimite`
+   (sync) prova o furo e **descarta o simulado**: saldo 0 → a tela soma o ciclo.
+   ⚠️ Não dá pra somar o que falta e seguir: o sync lê 90 dias pela data da COMPRA,
+   e mesmo com tudo o usado desse cartão tinha ~R$ 1.457 sem explicação.
+   ⚠️ Saldo 0 e não "o restante da publicada": pago pela Sora antes do banco, esse
+   valor seria lido como simulado da fatura seguinte.
+   ⚠️ **SÓ NO ITAÚ** (`conexao.instituicao` = "Itaú"). Medido em 89 cartões: o furo
+   aparece em 15, inclusive 6 Nubank — mas no Nubank a parcela só chega quando a
+   fatura é publicada e o ciclo sai a MENOS, então trocar o simulado por ele criaria
+   valor errado (um cairia de 1.517 pra 975). No Itaú a parcela vem com a data dela e
+   o ciclo é completo: 7 cartões mudam (ex.: 25.381,07 → 3.257,30, com o usado em
+   25.475,41 — o simulado era quase o limite inteiro).
+
+Resultado no caso: 13.923,59 → **2.965,73** (ciclo 2.765,05 + previstas 200,68); o
+resto até 3.187,80 são compras feitas depois do último sync. Eval:
+`evals/simuladoAnterior.eval.js`. A regra 2 só age no próximo sync do cartão.
