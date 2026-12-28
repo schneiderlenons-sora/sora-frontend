@@ -901,3 +901,10 @@ atual em 22; conectado errava ~2 em 3 barras.
 - ⚠️ Defeito antigo, não mexido: "fecha 30, vence 31" já repete o mês (fevereiro). São 7 cartões manuais em 585 (medido em 26/12).
 - Trava: `eval:ciclo-historico` (144 mil conferências; 3 mutações pegas) + caso 10 de `eval:ciclo` (10 mil faturas TS × JS).
 - 250 rodada e testada em produção 26/12 (19/19, cartão de teste apagado). As 18 leituras de wallets que escolhem colunas trazem `ciclos_anteriores` (fora `copiarGrupo.js`); leitura nova de cartão que calcule fatura precisa dela. A tela de editar o cartão avisa que as faturas fechadas não mudam.
+
+## Trocar o fechamento não junta duas parcelas na mesma fatura (Arisson, 28/12/2026) — sem migration
+
+- A parcela N fica gravada na data da compra + (N−1) meses. A fatura de transição mais longa (25 → 29: 25/12 a 28/01) pegava duas datas. Com os dados dele, a troca deixava 8 faturas com duas parcelas da mesma compra.
+- `services/parcelasNaFatura.js`: no `PUT /api/wallets/:id`, quando os dias de um cartão MANUAL mudam, as parcelas das faturas abertas e futuras **mantêm a distância em faturas que tinham com os dias antigos** (`planoDeParcelas(novo, parcelas, hoje, antes)`). A referência é a última parcela numa fatura já fechada, ou a 1ª. A parcela fora do lugar ganha o mesmo dia do mês dentro da fatura certa; se não couber, vai para a ponta mais perto. A hora gravada fica. A resposta traz `parcelas_movidas`.
+- ⚠️ É "a distância de antes", NÃO "uma por fatura". Em 6 de 164 cartões manuais há séries que já pulam uma fatura de propósito. Sem troca, 0 parcelas mudam (medido em 28/12).
+- Trava: `eval:parcelas-na-fatura` (44 mil conferências). Testado em produção em 28/12: fevereiro ficou com R$ 200, e não R$ 400, e 8 parcelas andaram.
