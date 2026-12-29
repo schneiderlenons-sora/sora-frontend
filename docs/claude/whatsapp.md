@@ -344,3 +344,22 @@ teste e recurso que funciona em produção são coisas diferentes.)
 
 - `transferir`, `ajustar saldo` e `adicionar` só aceitavam 13 bancos cravados; 471 das 935 contas eram recusadas. Agora `services/contaCitada.js` procura nas contas da pessoa. ⚠️ Nome que serve a duas contas pergunta, nunca escolhe; conta e cartão não se misturam.
 - "extrato X" (sem fatura/cartão/crédito) é da CONTA: `handlers/extratoConta.js`. Antes caía em `fatura_cartao`, que só conhece cartões.
+
+## Comprar agora, pagar depois (convênio/fiado) — Ademir, 29/12/2026
+
+- Frase de prazo na **legenda da foto** ou no **texto** ("convênio, vence dia 10",
+  "pagar dia 10", "fiado", "a prazo", "pendurei") → o gasto nasce `pago: false`
+  na data do vencimento e **o saldo não anda**. É a mesma regra do painel para
+  data futura, e a baixa é o "Paguei" de Previstos → Contas (aparece no mês do
+  vencimento). Não há baixa pelo WhatsApp: o `confirmar` só vale para `[Previsto]`.
+- Sem o dia → pergunta "Qual dia vence?" (pendente `vencimento_pagar_depois`,
+  60 min). As respostas: dia → conta a pagar; "já paguei" → gasto comum;
+  "cancela" → nada. Qualquer outra frase segue o fluxo normal.
+- Regra pura: `sora-backend/src/services/pagarDepois.js`; testes em
+  `evals/pagarDepois.eval.js` e `evals/pagarDepoisHandler.eval.js`.
+- ⚠️ "pago dia 10" **não** é gatilho, porque "no mercado pago dia 10" é a conta
+  Mercado Pago. "Convênio" solto no texto é plano de saúde: só vale
+  "no/pelo convênio" sem médico/saúde depois. Na legenda, a palavra sozinha vale.
+- ⚠️ Junto: `apagar` e trocar a conta (`moverCarteira`,
+  `corrigir_ultima_carteira`) de um lançamento `pago: false` mexiam no saldo.
+  Agora pendente pesa zero, como já acontecia em `alterarTransacao`.
