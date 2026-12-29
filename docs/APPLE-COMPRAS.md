@@ -41,6 +41,20 @@ e, em `iapTypes`, nenhum tipo autorrenovável (campo não documentado). Chamado 
 developer.apple.com/contact → Configuração do app → **Disponibilidade e valores**
 (aceita e-mail e telefone). ✅ **Enviado em 17/12/2026, caso 103046359477**; aguardando resposta.
 
+✅ **RESOLVIDO em 29/12/2026 (sem resposta da Apple até então): faltava PREÇO NOS 175 PAÍSES.**
+A Apple só tira a assinatura de `MISSING_METADATA` quando ela tem preço em TODOS os
+países, mesmo vendendo só no Brasil (a disponibilidade continua `BRA`, então não vende
+fora). O site não avisa e o "Preparar para envio" engana. Correção pela API, nas 6:
+`POST /v1/subscriptionPrices` com cada ponto de
+`/v1/subscriptionPricePoints/{ponto do Brasil}/equalizations` (174 países; o
+Premium mensal de R$ 35,90 vira US$ 5,99 / € 6,99) → as 6 foram a **`READY_TO_SUBMIT`**
+na hora. Junto, por garantia: `marketSettings: ['APP_STORE']` (saíram Apple
+Business/School) e `multiSeatStatus: 'DISABLED'`. Sozinha, essa segunda mudança NÃO
+resolveu (testado antes, no Premium mensal). Preços no Brasil intactos.
+⚠️ **Assinatura nova:** criar já com o preço nos 175 países.
+Próximo: TestFlight da 1.3.0 (10) mostrar os preços (até 1 h) → compra em sandbox →
+enviar a versão com as 6 anexadas, capturas novas (2.3.3) e notas.
+
 Histórico: **TRAVADO em 25/11/2026 pelo CNPJ.** A Apple exige CNPJ no Formulário fiscal
 do Brasil e, sem ele, o StoreKit devolve as assinaturas vazias ("a App Store não
 devolveu nenhum plano", conferido no TestFlight). O build **1.1.0 (5)** saiu com
