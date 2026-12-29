@@ -325,7 +325,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // serve: a marca presa faria uma corrida futura ser lida como saída
     // intencional, trazendo o bug de volta.
     setTimeout(() => { saindoDeProposito.current = false; }, 3000);
-    await supabase.auth.signOut();
+    // ⚠️ `scope: 'local'`: sai SÓ deste aparelho. O padrão do supabase-js é
+    // 'global', que revoga a sessão em todos — sair no celular deslogava o
+    // computador (relato do dono, 29/12/2026).
+    await supabase.auth.signOut({ scope: 'local' });
     setPerfil(null);
     // ⚠️ Zera junto com o perfil. Sem isto, um relogin do MESMO usuário cairia
     // no atalho do `onAuthStateChange` ("já tenho o perfil dele") e o painel

@@ -715,3 +715,8 @@ histórico, então quem editar por lá tem de trazer a mudança pro arquivo.
 - **Service Worker:** `public/sw.js` usa `CACHE = 'sora-v3'`, HTML nunca cacheado
 
 ---
+
+## Sair da conta só neste aparelho (29/12/2026)
+- ⚠️ `signOut()` do `AuthContext` usa `supabase.auth.signOut({ scope: 'local' })`. O padrão do supabase-js é `global`, que revoga a sessão em TODOS os aparelhos: sair no celular deslogava o computador (relato do dono).
+- `local` revoga só o refresh token deste aparelho no servidor (não fica sessão viva para trás). Testado com duas sessões da conta de testes: a outra seguiu renovando.
+- Se um dia existir "sair de todos os aparelhos" (ex.: troca de senha), aí sim `scope: 'global'` — de propósito e num botão próprio.
