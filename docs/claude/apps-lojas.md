@@ -155,8 +155,13 @@ essencial pra não errar:
   - **Paywall da aba bloqueada** (`components/planos/paywall/`): quem está em
     `gratis`/`inativo` e toca numa aba trancada vê `PaywallPlanos` (3 celulares
     desenhados em código + escolha de plano/ciclo + compra ali mesmo) em vez do
-    cartão que levava à /planos. Pagante/vitalício/Kit seguem no cartão antigo
-    (comprar dali criaria uma 2ª assinatura). No app compra pela Play, no site
+    cartão que levava à /planos. Pagante pelo Stripe/vitalício/Kit seguem no cartão antigo
+    (comprar dali criaria uma 2ª assinatura). ⚠️ Desde 29/12/2026 quem assina Básico/Premium
+    pela loja DESTE app (`plano_fonte` = `apple` no iPhone que vende, `play` no app Android)
+    também vê o paywall (`useVePaywallCompleto`), já só com os planos acima do atual e
+    "Agora não": a loja troca o plano (mesmo grupo na Apple, `replacementMode` na Play).
+    Teste com navegador: o User-Agent do iPhone tem de ir no CONTEXTO novo
+    (`newContext({ userAgent })`); `setExtraHTTPHeaders` só valeu na 1ª abertura. No app compra pela Play, no site
     pelo Stripe. ⚠️ Só aparecem os planos que **destravam a aba tocada**
     (`planoMinimo`). ⚠️ A lista "O que destrava" é promessa de venda conferida
     contra `lib/plans.ts` — mexeu num plano, confira lá. O fluxo de compra da
