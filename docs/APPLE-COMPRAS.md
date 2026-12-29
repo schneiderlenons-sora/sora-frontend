@@ -52,7 +52,8 @@ na hora. Junto, por garantia: `marketSettings: ['APP_STORE']` (saíram Apple
 Business/School) e `multiSeatStatus: 'DISABLED'`. Sozinha, essa segunda mudança NÃO
 resolveu (testado antes, no Premium mensal). Preços no Brasil intactos.
 ⚠️ **Assinatura nova:** criar já com o preço nos 175 países.
-Próximo: TestFlight da 1.3.0 (10) mostrar os preços (até 1 h) → compra em sandbox →
+✅ **29/12/2026:** preços no TestFlight e compra sandbox do Básico mensal OK; 1.3.0 enviada com as 6 + o grupo (WAITING_FOR_REVIEW). Como anexar a PRIMEIRA assinatura (a API recusa com FIRST_SUBSCRIPTION_MUST_BE_SUBMITTED_ON_VERSION): ver o 29/12 em docs/APP-STORE.md.
+Antes era: TestFlight da 1.3.0 (10) mostrar os preços (até 1 h) → compra em sandbox →
 enviar a versão com as 6 anexadas, capturas novas (2.3.3) e notas.
 
 Histórico: **TRAVADO em 25/11/2026 pelo CNPJ.** A Apple exige CNPJ no Formulário fiscal
