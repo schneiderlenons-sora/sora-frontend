@@ -128,7 +128,7 @@ regra paralela) em 02/10/2026, 79 conexões / 43 usuários:
 conexão **viva** estando em dia com a mensalidade. Vitalício tem franquia **zero**
 por decisão (pagou uma vez; cada conexão é mensalidade nossa no agregador).
 
-**A regra (decisão do dono): AVISAR E DAR 48h, nunca cortar na hora.**
+**A regra (decisão do dono): AVISAR E DAR PRAZO, nunca cortar na hora.** O prazo é `PRAZO_HORAS` em `excedenteConexoes.js` (72h desde a mudança de 48h).
 
 | Peça | Papel |
 |---|---|
@@ -165,6 +165,16 @@ por decisão (pagou uma vez; cada conexão é mensalidade nossa no agregador).
 - ⚠️ **Conexão sem `user_id`** (legado) é ignorada: não se mexe no que não se
   sabe de quem é.
 - **Kill switch:** `OF_EXCEDENTE_CORTAR=0` mantém o aviso e **não desliga nada**.
+- ⚠️ **CARTÃO RECUSADO NÃO É "ALÉM DO PLANO"** (thicoroe e Tatiane, 29/12/2026).
+  A renovação mensal da conexão extra falhou em 25/12: o webhook zera
+  `of_conexoes_pagas`, mas `of_assinatura_id` continua e o Stripe tenta de novo
+  por dias. O aviso mandava "contratar a conexão extra" a quem já tinha. Agora,
+  com assinatura e 0 pagas (o mesmo sinal da aba, que mostra "Gerenciar
+  cobrança"), o texto diz que o pagamento não passou e pede pra trocar o cartão.
+  **O prazo (72h) e o corte NÃO mudaram, por decisão do dono:** o corte ainda
+  pode cair antes da última tentativa do Stripe (o thicoroe perdeu 1 banco às
+  10h de 29/12, com nova cobrança marcada pras 20h53). Testado em
+  `eval:excedente-cron` §2b.
 - **A tela nomeia os bancos** que sairiam, na mesma ordem que o servidor usará.
   "Uma conexão será desligada" obrigaria a pessoa a adivinhar qual — e a
   desconectar a errada. Âmbar enquanto há prazo, **vermelho** quando vence: são
