@@ -63,7 +63,7 @@ const semAssinatura = () => () => {};
 const dataCurta = (iso: string) => new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
 
 export default function WidgetsPage() {
-  const { user } = useAuth();
+  const { user, isVitalicio } = useAuth();
   const ehIos = useEhAppIos();
   const ehAppAndroid = useEhAppNativo() && !ehIos;
   const chave = user?.id ? `d:widgets:${user.id}` : null;
@@ -137,7 +137,10 @@ export default function WidgetsPage() {
                 : data.acesso.motivo === 'teste' ? 'Os widgets estão em teste com poucas contas e chegam para todos em breve.'
                 : data.acesso.motivo === 'desligado' ? 'Os widgets estão pausados por enquanto.'
                 : ehIos ? 'Os widgets não fazem parte do seu plano.'
-                : 'Os widgets fazem parte das assinaturas mensais e anuais.'}
+                // ⚠️ Vitalício fica de fora de propósito (config/widgets.js no backend):
+                // dizer com todas as letras, senão "Ver planos" parece cobrar de quem já pagou.
+                : isVitalicio ? 'O plano vitalício não inclui os widgets. Eles fazem parte das assinaturas mensais e anuais (Básico, Premium e Platinum).'
+                : 'Os widgets fazem parte das assinaturas mensais e anuais: Básico, Premium e Platinum.'}
             </span>
           </p>
           {data.acesso.motivo === 'plano' && !ehIos && (

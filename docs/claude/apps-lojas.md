@@ -339,6 +339,9 @@ internet").
     `WIDGETS_ABERTOS=0` no Render **e** `WIDGETS_ABERTO = false` em
     `lib/widgets.ts`. ⚠️ A conta comercial (revisão da Apple) está na lista e
     entra sempre, mesmo sendo vitalícia.
+  - **Vitalício NÃO tem widget** (`acessoWidget`, decisão antiga). Desde 29/12/2026 (relato do Cesar,
+    vitalício que achou que era "membro" e caía na cobrança) a aba `/widgets` diz isso com todas as letras:
+    "O plano vitalício não inclui os widgets…" (`isVitalicio`). Os demais leem "Básico, Premium e Platinum".
   - ⚠️ O Livre diz QUAL número manda (`motivo`: limite ou caixa). Texto novo no
     retrato = subir `TEXTOS` em `widgetResumo.js` (entra no ETag).
 - ⚠️ **Android: valor que não cabe vira só "R$"** (relato 27/11): com
