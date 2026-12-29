@@ -161,7 +161,17 @@ essencial pra não errar:
     também vê o paywall (`useVePaywallCompleto`), já só com os planos acima do atual e
     "Agora não": a loja troca o plano (mesmo grupo na Apple, `replacementMode` na Play).
     Teste com navegador: o User-Agent do iPhone tem de ir no CONTEXTO novo
-    (`newContext({ userAgent })`); `setExtraHTTPHeaders` só valeu na 1ª abertura. No app compra pela Play, no site
+    (`newContext({ userAgent })`); `setExtraHTTPHeaders` só valeu na 1ª abertura.
+    ⚠️ Quem assina pela loja vê TODOS os planos (não só os que destravam a aba), com o
+    atual marcado (✓ no nome + "Seu plano atual" no ciclo); só a MESMA combinação
+    plano+ciclo fica travada ("Este já é o seu plano"). Tocar no plano atual já abre no
+    outro ciclo. Troca adiada na Apple (descer/só ciclo) avisa "Troca agendada…".
+    Quem não assina segue vendo só os planos que destravam a aba.
+  - **Negócios trancado → `/conhecer-negocios`** (29/12/2026): cartão dos planos no
+    painel PRINCIPAL (feature `negocios`), em vez do /negocios, que é painel irmão e
+    prendia a pessoa no menu dele. Menu, seletor de painel e link direto (o layout
+    do /negocios faz `replace` quando o perfil carrega sem `temNegocios`) levam pra lá;
+    fechar = `router.back` = tela anterior. A `PaywallNegocios` antiga só pisca agora. No app compra pela Play, no site
     pelo Stripe. ⚠️ Só aparecem os planos que **destravam a aba tocada**
     (`planoMinimo`). ⚠️ A lista "O que destrava" é promessa de venda conferida
     contra `lib/plans.ts` — mexeu num plano, confira lá. O fluxo de compra da
