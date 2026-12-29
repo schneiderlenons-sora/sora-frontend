@@ -3,11 +3,9 @@
 import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Gift, Check, Copy, X } from 'lucide-react';
-import { CUPOM_NATAL, ehNatal } from '@/lib/natal';
 
 const BRAND = '#61ce70';
-// Até 25/12/2026 o card oferece o NATALSORA (20%); depois volta sozinho ao SORA10.
-const CUPOM_PADRAO = 'SORA10';
+const CUPOM = 'SORA10';
 const chaveFechado = (cupom: string) => `cupom-${cupom.toLowerCase()}-dismiss`;
 
 /** Seções de planos/preços — o card só aparece quando uma delas chega à tela.
@@ -24,14 +22,10 @@ export default function CupomFlutuante() {
   const t = useTranslations('cupom');
   const [visivel, setVisivel] = useState(false);
   const [copiado, setCopiado] = useState(false);
-  // O card só existe depois de um efeito (`visivel`), então ler o relógio aqui
-  // não diverge do HTML do servidor.
-  const natal = ehNatal();
-  const CUPOM = natal ? CUPOM_NATAL : CUPOM_PADRAO;
 
   useEffect(() => {
     // Não reaparece se o usuário já fechou nesta sessão.
-    try { if (sessionStorage.getItem(chaveFechado(ehNatal() ? CUPOM_NATAL : CUPOM_PADRAO)) === '1') return; } catch { /* noop */ }
+    try { if (sessionStorage.getItem(chaveFechado(CUPOM)) === '1') return; } catch { /* noop */ }
 
     // ⚠️ O GATILHO É CHEGAR NOS PLANOS, não o tempo de página.
     //
@@ -98,9 +92,9 @@ export default function CupomFlutuante() {
           </span>
           <div className="min-w-0">
             <p className="text-sm font-bold leading-snug text-zinc-900 dark:text-white">
-              {t('ganhouInicio')} <span style={{ color: BRAND }}>{t(natal ? 'natalDesconto' : 'ganhouDesconto')}</span> {natal ? '🎄' : '🎉'}
+              {t('ganhouInicio')} <span style={{ color: BRAND }}>{t('ganhouDesconto')}</span> 🎉
             </p>
-            <p className="text-xs mt-0.5 leading-snug text-zinc-500 dark:text-white/60">{t(natal ? 'natalAproveite' : 'aproveite')}</p>
+            <p className="text-xs mt-0.5 leading-snug text-zinc-500 dark:text-white/60">{t('aproveite')}</p>
           </div>
         </div>
 

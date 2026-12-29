@@ -356,7 +356,12 @@ faz no servidor e **só anda de `inativo` para `gratis`**.
   a tela mostra "Pagar com outro cartão" (página da fatura do próprio Stripe;
   pagou → webhook devolve o plano). Fora do app Android.
 
-## Natal 2026: cupom NATALSORA e landing enfeitada (15/12/2026)
+## Natal 2026: cupom NATALSORA e landing enfeitada (15/12/2026) — RETIRADO em 29/12
+
+- **29/12/2026:** a pedido do dono, todo o código do Natal saiu (`lib/natal.ts`,
+  `components/landing/Natal.tsx`, `GorroSaudacao`, `public/natal/`, as chaves
+  `cupom.natal*` e o NATALSORA de `lib/cupons.ts`). O `CupomFlutuante` ficou fixo
+  no **SORA10**. Pro próximo Natal, recuperar do git (commit desta data).
 
 - **Cupom `NATALSORA`, 20%**, criado no Stripe (LIVE) com as regras do SORA10:
   `once` (só a 1ª cobrança) e só 1ª compra. Expira em 25/12/2026 às 23h59 (São

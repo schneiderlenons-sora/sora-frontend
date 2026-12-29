@@ -9,7 +9,6 @@
 // código; o cliente nunca define o desconto. Cupom inválido = 0% (cobra cheio).
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { CUPOM_NATAL, FIM_NATAL } from './natal';
 
 // ⚠️ ESTE É O CATÁLOGO INTEIRO **DO VITALÍCIO**. Código que não está aqui vale
 // 0% e o checkout cobra CHEIO, dizendo "cupom inválido" — foi o que aconteceu
@@ -51,12 +50,11 @@ export const CUPONS_VITALICIO: Record<string, number> = {
   // de 50% segue o fluxo normal do Mercado Pago, cobrando metade.
   CONVIDADO50: 50,
 
-  // Natal 2026. Vence sozinho (ver VALIDADE), junto com o código no Stripe.
-  [CUPOM_NATAL]: 20,
 };
 
 // Último instante em que o cupom vale. Sem entrada aqui = sem vencimento.
-const VALIDADE: Record<string, number> = { [CUPOM_NATAL]: FIM_NATAL };
+// (O NATALSORA, de 20%, valeu até 25/12/2026 e foi retirado em 29/12.)
+const VALIDADE: Record<string, number> = {};
 
 // % de desconto de um código (0 se inválido/ausente).
 export function pctCupom(codigo?: string | null): number {

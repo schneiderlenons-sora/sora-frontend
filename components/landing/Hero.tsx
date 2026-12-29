@@ -9,7 +9,6 @@ import IPhoneFrame from './IPhoneFrame';
 import HeroPhoneWhatsApp from './HeroPhoneWhatsApp';
 import HeroPhoneSora from './HeroPhoneSora';
 import HeroBackground from './HeroBackground';
-import { EnfeiteNatal, GorroNatal } from './Natal';
 
 const BRAND = '#61ce70';
 
@@ -24,7 +23,6 @@ export default function Hero({ textos }: { textos?: Partial<Record<string, strin
 
       {/* Background cinematográfico — múltiplas camadas (ver HeroBackground.tsx) */}
       <HeroBackground />
-      <EnfeiteNatal />
 
       <div className="max-w-7xl mx-auto px-5 sm:px-8 grid lg:grid-cols-2 gap-10 lg:gap-8 items-center">
 
@@ -122,7 +120,6 @@ export function HeroPhones() {
           <IPhoneFrame>
             <HeroPhoneWhatsApp />
           </IPhoneFrame>
-          <GorroNatal />
         </div>
       </div>
 

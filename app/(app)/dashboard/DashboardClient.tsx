@@ -15,7 +15,6 @@ import { useApi } from '@/lib/useApi';
 import { useAuth } from '@/contexts/AuthContext';
 import KitUpsellBanner from '@/components/kit/KitUpsellBanner';
 import HeroVideoBg from '@/components/dashboard/HeroVideoBg';
-import GorroSaudacao from '@/components/dashboard/GorroSaudacao';
 import { ALTURA_ESPACADOR } from '@/lib/dashboard-hero';
 import NovaTransacaoModal from '@/components/dashboard/NovaTransacaoModal';
 import PermissaoGuard from '@/components/ui/PermissaoGuard';
@@ -376,7 +375,6 @@ export default function DashboardClient({ phoneInicial, initialData, layoutInici
             <h1 className="hero-video-title text-[28px] leading-tight font-bold tracking-tight truncate text-zinc-900 dark:text-white">
               {saudacaoCurta}
             </h1>
-            <GorroSaudacao texto={saudacaoCurta} />
           </div>
         </div>
 
@@ -430,7 +428,6 @@ export default function DashboardClient({ phoneInicial, initialData, layoutInici
                         md pra cima, onde não existe vídeo. */}
                     <p className="hidden md:block relative text-2xl sm:text-3xl font-bold leading-snug mb-2" style={{ color: BRAND }}>
                       {saudacao}
-                      <GorroSaudacao inicio />
                     </p>
                     <p className="text-muted-foreground text-sm leading-relaxed max-w-lg">
                       {temDados
