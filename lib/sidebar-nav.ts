@@ -177,6 +177,8 @@ export const GRUPOS: GrupoNav[] = [
         id: 'organizacao', titulo: 'Organização', tom: '#FBCFE8',
         itens: [
           { href: '/grow/casa',     label: 'Casa',            icone: 'Home',         gate: 'grow_casa',     badge: 'Premium' },
+          // Carros da família e manutenções (252, sugestão do Fábio).
+          { href: '/grow/veiculos', label: 'Veículos',        icone: 'Car',          gate: 'grow_veiculos', badge: 'Premium' },
           { href: '/grow/viagens',  label: 'Viagens',         icone: 'Plane',        gate: 'grow_colecoes', badge: 'Premium' },
           { href: '/grow/midia',    label: 'Filmes & Séries', icone: 'Clapperboard', gate: 'grow_colecoes', badge: 'Premium' },
           { href: '/grow/leituras', label: 'Leituras',        icone: 'BookOpen',     gate: 'grow_colecoes', badge: 'Premium' },

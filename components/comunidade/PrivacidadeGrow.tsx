@@ -6,7 +6,7 @@ import { api } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
 import SectionSkeleton from '@/components/ui/SectionSkeleton';
 import {
-  Lock, Users, Home, Plane, Clapperboard, BookOpen, ShieldCheck, Info,
+  Lock, Users, Home, Plane, Clapperboard, BookOpen, ShieldCheck, Info, Car,
 } from 'lucide-react';
 
 // =============================================================================
@@ -34,6 +34,7 @@ const PRIVADAS = [
 // Abas opcionais (liga/desliga por grupo). `key` casa com o backend.
 const OPCIONAIS = [
   { key: 'casa',     label: 'Casa',            desc: 'Compras, Despensa, Receitas e Manutenções',  icon: Home },
+  { key: 'veiculos', label: 'Veículos',        desc: 'Carros e manutenções (já vem compartilhado)', icon: Car },
   { key: 'viagens',  label: 'Viagens & Lazer', desc: 'Viagens e bucket list',                      icon: Plane },
   { key: 'midia',    label: 'Filmes & Séries', desc: 'Sua watchlist de filmes, séries e desenhos', icon: Clapperboard },
   { key: 'leituras', label: 'Leituras',        desc: 'Sua estante de livros',                      icon: BookOpen },
@@ -50,7 +51,7 @@ export default function PrivacidadeGrow() {
     () => api.grow.shareConfig.get(phone),
   );
   const loading = data === undefined;
-  const cfg = data?.config ?? { casa: false, viagens: false, midia: false, leituras: false };
+  const cfg = data?.config ?? { casa: false, viagens: false, midia: false, leituras: false, veiculos: true };
   const isAdmin = data?.isAdmin ?? true;
   const sozinho = (data?.totalMembros ?? 1) <= 1;
 

@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   Lock, ArrowLeft, Sparkles, Activity, Building2, FolderLock,
-  Gift, CalendarDays, TrendingUp, Home, GraduationCap, Plane, Scale,
+  Gift, CalendarDays, TrendingUp, Home, GraduationCap, Plane, Scale, Car,
 } from 'lucide-react';
 import { planoMinimo, PLANO_LABEL, type Feature } from '@/lib/plans';
 import { useAuth } from '@/contexts/AuthContext';
@@ -41,6 +41,7 @@ const CHAMADA: Partial<Record<Feature, string>> = {
   grow_casa: 'A casa organizada, sem outro app',
   grow_estudos: 'Estudos no ritmo certo',
   grow_colecoes: 'O que você quer viver, guardado',
+  grow_veiculos: 'Cada troca de óleo no lugar, e a próxima no radar',
   whatsapp_sora: 'Mande um áudio e pronto, está lançado',
   vale_a_pena: 'Saiba se a compra cabe antes de comprar',
 };
@@ -96,6 +97,11 @@ const COPY: Partial<Record<Feature, { titulo: string; texto: string; icone: Reac
     titulo: 'Vale a pena?',
     texto: 'O Oráculo cruza sua renda, seus gastos, o cartão e as metas e diz se a compra cabe, e como fazer caber.',
     icone: <Scale size={26} />,
+  },
+  grow_veiculos: {
+    titulo: 'Veículos',
+    texto: 'Os carros da família com cada manutenção: quanto custou, onde foi, em qual KM e quando é a próxima troca.',
+    icone: <Car size={26} />,
   },
   grow_colecoes: {
     titulo: 'Coleções',

@@ -39,6 +39,7 @@ export type Feature =
   | 'grow_estudos'           // Premium+: aba Estudos do Grow
   | 'grow_casa'              // Premium+: aba Casa inteira (compras, despensa, receitas, manutenções)
   | 'grow_colecoes'          // Premium+: Coleções (Viagens, Filmes & Séries, Leituras)
+  | 'grow_veiculos'          // Premium+: Veículos (carros da família e manutenções, 252)
   | 'grow_despensa'          // Premium+: Casa avançada (despensa, receitas, manutenções)
   | 'sora_grow_trial'        // (legado) Básico: trial — descontinuado, todos já têm Grow
   | 'compartilhamento'       // Premium+: grupos casal/família
@@ -89,6 +90,7 @@ const FEATURES: Record<Feature, ReadonlyArray<Plano>> = {
   grow_estudos:       ['premium', 'platinum'],
   grow_casa:          ['premium', 'platinum'],
   grow_colecoes:      ['premium', 'platinum'],
+  grow_veiculos:      ['premium', 'platinum'],
   grow_despensa:      ['premium', 'platinum'],
   sora_grow_trial:    [], // descontinuado
   compartilhamento:   ['premium', 'platinum'],   // painel do casal

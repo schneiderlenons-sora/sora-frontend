@@ -1197,9 +1197,22 @@ export const api = {
     // ── Compartilhamento por aba (Casa + Coleções), por grupo ──
     shareConfig: {
       get: (phone: string) =>
-        req<{ config: { casa: boolean; viagens: boolean; midia: boolean; leituras: boolean }; totalMembros: number; isAdmin: boolean }>(`/api/grow/share-config/${phone}`),
-      set: (phone: string, aba: 'casa' | 'viagens' | 'midia' | 'leituras', valor: boolean) =>
-        req<{ ok: boolean; config: { casa: boolean; viagens: boolean; midia: boolean; leituras: boolean } }>('/api/grow/share-config', { method: 'POST', body: JSON.stringify({ phone, aba, valor }) }),
+        req<{ config: { casa: boolean; viagens: boolean; midia: boolean; leituras: boolean; veiculos?: boolean }; totalMembros: number; isAdmin: boolean }>(`/api/grow/share-config/${phone}`),
+      set: (phone: string, aba: 'casa' | 'viagens' | 'midia' | 'leituras' | 'veiculos', valor: boolean) =>
+        req<{ ok: boolean; config: { casa: boolean; viagens: boolean; midia: boolean; leituras: boolean; veiculos?: boolean } }>('/api/grow/share-config', { method: 'POST', body: JSON.stringify({ phone, aba, valor }) }),
+    },
+
+    // ── Veículos (migration 252, sugestão do Fábio) ──
+    veiculos: {
+      listar:  (phone: string) => req<import('./veiculos').RespostaVeiculos>(`/api/grow/veiculos/${phone}`),
+      criar:   (body: Record<string, unknown>) => req<import('./veiculos').Veiculo>('/api/grow/veiculos', { method: 'POST', body: JSON.stringify(body) }),
+      editar:  (id: string, body: Record<string, unknown>) => req<import('./veiculos').Veiculo>(`/api/grow/veiculos/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+      deletar: (id: string) => req<{ ok: boolean }>(`/api/grow/veiculos/${id}`, { method: 'DELETE' }),
+      servicos: {
+        criar:   (veiculoId: string, body: Record<string, unknown>) => req<import('./veiculos').Servico>(`/api/grow/veiculos/${veiculoId}/servicos`, { method: 'POST', body: JSON.stringify(body) }),
+        editar:  (id: string, body: Record<string, unknown>) => req<import('./veiculos').Servico>(`/api/grow/veiculos/servicos/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+        deletar: (id: string) => req<{ ok: boolean }>(`/api/grow/veiculos/servicos/${id}`, { method: 'DELETE' }),
+      },
     },
 
     // ── Coleções (Viagens, Bucket list, Mídia, Leituras) ──

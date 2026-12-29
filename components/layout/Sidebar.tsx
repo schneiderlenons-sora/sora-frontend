@@ -9,7 +9,7 @@ import {
   Heart, ListChecks, Home as HomeIcon, Activity, GraduationCap, Sparkles, Zap,
   MessageCircle, HelpCircle, CalendarDays, ChevronDown, Lock,
   Beaker, ArrowLeft, Wallet, Check, Gift,
-  Plane, Clapperboard, BookOpen, Bug, Shield, Building2,
+  Plane, Clapperboard, BookOpen, Bug, Shield, Building2, Car,
   Percent, CalendarRange, FolderLock, CalendarClock,
   Palette, Lightbulb, Share2, Megaphone, Bot, LayoutGrid, MessagesSquare, Scale,
   // Painel Negócios (resolvidos por nome a partir de lib/negocios-nav)
@@ -118,7 +118,7 @@ type IconeLucide = React.ComponentType<{ size?: number; className?: string }>;
 const ICONES_APP: Record<string, IconeLucide> = {
   LayoutDashboard, Briefcase, ArrowLeftRight, Landmark, CreditCard, Building2,
   Receipt, Flag, Target, BarChart2, Tag, TrendingUp, Percent, ListChecks,
-  CalendarDays, GraduationCap, Activity, Heart, Home: HomeIcon, Plane,
+  CalendarDays, GraduationCap, Activity, Heart, Home: HomeIcon, Plane, Car,
   Clapperboard, BookOpen, Users, Zap, Bug, Palette, Gift, Lightbulb, Share2,
   Megaphone, Shield, CalendarClock, Sparkles, MessageCircle, Bot, LayoutGrid, Trophy, MessagesSquare, Scale,
 };

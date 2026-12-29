@@ -12,7 +12,7 @@ import {
   MapPin, ChevronLeft, ChevronRight, List, CalendarRange, CalendarX,
   User, Briefcase, Heart, Activity, Wallet, GraduationCap, Tag, ArrowUpRight,
   Home as HomeIcon, Stethoscope, Receipt, CreditCard, Wrench, Sun,
-  ArrowLeftRight, TrendingUp, TrendingDown, ListChecks, Filter, Cake, Paperclip,
+  ArrowLeftRight, TrendingUp, TrendingDown, ListChecks, Filter, Cake, Paperclip, Car,
 } from 'lucide-react';
 import { useDinheiro, useSimboloMoeda } from '@/lib/moeda-base';
 import { useSWRConfig } from 'swr';
@@ -71,7 +71,7 @@ const CATEGORIAS: Record<CatKey, { label: string; cor: string; icon: any }> = {
 };
 
 // ─── Famílias de origem (pro filtro + legenda do agregador) ─────────
-type FamKey = 'compromisso' | 'aniversario' | 'tarefa' | 'saude' | 'financas' | 'casa' | 'transacao';
+type FamKey = 'compromisso' | 'aniversario' | 'tarefa' | 'saude' | 'financas' | 'casa' | 'veiculo' | 'transacao';
 const FAMILIAS: Record<FamKey, { label: string; cor: string; icon: any }> = {
   compromisso: { label: 'Compromissos', cor: 'hsl(var(--primary))', icon: CalendarDays },
   aniversario: { label: 'Aniversários', cor: '#db2777', icon: Cake },
@@ -79,6 +79,7 @@ const FAMILIAS: Record<FamKey, { label: string; cor: string; icon: any }> = {
   saude:       { label: 'Saúde',        cor: '#0d9488', icon: Stethoscope },
   financas:    { label: 'Finanças',     cor: '#16a34a', icon: Wallet },
   casa:        { label: 'Casa',         cor: '#d97706', icon: HomeIcon },
+  veiculo:     { label: 'Veículos',     cor: '#0891b2', icon: Car },
   transacao:   { label: 'Movimentações', cor: '#0ea5e9', icon: ArrowLeftRight },
 };
 // "Só compromissos" deixa à vista os compromissos E os aniversários: os dois
@@ -90,13 +91,14 @@ function familiaDe(source: string): FamKey {
   if (source === 'tarefa') return 'tarefa';
   if (source === 'consulta') return 'saude';
   if (source === 'manutencao') return 'casa';
+  if (source === 'veiculo') return 'veiculo';
   if (source === 'transacao') return 'transacao';
   return 'financas';
 }
 // Ícone por source (mostrado na coluna de hora quando não há horário)
 const ICONE_SOURCE: Record<string, any> = {
   compromisso: CalendarDays, aniversario: Cake, consulta: Stethoscope, recorrencia: Receipt,
-  divida: Receipt, fatura: CreditCard, fechamento: CreditCard, manutencao: Wrench,
+  divida: Receipt, fatura: CreditCard, fechamento: CreditCard, manutencao: Wrench, veiculo: Car,
   tarefa: ListChecks,       // tarefa do Grow com prazo (sempre privada)
   conta_negocio: Briefcase, // contas a pagar da empresa (aba Negócios)
   folha: User,              // salário de funcionário no dia do pagamento
