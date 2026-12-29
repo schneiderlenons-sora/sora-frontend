@@ -434,4 +434,4 @@ Relato: (1) evolução do patrimônio mostrava a data do cadastro, não a da com
 - ⚠️ Sem a 251 (ou investimento antigo) o débito inicial é achado pelo texto exato "Aporte: <nome>" + Gasto de Investimentos nascido de −1 a +10 min do cadastro, só com UM casamento (medido: 7 de 311 manuais, 0 ambíguos). Renomeado = não acha.
 - Conta conectada: o lançamento sai, o saldo não mexe (vem do banco). Excluir NÃO é fechar aplicação: isso é Resgatar.
 - **Card da Carteira** ganhou Aportar/Resgatar (só investimento manual, um item; Resgatar some se zerado/vazio). Antes só existiam na aba Aportes.
-- Regra pura `services/excluirInvestimento.js`, `npm run eval:excluir-investimento` (17). Produção 29/12 sem a 251: API 21/21 + tela 390px.
+- Regra pura `services/excluirInvestimento.js`, `npm run eval:excluir-investimento` (17). Produção 29/12: sem a 251 API 21/21 + tela 390px; 251 rodada e testada no mesmo dia (21/21).
