@@ -427,3 +427,11 @@ Relato: (1) evolução do patrimônio mostrava a data do cadastro, não a da com
 - `GET /api/investimentos/:phone/aportes` tinha `.limit(50)`: quem passava de 50 (o Cesar tinha 103) não via nem editava os antigos, e os totais da aba (mês, ano, aporte médio) somavam só os 50 mais recentes.
 - Agora a rota lê TODOS, em lotes de 1000 (`range`, desempate por `id`), e a aba Aportes pagina de 20 em 20 ("Mais recentes" / "Mais antigas").
 - Testado em produção na conta de testes com 55 aportes temporários (apagados depois): rota devolveu 55, a aba mostrou 3 páginas, a última com o mais antigo e o lápis de editar.
+
+## Excluir devolvendo à conta + Aportar/Resgatar no card (Antonio, 29/12/2026) — migration 251
+- **Relato:** cadastrou com o valor errado, não achou resgate parcial, excluiu e "o valor sumiu" (o débito "Aporte: nome" ficava na conta).
+- **Excluir** abre `ExcluirInvestimentoModal`. `GET /investimentos/:id/exclusao` diz o que muda em cada conta; `DELETE /:id?devolver=1` apaga os lançamentos do valor inicial (`investimentos.conta_tx_id`, 251) e de cada aporte/resgate (`aportes.conta_tx_id`, 248), estorna o saldo e apaga essas linhas de aporte. "Só excluir" = comportamento antigo.
+- ⚠️ Sem a 251 (ou investimento antigo) o débito inicial é achado pelo texto exato "Aporte: <nome>" + Gasto de Investimentos nascido de −1 a +10 min do cadastro, só com UM casamento (medido: 7 de 311 manuais, 0 ambíguos). Renomeado = não acha.
+- Conta conectada: o lançamento sai, o saldo não mexe (vem do banco). Excluir NÃO é fechar aplicação: isso é Resgatar.
+- **Card da Carteira** ganhou Aportar/Resgatar (só investimento manual, um item; Resgatar some se zerado/vazio). Antes só existiam na aba Aportes.
+- Regra pura `services/excluirInvestimento.js`, `npm run eval:excluir-investimento` (17). Produção 29/12 sem a 251: API 21/21 + tela 390px.
