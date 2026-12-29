@@ -91,6 +91,18 @@ export function useEhAppIos(): boolean {
  *
  * Use junto: `ehIos && !iosVende` = app antigo, nada se vende.
  */
+/**
+ * Qual loja vende DENTRO deste app: 'apple' (iPhone que vende), 'play' (app
+ * Android) ou null (site, ou iPhone antigo sem compra).
+ */
+export function useLojaDoApp(): 'apple' | 'play' | null {
+  const ehIos = useEhAppIos();
+  const iosVende = useIosVende();
+  const android = useEhAppNativo();
+  if (ehIos) return iosVende ? 'apple' : null;
+  return android ? 'play' : null;
+}
+
 export function useIosVende(): boolean {
   const doServidor = useContext(AppIosVendeContexto);
   const [vende, setVende] = useState(false);

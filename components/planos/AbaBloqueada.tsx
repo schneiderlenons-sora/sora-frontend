@@ -9,7 +9,8 @@ import {
 import { planoMinimo, PLANO_LABEL, type Feature } from '@/lib/plans';
 import { useAuth } from '@/contexts/AuthContext';
 import PaywallPlanos from './paywall/PaywallPlanos';
-import { useEhAppIos, useIosVende } from '@/lib/useOrigem';
+import { ORDEM_PLAY, type PlanoPlay } from '@/lib/play-billing';
+import { useEhAppIos, useIosVende, useLojaDoApp } from '@/lib/useOrigem';
 
 /**
  * O convite que aparece quando a pessoa abre uma aba que o plano dela não tem.
@@ -120,13 +121,32 @@ const COPY: Partial<Record<Feature, { titulo: string; texto: string; icone: Reac
  * Exportada porque Investimentos e Open Finance têm tela de bloqueio própria
  * (não passam pelo GrowGate) e precisam da MESMA regra pra trocar pelo paywall.
  */
-export function vePaywallCompleto(plano: string | null | undefined, vitalicio?: boolean | null) {
-  return !vitalicio && (plano === 'gratis' || plano === 'inativo');
+export function vePaywallCompleto(
+  plano: string | null | undefined,
+  vitalicio?: boolean | null,
+  daLoja?: { loja: 'apple' | 'play' | null; fonte?: string | null },
+) {
+  if (vitalicio) return false;
+  if (plano === 'gratis' || plano === 'inativo') return true;
+  // Quem assina pela loja DESTE app (Básico/Premium) também vê o paywall: a
+  // própria loja troca o plano — na Apple os 6 estão no MESMO grupo, na Play o
+  // `usePlayCompra` manda `replacementMode` — sem criar 2ª assinatura. O
+  // paywall já só oferece os planos acima do atual. Stripe, Kit e vitalício
+  // seguem no cartão simples (relato do dono no TestFlight, 29/12/2026).
+  return !!daLoja?.loja && daLoja.fonte === daLoja.loja && (plano === 'basico' || plano === 'premium');
+}
+
+/** `vePaywallCompleto` já com a loja do app e a fonte do plano do perfil. */
+export function useVePaywallCompleto(): boolean {
+  const { plano, isVitalicio, perfil } = useAuth();
+  const loja = useLojaDoApp();
+  return vePaywallCompleto(plano, isVitalicio, { loja, fonte: perfil?.plano_fonte });
 }
 
 export default function AbaBloqueada({ feature }: { feature: Feature }) {
   const router = useRouter();
-  const { plano, isVitalicio } = useAuth();
+  const { plano } = useAuth();
+  const vePaywall = useVePaywallCompleto();
   const info = COPY[feature];
   const minimo = planoMinimo(feature);
   const nomePlano = PLANO_LABEL[minimo];
@@ -138,7 +158,10 @@ export default function AbaBloqueada({ feature }: { feature: Feature }) {
   const iosVende = useIosVende();
   const semVenda = ehIos && !iosVende;
 
-  if (!semVenda && vePaywallCompleto(plano, isVitalicio)) {
+  // Plano atual já cobre o mínimo (aba presa por outra regra): o paywall não
+  // teria plano acima pra oferecer — fica no cartão simples.
+  const acimaDoAtual = !(plano in ORDEM_PLAY) || ORDEM_PLAY[plano as PlanoPlay] < (ORDEM_PLAY[minimo as PlanoPlay] ?? 99);
+  if (!semVenda && vePaywall && acimaDoAtual) {
     return (
       <div className="py-2 sm:py-4">
         <PaywallPlanos

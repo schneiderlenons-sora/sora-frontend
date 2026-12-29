@@ -35,6 +35,8 @@ interface Perfil {
   plano:            Plano;
   plano_intervalo?: 'mensal' | 'anual' | null;
   plano_valido_ate?: string | null;
+  /** De onde veio o plano pago: 'apple', 'play' ou null (Stripe/manual). */
+  plano_fonte?:     string | null;
   stripe_customer_id?: string | null;
   stripe_subscription_id?: string | null;
   vitalicio?:       boolean | null;

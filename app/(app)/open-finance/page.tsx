@@ -11,7 +11,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
-import AbaBloqueada, { vePaywallCompleto } from '@/components/planos/AbaBloqueada';
+import AbaBloqueada, { useVePaywallCompleto } from '@/components/planos/AbaBloqueada';
 import { podeVerOpenFinance, naAllowlistOpenFinance } from '@/lib/open-finance-access';
 import { limiteConexoesOf, limiteDe, PLANO_LABEL } from '@/lib/plans';
 import { isAdminEmail } from '@/lib/admin';
@@ -160,6 +160,7 @@ function quando(iso: string) {
 
 export default function OpenFinancePage() {
   const { perfil, phone, plano, loading: carregandoPerfil } = useAuth();
+  const vePaywall = useVePaywallCompleto();
   const moedaBase = useMoedaBase();
   // ⚠️ App de iPhone: nada se vende (lib/app-ios.ts) — sem contratar conexão,
   // sem portal do Stripe, sem "Ver planos". O resto da aba é igual.
@@ -499,7 +500,7 @@ export default function OpenFinancePage() {
   // aviso não pode sumir atrás de uma tela de venda.
   // No app de iPhone, QUALQUER conta sem acesso cai aqui: o painel de "sem
   // acesso" abaixo explica os planos e oferece a conexão avulsa — é venda.
-  if (!indefinido && !liberado && !cobertura && (ehIos || vePaywallCompleto(plano, perfil?.vitalicio))) {
+  if (!indefinido && !liberado && !cobertura && (ehIos || vePaywall)) {
     return <AbaBloqueada feature="open_finance" />;
   }
 
