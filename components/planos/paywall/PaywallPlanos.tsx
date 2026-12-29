@@ -110,22 +110,30 @@ export default function PaywallPlanos({ feature, chamada, texto }: { feature: Fe
   const { status, disponivel, precos, erroPreco, motivoIndisponivel, comprando, aviso } = compra;
   const celular = useCelular();
 
-  // Planos oferecidos: os que destravam a aba, e — pra quem já assina pela
-  // Play — só os acima do atual (trocar pra baixo não destrava nada aqui).
-  const planos = useMemo(() => {
-    const min = ORDEM_PLAY[(planoMinimo(feature) as PlanoPlay)] ?? 1;
-    const atual = nativo && status?.ativa && status.plano ? ORDEM_PLAY[status.plano] : 0;
-    return PLANOS_DISPLAY
-      .filter((p) => p.id in ORDEM_PLAY)
-      .filter((p) => ORDEM_PLAY[p.id as PlanoPlay] >= min && ORDEM_PLAY[p.id as PlanoPlay] > atual)
-      .map((p) => ({ ...p, id: p.id as PlanoPlay }));
-  }, [feature, nativo, status?.ativa, status?.plano]);
+  // Assinatura atual NA LOJA deste app (Apple/Play), com o ciclo.
+  const atualLoja = nativo && status?.ativa && status.plano
+    ? { plano: status.plano as PlanoPlay, intervalo: (status.intervalo ?? null) as IntervaloPlay | null }
+    : null;
+  const minimo = ORDEM_PLAY[(planoMinimo(feature) as PlanoPlay)] ?? 1;
 
-  const padrao = planos.find((p) => p.id === 'premium')?.id ?? planos[0]?.id ?? 'premium';
+  // Planos oferecidos. Sem assinatura: só os que destravam a aba tocada.
+  // ⚠️ Quem JÁ assina pela loja vê TODOS, com o atual marcado (pedido do dono,
+  // 29/12/2026): pode querer o mesmo plano no outro ciclo (Básico mensal →
+  // Básico anual), e a loja faz a troca — sem 2ª assinatura.
+  const assinaNaLoja = !!atualLoja;
+  const planos = useMemo(() => PLANOS_DISPLAY
+    .filter((p) => p.id in ORDEM_PLAY)
+    .filter((p) => assinaNaLoja || ORDEM_PLAY[p.id as PlanoPlay] >= minimo)
+    .map((p) => ({ ...p, id: p.id as PlanoPlay })), [minimo, assinaNaLoja]);
+
+  // Começa num plano que DESTRAVA a aba (o Premium, se destravar).
+  const destravam = planos.filter((p) => ORDEM_PLAY[p.id] >= minimo);
+  const padrao = destravam.find((p) => p.id === 'premium')?.id ?? destravam[0]?.id ?? planos[0]?.id ?? 'premium';
   const [escolhido, setEscolhido] = useState<PlanoPlay | null>(null);
   const plano = escolhido && planos.some((p) => p.id === escolhido) ? escolhido : padrao;
   const [ciclo, setCiclo] = useState<IntervaloPlay>('mensal');
   const [erroWeb, setErroWeb] = useState('');
+  const [trocaAgendada, setTrocaAgendada] = useState(false);
   const [indoWeb, setIndoWeb] = useState(false);
 
   const display = planos.find((p) => p.id === plano);
@@ -187,6 +195,14 @@ export default function PaywallPlanos({ feature, chamada, texto }: { feature: Fe
     return () => { html.style.overflow = antes; };
   }, [celular]);
   const ocupado = !!comprando || indoWeb;
+  // A combinação escolhida é a que a pessoa já assina: não há o que comprar.
+  const ehAtual = (p: PlanoPlay, c: IntervaloPlay) => !!atualLoja && atualLoja.plano === p && atualLoja.intervalo === c;
+  const ehOAtual = ehAtual(plano, ciclo);
+  function escolherPlano(p: PlanoPlay) {
+    setEscolhido(p);
+    // Tocou no plano que já tem: já abre no OUTRO ciclo, que é o que ele pode comprar.
+    if (ehAtual(p, ciclo)) setCiclo(ciclo === 'mensal' ? 'anual' : 'mensal');
+  }
 
   function sair() {
     if (typeof window !== 'undefined' && window.history.length > 1) router.back();
@@ -194,9 +210,15 @@ export default function PaywallPlanos({ feature, chamada, texto }: { feature: Fe
   }
 
   async function assinar() {
-    if (ocupado || !display) return;
+    if (ocupado || !display || ehOAtual) return;
     if (nativo) {
-      await compra.assinar(plano, ciclo);
+      // Na Apple, subir vale na hora; descer ou trocar só o ciclo vale na
+      // próxima renovação — a mensagem tem de dizer qual dos dois aconteceu.
+      // (A Play já devolve o texto certo pra troca adiada.)
+      const adiada = loja === 'apple' && !!atualLoja && ORDEM_PLAY[plano] <= ORDEM_PLAY[atualLoja.plano];
+      setTrocaAgendada(false);
+      const ok = await compra.assinar(plano, ciclo);
+      if (ok && adiada) setTrocaAgendada(true);
       return; // liberou → o plano muda no AuthContext e a aba abre sozinha
     }
     setErroWeb('');
@@ -224,7 +246,12 @@ export default function PaywallPlanos({ feature, chamada, texto }: { feature: Fe
 
   const rotuloCta = ocupado
     ? (nativo ? 'Abrindo o pagamento…' : 'Indo para o pagamento…')
+    : ehOAtual ? 'Este já é o seu plano'
+    : atualLoja ? `Mudar para o ${display.nome} ${ciclo}`
     : `Assinar o ${display.nome}${ciclo === 'anual' ? ' anual' : ''}`;
+  const textoAviso = aviso?.tipo === 'ok' && trocaAgendada
+    ? 'Troca agendada! O novo plano começa na próxima renovação. Até lá você continua no atual.'
+    : aviso?.texto;
 
   const tela = (
     <section
@@ -293,11 +320,16 @@ export default function PaywallPlanos({ feature, chamada, texto }: { feature: Fe
                     style={{ left: 4, width: `calc((100% - 8px) / ${planos.length})`, transform: `translateX(${idx * 100}%)`, background: cor.base }} />
                   {planos.map((p) => {
                     const ativo = p.id === plano;
+                    const seu = atualLoja?.plano === p.id;
                     return (
-                      <button key={p.id} type="button" role="radio" aria-checked={ativo} onClick={() => setEscolhido(p.id)}
+                      <button key={p.id} type="button" role="radio" aria-checked={ativo} onClick={() => escolherPlano(p.id)}
+                        aria-label={seu ? `${p.nome}, seu plano atual` : undefined}
                         className="relative z-10 h-11 rounded-full text-[15px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
                         style={{ color: ativo ? COR[p.id].texto : 'rgba(233,255,242,.72)' }}>
-                        {p.nome}
+                        <span className="inline-flex items-center justify-center gap-1">
+                          {seu && <Check size={14} strokeWidth={3} aria-hidden />}
+                          {p.nome}
+                        </span>
                       </button>
                     );
                   })}
@@ -348,6 +380,11 @@ export default function PaywallPlanos({ feature, chamada, texto }: { feature: Fe
                         <span className="block font-semibold text-white">{oferta.anualMes}</span>por mês
                       </span>
                     )}
+                    {ehAtual(plano, c) && (
+                      <span className="absolute -top-2.5 left-4 inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-[11px] font-bold text-[#06200F]">
+                        <Check size={11} strokeWidth={3} aria-hidden /> Seu plano atual
+                      </span>
+                    )}
                     {c === 'anual' && oferta.economia ? (
                       <span className="absolute -top-2.5 right-4 rounded-full px-2.5 py-0.5 text-[11px] font-bold"
                         style={{ background: cor.base, color: cor.texto }}>
@@ -371,7 +408,7 @@ export default function PaywallPlanos({ feature, chamada, texto }: { feature: Fe
                 Atualize o app para assinar
               </a>
             ) : (
-              <button type="button" onClick={assinar} disabled={ocupado || carregandoPreco || semPrecoApple}
+              <button type="button" onClick={assinar} disabled={ocupado || carregandoPreco || semPrecoApple || ehOAtual}
                 className="mt-5 flex h-14 w-full items-center justify-center gap-2 rounded-2xl text-base font-bold shadow-[0_14px_30px_-12px_rgba(97,206,112,.55)] transition active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 motion-reduce:transition-none"
                 style={{ background: `linear-gradient(135deg, ${cor.base}, ${cor.escura})`, color: cor.texto }}>
                 {ocupado && <Loader2 size={18} className="animate-spin" aria-hidden />}
@@ -390,7 +427,7 @@ export default function PaywallPlanos({ feature, chamada, texto }: { feature: Fe
                   ? <CheckCircle2 size={18} className="mt-0.5 flex-shrink-0 text-[#61CE70]" aria-hidden />
                   : <AlertCircle size={18} className="mt-0.5 flex-shrink-0 text-[#F5B544]" aria-hidden />}
                 <div className="flex-1">
-                  <p>{aviso?.texto ?? erroWeb}</p>
+                  <p>{textoAviso ?? erroWeb}</p>
                   {aviso?.tipo === 'pendente' && (
                     <button type="button" onClick={() => compra.confirmarPendente()} className="mt-1.5 inline-flex min-h-11 items-center gap-1.5 font-semibold underline">
                       <RefreshCw size={14} aria-hidden /> Confirmar compra

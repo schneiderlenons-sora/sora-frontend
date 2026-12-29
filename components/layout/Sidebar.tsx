@@ -666,7 +666,9 @@ export default function Sidebar({ mobileOpen = false, onMobileClose }: { mobileO
     //
     // `growLocked` continua indo pro /grow/upgrade: ali não é uma aba, é o
     // Grow inteiro, e essa página existe só pra isso.
-    const destino    = growLocked ? '/grow/upgrade' : href;
+    // Negócios trancado: o cartão dos planos no painel PRINCIPAL, não o
+    // /negocios (painel irmão — trocaria o menu e prenderia a pessoa lá).
+    const destino    = growLocked ? '/grow/upgrade' : locked && gate === 'negocios' ? '/conhecer-negocios' : href;
     // Item com query (`?aba=`) nunca marca ativo: o pathname é o mesmo da aba
     // inteira e ele acenderia junto com ela.
     const ativo      = !locked && !externa && isActive(href);
@@ -853,7 +855,7 @@ export default function Sidebar({ mobileOpen = false, onMobileClose }: { mobileO
               <PainelOpcao ativo={!ehLabs && !ehNegocios} titulo="Sora" sub="Finanças, Grow e agenda"
                 onClick={() => irPara('/dashboard')} logo />
               <PainelOpcao ativo={ehNegocios} titulo="Sora Negócios" sub="Caixa, vendas e equipe"
-                onClick={() => irPara('/negocios')} icon={Store} />
+                onClick={() => irPara(temNegocios ? '/negocios' : '/conhecer-negocios')} icon={Store} />
               <PainelOpcao ativo={ehLabs} titulo="Sora Labs" sub="Cursos e conteúdos"
                 onClick={() => irPara('/labs')} icon={Beaker} />
             </div>

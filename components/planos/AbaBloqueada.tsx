@@ -39,6 +39,7 @@ const CHAMADA: Partial<Record<Feature, string>> = {
   grow_agenda: 'Nenhuma conta vence de surpresa',
   agentes: 'Agentes cuidando do seu dinheiro',
   investimentos: 'Seu patrimônio crescendo à vista',
+  negocios: 'Sua empresa organizada como a sua casa',
   grow_casa: 'A casa organizada, sem outro app',
   grow_estudos: 'Estudos no ritmo certo',
   grow_colecoes: 'O que você quer viver, guardado',
@@ -78,6 +79,11 @@ const COPY: Partial<Record<Feature, { titulo: string; texto: string; icone: Reac
     titulo: 'Agentes',
     texto: 'O Watson acha lançamento duplicado, o Oráculo diz se a compra cabe no seu bolso.',
     icone: <Sparkles size={26} />,
+  },
+  negocios: {
+    titulo: 'Sora Negócios',
+    texto: 'O caixa, as vendas, as contas e a equipe da sua empresa, com DRE e fluxo de caixa prontos, separados das suas finanças pessoais.',
+    icone: <Building2 size={26} />,
   },
   investimentos: {
     titulo: 'Investimentos',

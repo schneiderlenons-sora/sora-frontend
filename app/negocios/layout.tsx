@@ -1,5 +1,6 @@
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import { EmpresaProvider } from '@/components/negocios/EmpresaContext';
+import SemNegociosRedireciona from '@/components/negocios/SemNegociosRedireciona';
 
 // =============================================================================
 // Shell do painel Sora Negócios.
@@ -36,6 +37,7 @@ export default function NegociosLayout({ children }: { children: React.ReactNode
     // `EmpresaProvider` depende de `useAuth()`, que vem do root layout
     // (components/providers.tsx), então subir um nível é seguro.
     <EmpresaProvider>
+      <SemNegociosRedireciona />
       <DashboardLayout>
         {/* CONTAINER PADRÃO DO PAINEL — largura e respiro iguais em TODA tela.
             Fica aqui, e não em cada página, porque quando cada uma declarava o
