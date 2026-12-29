@@ -765,3 +765,11 @@ Pedido: ao registrar um curso ou concurso, cadastrar módulos e aulas com a dura
 - Dinheiro na moeda base do grupo (`formatadores(moeda)` em `lib/wrapped/build.ts`). O aviso "Instalar Sora" não abre no Wrapped.
 - `/wrapped-demo` (dados de `lib/wrapped/mock.ts`) só fora da produção. ⚠️ Nesta máquina o `next dev` cai sem memória: testar em produção com a conta comercial.
 - O Wrapped do Negócios (`app/negocios/wrapped`) tem código próprio e NÃO foi redesenhado.
+
+## Veículos (29/12/2026, sugestão do Fábio) — migration 252
+- **Aba `/grow/veiculos`** (Premium+, `grow_veiculos`, menu Organização). Veículo: tipo, apelido, marca, modelo, ano, placa, cor, KM. Manutenção: tipo (óleo, pneus, revisão, preventiva, corretiva, peças, lavagem, outro), data (nunca futura), KM, valor, onde, peças, observação e **próxima** por KM e/ou data.
+- **Regra no backend** `services/veiculos.js` (`npm run eval:veiculos`, 29): KM de hoje = maior entre o do carro e o dos serviços; por tipo vale só a manutenção MAIS RECENTE ("outro" agrupa pela descrição); status vencida / perto (≤1.000 km ou ≤30 dias) / ok. A tela só desenha.
+- **Família:** `grupos.grow_compartilha_veiculos`, padrão LIGADO (decisão do dono). Sempre no grupo ativo; privado = só os seus. Toggle em Gestão compartilhada.
+- **Finanças:** o gasto é criado pelo PAINEL na rota de Transações (`🔧 Manutenção do veículo`, data do serviço, conta ou cartão; contas conectadas e de outra moeda ficam fora) e só o id vai em `veiculo_servicos.transacao_id`. Editar valor/data acompanha o gasto; excluir pergunta se apaga o gasto; excluir o veículo mantém os gastos.
+- **Agenda:** próxima com data vira evento `veiculo` (fonte 6A do `agendaFeed`, família "Veículos"). A por KM fica só na aba. Sem lembrete no WhatsApp nem comando de zap (2ª fase, se o dono quiser).
+- ⚠️ App do iPhone mostra a aba (abre o site): incluir "Veículos" na descrição e nas notas da próxima versão enviada à Apple.
