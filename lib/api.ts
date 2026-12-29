@@ -960,8 +960,14 @@ export const api = {
       req('/api/investimentos', { method: 'POST', body: JSON.stringify(body) }),
     editar: (id: string, body: any) =>
       req(`/api/investimentos/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
-    deletar: (id: string) =>
-      req(`/api/investimentos/${id}`, { method: 'DELETE' }),
+    /** `devolver`: desfaz também os lançamentos que ele fez nas contas (Antonio, 29/12/2026). */
+    deletar: (id: string, opts?: { devolver?: boolean }) =>
+      req<{ ok: boolean; devolvido?: { conta: string; delta: number; saldo_voltou: boolean }[]; avisos?: string[] }>(
+        `/api/investimentos/${id}${opts?.devolver ? '?devolver=1' : ''}`, { method: 'DELETE' }),
+    /** O que "excluir e desfazer" muda em cada conta, pra perguntar antes. */
+    exclusao: (id: string) =>
+      req<{ lancamentos: number; contas: { conta: string; delta: number; banco: boolean; existe: boolean }[] }>(
+        `/api/investimentos/${id}/exclusao`),
     buscarTicker: (q: string) =>
       req<any[]>(`/api/investimentos/buscar-ticker?q=${encodeURIComponent(q)}`),
     buscarCripto: (q: string) =>

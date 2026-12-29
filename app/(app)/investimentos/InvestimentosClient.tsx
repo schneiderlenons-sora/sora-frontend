@@ -11,6 +11,7 @@ import NovoInvestimentoModal from '@/components/investimentos/NovoInvestimentoMo
 import AtualizarValorModal from '@/components/investimentos/AtualizarValorModal';
 import MovimentoModal from '@/components/investimentos/MovimentoModal';
 import AlterarMovimentoModal, { type MovimentoManual } from '@/components/investimentos/AlterarMovimentoModal';
+import ExcluirInvestimentoModal from '@/components/investimentos/ExcluirInvestimentoModal';
 import PatrimonioTotal from '@/components/investimentos/PatrimonioTotal';
 import { baixarInvestimentos } from '@/lib/baixar-arquivo';
 import { fmtDataBR } from '@/lib/data-br';
@@ -143,6 +144,8 @@ export default function InvestimentosClient({ phoneInicial, initialData }: { pho
   // Alterar/excluir um aporte ou resgate lançado à mão (Cesar, dez/2026).
   const [alterando,    setAlterando]    = useState<MovimentoManual | null>(null);
   const [feedback,     setFeedback]     = useState('');
+  // Excluir pergunta se o dinheiro volta à conta (Antonio, 29/12/2026).
+  const [excluindo,    setExcluindo]    = useState<{ id: string; nome: string; podeResgatar: boolean } | null>(null);
 
   // Dados via SWR — revisita instantânea (só busca com acesso ao recurso).
   const ativo = phone && temAcesso;
@@ -247,9 +250,13 @@ export default function InvestimentosClient({ phoneInicial, initialData }: { pho
     }
   }
 
-  async function handleDelete(id: string) {
-    if (!confirm('Excluir este investimento?')) return;
-    try { await api.investimentos.deletar(id); carregar(); } catch (e: any) { alert(e.message); }
+  function handleDelete(id: string) {
+    const inv = invs.find((i: any) => i.id === id);
+    const doBanco = !!inv?.of_id || inv?.origem === 'of';
+    setExcluindo({
+      id, nome: inv?.nome || 'Investimento',
+      podeResgatar: !!inv && !doBanco && (Number(inv.valor_atual) || 0) > 0.005,
+    });
   }
 
   // ─── Métricas agregadas ───────────────────────────────────────
@@ -401,7 +408,8 @@ export default function InvestimentosClient({ phoneInicial, initialData }: { pho
 
         {/* TAB: CARTEIRA */}
         {!falhouInvs && tab === 'carteira' && (
-          <TabCarteira invs={invs} onDelete={handleDelete} onEditarValor={setEditandoValor} onAdd={() => setNovoOpen(true)} />
+          <TabCarteira invs={invs} onDelete={handleDelete} onEditarValor={setEditandoValor} onAdd={() => setNovoOpen(true)}
+                       onMovimento={(tipo: 'aporte' | 'resgate', invId: string) => setMovimento({ tipo, invId })} />
         )}
 
         {/* TAB: RESERVA */}
@@ -467,6 +475,21 @@ export default function InvestimentosClient({ phoneInicial, initialData }: { pho
           investimentoId={movimento.invId}
           onClose={() => setMovimento(null)}
           onSuccess={carregar}
+        />
+      )}
+
+      {excluindo && (
+        <ExcluirInvestimentoModal
+          inv={excluindo}
+          podeResgatar={excluindo.podeResgatar}
+          onResgatar={() => { setMovimento({ tipo: 'resgate', invId: excluindo.id }); setExcluindo(null); }}
+          onClose={() => setExcluindo(null)}
+          onExcluido={(msg) => {
+            setExcluindo(null);
+            carregar();
+            setFeedback(msg);
+            setTimeout(() => setFeedback(''), 7000);
+          }}
         />
       )}
 
@@ -733,7 +756,7 @@ function TabResumo({ totais, distribuicao, patrimonio, proventos = 0, totalEmpre
 // ─────────────────────────────────────────────────────────────
 // TAB CARTEIRA
 // ─────────────────────────────────────────────────────────────
-function TabCarteira({ invs, onDelete, onEditarValor, onAdd }: any) {
+function TabCarteira({ invs, onDelete, onEditarValor, onAdd, onMovimento }: any) {
   const fmt = useDinheiro({ entrada: 'ouZero' });
   const [busca, setBusca] = useState('');
   const [classe, setClasse] = useState<'todas' | Classe>('todas');
@@ -929,7 +952,7 @@ function TabCarteira({ invs, onDelete, onEditarValor, onAdd }: any) {
                   <CardPosicao key={g.chave} g={g} cor={c.cor}
                                expandido={!!aberto[g.chave]}
                                onExpandir={() => setAberto(a => ({ ...a, [g.chave]: !a[g.chave] }))}
-                               onDelete={onDelete} onEditarValor={onEditarValor} />
+                               onDelete={onDelete} onEditarValor={onEditarValor} onMovimento={onMovimento} />
                 ))}
               </div>
             </section>
@@ -979,7 +1002,7 @@ function MediaDesdeACompra({ m }: { m: Media }) {
 }
 
 /* ── Card de uma posição (ou de um grupo de aplicações iguais) ───────── */
-function CardPosicao({ g, cor, expandido, onExpandir, onDelete, onEditarValor }: any) {
+function CardPosicao({ g, cor, expandido, onExpandir, onDelete, onEditarValor, onMovimento }: any) {
   const fmt = useDinheiro({ entrada: 'ouZero' });
   const varios = g.itens.length > 1;
   const idx = textoIndexador(g);
@@ -1131,6 +1154,28 @@ function CardPosicao({ g, cor, expandido, onExpandir, onDelete, onEditarValor }:
           </>
         )}
       </div>
+
+      {/* Aportar e Resgatar no próprio card (Antonio, 29/12/2026: "não
+          consegui achar um botão pra resgatar um valor parcial"). Antes só
+          existiam na aba Aportes. Aplicação do banco se move no banco. */}
+      {!varios && onMovimento && !(g.itens[0]?.of_id || g.itens[0]?.origem === 'of') && (
+        <div className="flex items-center gap-1 px-2 pb-1.5 -mt-2 pl-[3.75rem]">
+          <button type="button" onClick={() => onMovimento('aporte', g.itens[0].id)}
+                  aria-label={`Aportar em ${g.nome}`}
+                  className="inline-flex items-center gap-1 rounded-lg px-2.5 text-[12px] font-semibold text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"
+                  style={{ minHeight: 40 }}>
+            <ArrowUpRight size={13} /> Aportar
+          </button>
+          {!zerado && !vazia && (
+            <button type="button" onClick={() => onMovimento('resgate', g.itens[0].id)}
+                    aria-label={`Resgatar de ${g.nome}`}
+                    className="inline-flex items-center gap-1 rounded-lg px-2.5 text-[12px] font-semibold text-muted-foreground hover:text-orange-500 hover:bg-orange-500/10 transition-colors"
+                    style={{ minHeight: 40 }}>
+              <ArrowDownRight size={13} /> Resgatar
+            </button>
+          )}
+        </div>
+      )}
 
       {(g.carencia || g.ir > 0.005 || g.bloqueado > 0.005) && !zerado && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3.5 pb-3 -mt-1 pl-[4.25rem]">
