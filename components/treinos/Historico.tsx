@@ -12,9 +12,12 @@ const mq = '(min-width: 768px)';
 const assinar = (cb: () => void) => { const m = window.matchMedia(mq); m.addEventListener('change', cb); return () => m.removeEventListener('change', cb); };
 const useLargo = () => useSyncExternalStore(assinar, () => window.matchMedia(mq).matches, () => false);
 
-const NIVEIS = ['hsl(var(--muted))', 'color-mix(in srgb, #f97316 35%, transparent)', 'color-mix(in srgb, #f97316 65%, transparent)', '#ea580c'];
+const NIVEIS = ['hsl(var(--bg-muted))', 'color-mix(in srgb, #f97316 35%, transparent)', 'color-mix(in srgb, #f97316 65%, transparent)', '#ea580c'];
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
-const fmtDia = (iso: string) => new Date(iso + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: 'short' }).replace(/\./g, '');
+const fmtDia = (iso: string) => {
+  const t = new Date(iso + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: 'short' }).replace(/\./g, '');
+  return t.charAt(0).toUpperCase() + t.slice(1);
+};
 const tituloMes = (iso: string) => new Date(iso + 'T12:00:00').toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
 
 export function CalendarioCalor({ sessoes, hoje }: { sessoes: Sessao[]; hoje: string }) {
@@ -23,19 +26,15 @@ export function CalendarioCalor({ sessoes, hoje }: { sessoes: Sessao[]; hoje: st
   const grade = useMemo(() => calendarioDeCalor(sessoes, hoje, semanas), [sessoes, hoje, semanas]);
   const total = grade.flat().filter((c) => c.n > 0).length;
   return (
-    <figure aria-label={`Calendário dos últimos ${semanas} semanas: ${total} dias com treino`}>
-      <div className="flex gap-[3px] justify-between" aria-hidden>
-        <div className="flex flex-col gap-[3px] pr-1 text-[9px] leading-none text-muted-foreground">
-          {['S', '', 'Q', '', 'S', '', 'D'].map((l, i) => <span key={i} className="h-[14px] sm:h-4 flex items-center">{l}</span>)}
-        </div>
-        {grade.map((col, c) => (
-          <div key={c} className="flex flex-col gap-[3px] flex-1 max-w-4">
-            {col.map((cel) => (
-              <span key={cel.iso} title={cel.n ? `${fmtDia(cel.iso)}: ${cel.n} treino${cel.n > 1 ? 's' : ''}, ${fmtMin(cel.min)}` : fmtDia(cel.iso)}
-                className={`block aspect-square w-full rounded-[3px] ${cel.iso === hoje ? 'ring-1 ring-foreground/50' : ''}`}
-                style={{ background: cel.futuro ? 'transparent' : NIVEIS[cel.nivel] }} />
-            ))}
-          </div>
+    <figure aria-label={`Calendário das últimas ${semanas} semanas: ${total} dias com treino`}>
+      {/* Grade em colunas (uma por semana, segunda em cima): as letras dos dias
+          ocupam a 1ª coluna e acompanham a altura dos quadrados. */}
+      <div className="grid grid-flow-col grid-rows-7 gap-[3px]" style={{ gridTemplateColumns: `0.75rem repeat(${semanas}, minmax(0, 1fr))` }} aria-hidden>
+        {['S', '', 'Q', '', 'S', '', 'D'].map((l, i) => <span key={`l${i}`} className="flex items-center text-[9px] leading-none text-muted-foreground">{l}</span>)}
+        {grade.flat().map((cel) => (
+          <span key={cel.iso} title={cel.n ? `${fmtDia(cel.iso)}: ${cel.n} treino${cel.n > 1 ? 's' : ''}, ${fmtMin(cel.min)}` : fmtDia(cel.iso)}
+            className={`block aspect-square w-full rounded-[3px] ${cel.iso === hoje ? 'ring-1 ring-foreground/50' : ''}`}
+            style={{ background: cel.futuro ? 'transparent' : NIVEIS[cel.nivel] }} />
         ))}
       </div>
       <figcaption className="mt-2.5 flex items-center justify-between text-[11px] text-muted-foreground">
@@ -154,7 +153,7 @@ export default function Historico({ sessoes, fichas, hoje, onMudou }: { sessoes:
                         {!!s.recordes && <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-400"><Trophy size={10} aria-hidden />{s.recordes}</span>}
                       </span>
                       <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground mt-0.5">
-                        <span className="capitalize">{fmtDia(s.data)}</span>
+                        <span>{fmtDia(s.data)}</span>
                         {!!s.duracao_min && <span className="inline-flex items-center gap-1"><Clock size={11} aria-hidden />{fmtMin(s.duracao_min)}</span>}
                         {!!s.series_feitas && <span className="inline-flex items-center gap-1"><Layers size={11} aria-hidden />{s.series_feitas} séries</span>}
                         {!!Number(s.volume_kg) && <span className="tabular-nums">{fmtVolume(Number(s.volume_kg))}</span>}

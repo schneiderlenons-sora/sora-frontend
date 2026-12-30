@@ -257,6 +257,11 @@ export default function SessaoTreinoPage() {
   const iniciou = useRef(false);
   const agora = useAgora(1000);
   useTelaAcesa(!!s && !resumo);
+  // Sem o "+" de lançamento flutuando por cima do descanso (mesmo padrão do Consultor).
+  useEffect(() => {
+    document.body.dataset.rodapeAberto = '1';
+    return () => { delete document.body.dataset.rodapeAberto; };
+  }, []);
 
   // Abre a sessão: retoma a do aparelho ou monta uma nova a partir da ficha.
   useEffect(() => {
@@ -364,7 +369,7 @@ export default function SessaoTreinoPage() {
     <div className="max-w-2xl mx-auto pb-40 -mt-2">
       {/* Barra do treino */}
       <div className="sticky top-0 z-30 -mx-4 sm:mx-0 px-4 sm:px-0 pb-3 backdrop-blur-xl" style={{ background: 'hsl(var(--bg) / 0.88)', paddingTop: 'calc(var(--sora-topo-safe) + 0.5rem)' }}>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 pr-14 md:pr-0">
           <Link href="/grow/treinos" aria-label="Voltar para Treinos (o treino continua)" className="grid h-11 w-11 -ml-2 flex-shrink-0 place-items-center rounded-xl text-muted-foreground hover:bg-muted/60 hover:text-foreground">
             <ChevronLeft size={20} />
           </Link>
@@ -374,7 +379,7 @@ export default function SessaoTreinoPage() {
             </p>
             <p className="text-2xl font-bold tracking-tight text-foreground tabular-nums leading-tight" role="timer" aria-label="Tempo de treino">{fmtCronometro(decorrido)}</p>
           </div>
-          <div className="text-right mr-1 hidden min-[380px]:block">
+          <div className="text-right mr-1 hidden min-[430px]:block">
             <p className="text-sm font-bold tabular-nums text-foreground">{prog.feitas}/{prog.total}</p>
             <p className="text-[11px] text-muted-foreground tabular-nums">{fmtVolume(prog.volume)}</p>
           </div>
