@@ -43,6 +43,11 @@ Arquivo de contexto do projeto, lido em toda conversa. **Mantenha-o curto (menos
 - Sempre ler o `error` do Supabase. Valor novo de plano/tipo precisa entrar no CHECK via migration.
 - Coluna nova não entra em `select` do caminho crítico antes de a migration rodar. Migrations em `sora-backend/sql/`, rodadas à mão: mandar o link.
 - Modal `fixed` sempre com `createPortal(document.body)`. Aba nova do painel fica em `app/(app)/` sem `DashboardLayout` próprio.
+- ⚠️ **ABA NOVA = IGUAL ÀS OUTRAS (erro repetido, o dono já reclamou várias vezes):**
+  - O 1º elemento da página é sempre `<div className="max-w-7xl mx-auto pb-20 space-y-6">`. Nunca `max-w-5xl`, `4xl` ou `2xl`: isso afasta as bordas da sidebar e da direita no computador. Vale também pras subtelas (modo de uso, resumo); no computador elas usam colunas em vez de estreitar.
+  - O título é o `GrowHero` (no Grow) com as **cores padrão**: sem `badgeColor`, `badgeBgClass` nem `haloRgba`.
+  - Cor de destaque da aba = o **verde da Sora**. Use `bg-primary`, `text-primary` e `hsl(var(--primary))`. Nunca uma cor própria da aba (laranja, vermelho, azul) em botão, aba ativa ou foco. Cor de identidade escolhida pela pessoa (ficha, categoria) pode.
+  - Antes de entregar, compare a tela no computador lado a lado com uma aba existente (ex.: Saúde, Hábitos).
 - No app de iPhone nada se vende; no Android a venda é só pela Play.
 - Regra de dinheiro nova ganha eval; medir o impacto antes de mudar cálculo.
 

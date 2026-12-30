@@ -132,7 +132,7 @@ export default function SeletorExercicio({ proprios, onClose, onEscolher, onProp
               return (
                 <li key={e.id} className="flex items-center gap-1">
                   <button type="button" onClick={() => alternar(e)} aria-pressed={on}
-                    className={`flex-1 min-w-0 flex items-center gap-3 rounded-xl px-2 py-2 text-left transition ${on ? 'bg-orange-500/10' : 'hover:bg-muted/50'}`} style={{ minHeight: 56 }}>
+                    className={`flex-1 min-w-0 flex items-center gap-3 rounded-xl px-2 py-2 text-left transition ${on ? 'bg-primary/10' : 'hover:bg-muted/50'}`} style={{ minHeight: 56 }}>
                     <span className="grid h-9 w-9 flex-shrink-0 place-items-center rounded-lg text-[11px] font-bold text-white" style={{ background: corMusculo(e.musculo) }} aria-hidden>
                       {nomeMusculo(e.musculo).slice(0, 2).toUpperCase()}
                     </span>
@@ -140,7 +140,7 @@ export default function SeletorExercicio({ proprios, onClose, onEscolher, onProp
                       <span className="block text-sm font-semibold text-foreground truncate">{e.nome}</span>
                       <span className="block text-xs text-muted-foreground">{nomeMusculo(e.musculo)}{proprio ? ' · criado por você' : ` · ${e.equipamento}`}</span>
                     </span>
-                    <span className={`grid h-7 w-7 flex-shrink-0 place-items-center rounded-full border-2 transition ${on ? 'border-transparent text-white' : 'border-border'}`} style={{ background: on ? '#ea580c' : 'transparent' }} aria-hidden>
+                    <span className={`grid h-7 w-7 flex-shrink-0 place-items-center rounded-full border-2 transition ${on ? 'border-transparent text-white' : 'border-border'}`} style={{ background: on ? 'hsl(var(--primary))' : 'transparent' }} aria-hidden>
                       {on && <Check size={14} strokeWidth={3} />}
                     </span>
                   </button>

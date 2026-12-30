@@ -182,7 +182,7 @@ function Resumo({ nome, cor, r }: { nome: string; cor: string; r: ResumoSessaoTr
     { i: Weight, v: fmtVolume(r.volume_kg), l: 'levantados' },
   ];
   return (
-    <div className="max-w-lg mx-auto pb-24 pt-2 space-y-4 animate-fade-in">
+    <div className="max-w-7xl mx-auto pb-20 space-y-4 animate-fade-in">
       <div className="relative overflow-hidden rounded-3xl p-6 sm:p-8 text-white text-center shadow-xl" style={{ background: `linear-gradient(150deg, ${cor} 0%, #1c1917 130%)` }}>
         <div className="absolute -top-20 left-1/2 -translate-x-1/2 h-56 w-56 rounded-full bg-white/20 blur-3xl pointer-events-none" aria-hidden />
         <span className="relative mx-auto grid h-16 w-16 place-items-center rounded-full bg-white/20 ring-4 ring-white/10 animate-[fade-in_400ms_ease-out]">
@@ -190,7 +190,7 @@ function Resumo({ nome, cor, r }: { nome: string; cor: string; r: ResumoSessaoTr
         </span>
         <h1 className="relative mt-4 text-2xl sm:text-3xl font-bold tracking-tight">Treino concluído</h1>
         <p className="relative mt-1 text-white/85">{nome}</p>
-        <dl className="relative mt-6 grid grid-cols-2 gap-2.5 text-left">
+        <dl className="relative mt-6 grid grid-cols-2 md:grid-cols-4 gap-2.5 text-left md:max-w-3xl md:mx-auto">
           {stats.map(({ i: I, v, l }) => (
             <div key={l} className="rounded-2xl px-3.5 py-3" style={{ background: 'rgba(255,255,255,.12)' }}>
               <I size={15} className="text-white/80" aria-hidden />
@@ -221,7 +221,7 @@ function Resumo({ nome, cor, r }: { nome: string; cor: string; r: ResumoSessaoTr
         </section>
       )}
 
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-2 gap-2 sm:max-w-md sm:ml-auto">
         <Link href="/grow/treinos?aba=historico" className="inline-flex items-center justify-center rounded-xl border border-border text-sm font-semibold text-foreground hover:bg-muted/40" style={{ minHeight: 48 }}>
           Ver histórico
         </Link>
@@ -355,7 +355,7 @@ export default function SessaoTreinoPage() {
   if (!s) {
     const falta = (error as { body?: { codigo?: string } } | undefined)?.body?.codigo === 'migration_254';
     return (
-      <div className="max-w-lg mx-auto py-16 text-center text-sm text-muted-foreground">
+      <div className="max-w-7xl mx-auto py-16 text-center text-sm text-muted-foreground">
         {falta ? 'A aba Treinos está sendo preparada. Volte em alguns minutos.' : error ? 'Não consegui abrir o treino agora.' : <Loader2 size={20} className="mx-auto animate-spin" aria-label="Abrindo o treino" />}
       </div>
     );
@@ -366,7 +366,7 @@ export default function SessaoTreinoPage() {
   const paraSalvar = seriesParaSalvar(s);
 
   return (
-    <div className="max-w-2xl mx-auto pb-40 -mt-2">
+    <div className="max-w-7xl mx-auto pb-40 -mt-2">
       {/* Barra do treino */}
       <div className="sticky top-0 z-30 -mx-4 sm:mx-0 px-4 sm:px-0 pb-3 backdrop-blur-xl" style={{ background: 'hsl(var(--bg) / 0.88)', paddingTop: 'calc(var(--sora-topo-safe) + 0.5rem)' }}>
         <div className="flex items-center gap-2 pr-14 md:pr-0">
@@ -393,9 +393,9 @@ export default function SessaoTreinoPage() {
         </div>
       </div>
 
-      <div className="space-y-3 mt-2">
+      <div className="mt-2 grid gap-3 lg:grid-cols-2 items-start">
         {s.exercicios.length === 0 && (
-          <div className="rounded-2xl border-2 border-dashed border-border p-8 text-center">
+          <div className="lg:col-span-2 rounded-2xl border-2 border-dashed border-border p-8 text-center">
             <p className="text-sm font-semibold text-foreground">Treino livre</p>
             <p className="text-sm text-muted-foreground mt-1">Adicione os exercícios conforme for fazendo.</p>
           </div>
@@ -407,11 +407,11 @@ export default function SessaoTreinoPage() {
         ))}
 
         <button type="button" onClick={() => setSeletor(true)}
-          className="w-full inline-flex items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-border text-sm font-bold text-foreground hover:border-orange-500/50 hover:bg-orange-500/5" style={{ minHeight: 56 }}>
+          className="lg:col-span-2 w-full inline-flex items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-border text-sm font-bold text-foreground hover:border-primary/50 hover:bg-primary/5" style={{ minHeight: 56 }}>
           <Plus size={17} aria-hidden /> Adicionar exercício
         </button>
         <button type="button" onClick={descartar}
-          className="w-full inline-flex items-center justify-center gap-2 rounded-xl text-sm font-semibold text-red-600 dark:text-red-400 hover:bg-red-500/10" style={{ minHeight: 44 }}>
+          className="lg:col-span-2 w-full inline-flex items-center justify-center gap-2 rounded-xl text-sm font-semibold text-red-600 dark:text-red-400 hover:bg-red-500/10" style={{ minHeight: 44 }}>
           <Trash2 size={14} aria-hidden /> Descartar treino
         </button>
       </div>

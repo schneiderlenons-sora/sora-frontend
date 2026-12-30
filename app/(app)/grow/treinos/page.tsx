@@ -87,13 +87,12 @@ export default function TreinosPage() {
   const prog = emAndamento ? progressoSessao(emAndamento) : null;
 
   return (
-    <div className="max-w-5xl mx-auto pb-24 space-y-5">
-      <GrowHero badge="Treinos" badgeIcon={Dumbbell} badgeColor={COR} badgeBgClass="bg-orange-500/10"
-        haloRgba="color-mix(in srgb, #f97316 16%, transparent)" titulo="Treinos" subtitulo={subtitulo} />
+    <div className="max-w-7xl mx-auto pb-20 space-y-6">
+      <GrowHero badge="Treinos" badgeIcon={Dumbbell} titulo="Treinos" subtitulo={subtitulo} />
 
       {emAndamento && prog && (
         <button type="button" onClick={() => router.push('/grow/treinos/sessao')}
-          className="w-full flex items-center gap-3 rounded-2xl p-3.5 pr-4 text-left text-white shadow-lg shadow-orange-700/25 transition hover:brightness-110 active:scale-[0.99]"
+          className="w-full flex items-center gap-3 rounded-2xl p-3.5 pr-4 text-left text-white shadow-lg shadow-primary/25 transition hover:brightness-110 active:scale-[0.99]"
           style={{ background: COR }}>
           <span className="relative grid h-11 w-11 flex-shrink-0 place-items-center rounded-xl bg-white/15">
             <Timer size={20} aria-hidden />
@@ -111,7 +110,7 @@ export default function TreinosPage() {
         </button>
       )}
 
-      {aviso && <div role="status" className="rounded-xl p-3 bg-orange-500/10 border border-orange-500/25 text-sm text-foreground animate-fade-in">{aviso}</div>}
+      {aviso && <div role="status" className="rounded-xl p-3 bg-primary/10 border border-primary/25 text-sm text-foreground animate-fade-in">{aviso}</div>}
 
       {carregando ? <SectionSkeleton /> : faltaMigration ? (
         <Bloco><p className="text-sm text-muted-foreground text-center py-8 px-4">A aba Treinos está sendo preparada. Volte em alguns minutos.</p></Bloco>

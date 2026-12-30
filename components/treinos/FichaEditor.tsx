@@ -9,7 +9,7 @@ import { LETRAS, ORDEM_SEMANA, DIAS_CURTOS, numeroDoCampo, type ExercicioProprio
 import SeletorExercicio, { type Escolhido } from './SeletorExercicio';
 import { Folha, Passo, BotaoPrincipal, campo, rotulo } from './ui';
 
-export const CORES_FICHA = ['#c2410c', '#b91c1c', '#be185d', '#6d28d9', '#1d4ed8', '#0e7490', '#047857', '#a16207'];
+export const CORES_FICHA = ['#61d17b', '#c2410c', '#b91c1c', '#be185d', '#6d28d9', '#1d4ed8', '#0e7490', '#a16207'];
 const fmtDescanso = (s: number) => (s < 60 ? `${s}s` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`);
 const semCarga = (ref: string) => !!exercicioDaBiblioteca(ref)?.semCarga;
 
@@ -133,7 +133,7 @@ export default function FichaEditor({ ficha, sugestaoNome, proprios, onClose, on
             </div>
             {itens.length === 0 ? (
               <button type="button" onClick={() => setSeletor(true)}
-                className="w-full rounded-2xl border-2 border-dashed border-border py-8 flex flex-col items-center gap-2 text-muted-foreground hover:text-foreground hover:border-orange-500/50 transition">
+                className="w-full rounded-2xl border-2 border-dashed border-border py-8 flex flex-col items-center gap-2 text-muted-foreground hover:text-foreground hover:border-primary/50 transition">
                 <Dumbbell size={22} aria-hidden />
                 <span className="text-sm font-semibold">Adicionar exercícios</span>
                 <span className="text-xs">Mais de 100 na biblioteca, ou crie o seu</span>

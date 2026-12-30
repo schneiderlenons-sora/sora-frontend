@@ -200,7 +200,7 @@ export function exercicioVivo(it: ItemFicha, ultima?: Ultima | null): ExercicioV
 
 export function sessaoDaFicha(f: Ficha | null, ultimas: Record<string, Ultima>, agoraIso: string): SessaoViva {
   return {
-    versao: 1, ficha_id: f?.id ?? null, nome: f?.nome ?? 'Treino livre', cor: f?.cor ?? '#c2410c', iniciado_em: agoraIso,
+    versao: 1, ficha_id: f?.id ?? null, nome: f?.nome ?? 'Treino livre', cor: f?.cor ?? '#61d17b', iniciado_em: agoraIso,
     exercicios: (f?.itens || []).map((it) => exercicioVivo(it, ultimas[it.exercicio_ref])),
   };
 }

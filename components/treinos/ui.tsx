@@ -5,9 +5,9 @@ import { useEffect, useSyncExternalStore, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Minus, Plus } from 'lucide-react';
 
-/** Laranja-brasa da aba. O 700 dá contraste AA com texto branco; o 500 é o realce. */
-export const COR = '#c2410c';
-export const COR_VIVA = '#f97316';
+/** ⚠️ Verde da Sora (o mesmo `--primary` das outras abas). Nunca uma cor própria da aba. */
+export const COR = 'hsl(var(--primary))';
+export const COR_VIVA = '#3dd68c';
 
 const semInscricao = () => () => {};
 export const useMontado = () => useSyncExternalStore(semInscricao, () => true, () => false);
@@ -74,7 +74,7 @@ export function Passo({ valor, onChange, min, max, passo = 1, rotulo, formatar }
   );
 }
 
-export const campo = 'w-full px-3.5 rounded-xl bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:border-[#f97316] focus:ring-2 focus:ring-orange-500/20';
+export const campo = 'w-full px-3.5 rounded-xl bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20';
 export const rotulo = 'text-[11px] font-bold uppercase tracking-widest text-muted-foreground mb-1.5 block';
 
 export function BotaoPrincipal({ children, onClick, disabled, className = '', type = 'button' }: {
@@ -82,7 +82,7 @@ export function BotaoPrincipal({ children, onClick, disabled, className = '', ty
 }) {
   return (
     <button type={type} onClick={onClick} disabled={disabled}
-      className={`inline-flex items-center justify-center gap-2 rounded-xl px-5 text-sm font-bold text-white shadow-lg shadow-orange-700/25 transition hover:brightness-110 active:scale-[0.98] disabled:opacity-50 disabled:active:scale-100 ${className}`}
+      className={`inline-flex items-center justify-center gap-2 rounded-xl px-5 text-sm font-bold text-white shadow-lg shadow-primary/25 transition hover:brightness-110 active:scale-[0.98] disabled:opacity-50 disabled:active:scale-100 ${className}`}
       style={{ background: COR, minHeight: 48 }}>
       {children}
     </button>

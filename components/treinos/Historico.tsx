@@ -12,7 +12,7 @@ const mq = '(min-width: 768px)';
 const assinar = (cb: () => void) => { const m = window.matchMedia(mq); m.addEventListener('change', cb); return () => m.removeEventListener('change', cb); };
 const useLargo = () => useSyncExternalStore(assinar, () => window.matchMedia(mq).matches, () => false);
 
-const NIVEIS = ['hsl(var(--bg-muted))', 'color-mix(in srgb, #f97316 35%, transparent)', 'color-mix(in srgb, #f97316 65%, transparent)', '#ea580c'];
+const NIVEIS = ['hsl(var(--bg-muted))', 'hsl(var(--primary) / 0.35)', 'hsl(var(--primary) / 0.65)', 'hsl(var(--primary))'];
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const fmtDia = (iso: string) => {
   const t = new Date(iso + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: 'short' }).replace(/\./g, '');

@@ -67,7 +67,7 @@ export default function VeiculosPage() {
   const carregando = data === undefined && !error;
 
   return (
-    <div className="max-w-5xl mx-auto pb-20 space-y-6">
+    <div className="max-w-7xl mx-auto pb-20 space-y-6">
       <GrowHero badge="Veículos" badgeIcon={Car} badgeColor={COR} badgeBgClass="bg-cyan-500/10"
         titulo="Veículos"
         subtitulo={veiculos.length

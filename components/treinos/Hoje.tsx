@@ -65,13 +65,13 @@ export default function Hoje({ fichas, sessoes, hoje, onComecar, onModelos, onNo
           </p>
           <div className="relative mt-6 grid sm:grid-cols-2 gap-3">
             <button type="button" onClick={onModelos}
-              className="group text-left rounded-2xl p-4 text-white transition active:scale-[0.99] hover:brightness-110 shadow-lg shadow-orange-700/20" style={{ background: COR }}>
+              className="group text-left rounded-2xl p-4 text-white transition active:scale-[0.99] hover:brightness-110 shadow-lg shadow-primary/20" style={{ background: COR }}>
               <LayoutTemplate size={20} aria-hidden />
               <span className="block mt-3 text-base font-bold">Usar um modelo pronto</span>
               <span className="block text-sm text-white/85 mt-0.5">ABC, superior e inferior, corpo inteiro ou em casa. Dá pra ajustar depois.</span>
             </button>
             <button type="button" onClick={onNovaFicha}
-              className="text-left rounded-2xl p-4 border border-border bg-background/60 transition hover:border-orange-500/50 active:scale-[0.99]">
+              className="text-left rounded-2xl p-4 border border-border bg-background/60 transition hover:border-primary/50 active:scale-[0.99]">
               <PenLine size={20} className="text-foreground" aria-hidden />
               <span className="block mt-3 text-base font-bold text-foreground">Montar do zero</span>
               <span className="block text-sm text-muted-foreground mt-0.5">Escolha os exercícios entre mais de 100, ou crie os seus.</span>
@@ -130,7 +130,7 @@ export default function Hoje({ fichas, sessoes, hoje, onComecar, onModelos, onNo
                   </ol>
                 )}
                 <button type="button" onClick={() => onComecar(f.id)}
-                  className="mt-5 w-full sm:w-auto inline-flex items-center justify-center gap-2.5 rounded-2xl px-8 text-base font-bold text-white shadow-xl shadow-orange-700/25 transition hover:brightness-110 active:scale-[0.98]"
+                  className="mt-5 w-full sm:w-auto inline-flex items-center justify-center gap-2.5 rounded-2xl px-8 text-base font-bold text-white shadow-xl shadow-primary/25 transition hover:brightness-110 active:scale-[0.98]"
                   style={{ background: COR, minHeight: 56 }}>
                   <Play size={18} fill="currentColor" aria-hidden /> Começar treino
                 </button>
@@ -191,8 +191,8 @@ export default function Hoje({ fichas, sessoes, hoje, onComecar, onModelos, onNo
             const perdeu = !feito && d.passado && d.planejadas.length > 0;
             return (
               <li key={d.iso} aria-label={`${DIAS_CURTOS[diaSemana(d.iso)]} ${d.iso.slice(8)}: ${feito ? 'treinou' : plan ? `planejado ${plan.nome}` : 'livre'}`}
-                className={`flex flex-col items-center gap-1.5 rounded-xl py-2.5 ${d.ehHoje ? 'bg-orange-500/10 ring-1 ring-orange-500/40' : ''}`}>
-                <span className={`text-[11px] font-bold ${d.ehHoje ? 'text-orange-700 dark:text-orange-400' : 'text-muted-foreground'}`}>{d.letra}</span>
+                className={`flex flex-col items-center gap-1.5 rounded-xl py-2.5 ${d.ehHoje ? 'bg-primary/10 ring-1 ring-primary/40' : ''}`}>
+                <span className={`text-[11px] font-bold ${d.ehHoje ? 'text-primary' : 'text-muted-foreground'}`}>{d.letra}</span>
                 <span className={`grid h-9 w-9 sm:h-10 sm:w-10 place-items-center rounded-full text-sm font-bold tabular-nums transition ${
                   feito ? 'text-white' : perdeu ? 'text-muted-foreground/60 border border-dashed border-border' : 'text-foreground'}`}
                   style={{

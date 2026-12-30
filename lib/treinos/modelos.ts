@@ -24,7 +24,7 @@ export const MODELOS: Modelo[] = [
     id: 'corpo-inteiro', nome: 'Corpo inteiro 3x', nivel: 'Iniciante', porSemana: 3,
     resumo: 'Uma ficha só, três vezes por semana. O melhor jeito de começar.',
     fichas: [{
-      nome: 'Corpo inteiro', cor: '#c2410c', dias: [1, 3, 5], itens: [
+      nome: 'Corpo inteiro', cor: '#61d17b', dias: [1, 3, 5], itens: [
         I('agachamento-goblet', 3, '10-12'), I('supino-reto-halteres', 3, '10-12'), I('puxada-frente', 3, '10-12'),
         I('desenvolvimento-halteres', 3, '10-12'), I('mesa-flexora', 3, '12'), I('prancha', 3, '30', 60),
       ],
@@ -38,7 +38,7 @@ export const MODELOS: Modelo[] = [
         I('supino-reto-barra', 4, '8-10', 120), I('remada-curvada', 4, '8-10', 120), I('desenvolvimento-halteres', 3, '10'),
         I('puxada-frente', 3, '10'), I('rosca-direta-barra', 3, '12', 60), I('triceps-pulley', 3, '12', 60),
       ] },
-      { nome: 'Inferior', cor: '#047857', dias: [2, 5], itens: [
+      { nome: 'Inferior', cor: '#0e7490', dias: [2, 5], itens: [
         I('agachamento-livre', 4, '8-10', 120), I('stiff', 3, '10', 120), I('leg-press', 3, '12'),
         I('cadeira-flexora', 3, '12'), I('panturrilha-em-pe', 4, '15', 60), I('abdominal-supra', 3, '15', 60),
       ] },
@@ -56,7 +56,7 @@ export const MODELOS: Modelo[] = [
         I('puxada-frente', 4, '8-10', 120), I('remada-curvada', 3, '10', 120), I('remada-baixa', 3, '12'),
         I('crucifixo-inverso', 3, '12-15', 60), I('rosca-direta-barra', 3, '10', 60), I('rosca-martelo', 3, '12', 60),
       ] },
-      { nome: 'C · Pernas', cor: '#047857', dias: [3, 6], itens: [
+      { nome: 'C · Pernas', cor: '#0e7490', dias: [3, 6], itens: [
         I('agachamento-livre', 4, '8-10', 150), I('leg-press', 3, '10-12', 120), I('cadeira-extensora', 3, '12', 60),
         I('mesa-flexora', 3, '12', 60), I('elevacao-pelvica', 3, '10', 90), I('panturrilha-sentado', 4, '15', 60),
       ] },
@@ -74,7 +74,7 @@ export const MODELOS: Modelo[] = [
         I('barra-fixa', 4, '6-10', 120), I('remada-cavalinho', 3, '10', 120), I('remada-unilateral', 3, '10'),
         I('pulldown-braco-reto', 3, '12', 60), I('rosca-alternada', 3, '10', 60), I('rosca-scott', 3, '12', 60),
       ] },
-      { nome: 'C · Pernas', cor: '#047857', dias: [4], itens: [
+      { nome: 'C · Pernas', cor: '#0e7490', dias: [4], itens: [
         I('agachamento-livre', 4, '8', 150), I('hack', 3, '10', 120), I('bulgaro', 3, '10'),
         I('terra-romeno', 3, '10', 120), I('mesa-flexora', 3, '12', 60), I('panturrilha-em-pe', 4, '15', 60),
       ] },
