@@ -356,6 +356,15 @@ faz no servidor e **só anda de `inativo` para `gratis`**.
   a tela mostra "Pagar com outro cartão" (página da fatura do próprio Stripe;
   pagou → webhook devolve o plano). Fora do app Android.
 
+## Cupom SORA20 (30/12/2026)
+
+- Criado no Stripe (LIVE) a pedido do dono: 20%, `once` (só a 1ª cobrança), só
+  1ª compra, preso aos 3 produtos dos planos (Básico, Premium, Platinum), sem
+  validade. Cupom `4WdhHrb7`, promotion code `SORA20`.
+- No Mercado Pago (vitalício/Kit) ele já valia: está em `lib/cupons.ts`.
+- Cupons ativos nos dois lados: SORA10, SORA15, SORA20, SORA25. Só no Stripe:
+  SORA97, SORA99, 100sora, TATIANE. Só no vitalício: SORA35, SORA100, CONVIDADO50.
+
 ## Natal 2026: cupom NATALSORA e landing enfeitada (15/12/2026) — RETIRADO em 29/12
 
 - **29/12/2026:** a pedido do dono, todo o código do Natal saiu (`lib/natal.ts`,

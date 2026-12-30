@@ -27,12 +27,12 @@
 //   SORA10             10%           SORA10        once
 //   SORA15             15%           SORA15        once
 //   SORA25             25%           SORA25        forever
-//   SORA20             20%           —             (não existe)
+//   SORA20             20%           SORA20        once, 1ª compra, planos (30/12/2026)
 //   SORA35             35%           —             (não existe)
 //   SORA100           100%           "100sora"     forever  ← nome diferente!
 //   CONVIDADO50        50%           —             (decisão: só vitalício)
 //
-// Ou seja: SORA20, SORA35 e SORA100 falham na assinatura. Antes de anunciar um
+// Ou seja: SORA35 e SORA100 falham na assinatura. Antes de anunciar um
 // cupom, decida em QUAL fluxo ele vale — e, se for nos dois, cadastre no Stripe
 // também, escolhendo a duração (once = só a 1ª cobrança; forever = todas).
 //   NATALSORA          20%           NATALSORA     once, 1ª compra, até 25/12/2026
