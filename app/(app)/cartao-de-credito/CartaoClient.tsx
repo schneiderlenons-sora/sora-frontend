@@ -56,6 +56,8 @@ interface Wallet {
   dia_vencimento?: number | null;
   bandeira?:       string | null;
   ultimos4?:       string | null;
+  // Convênio (migration 253): cartão manual sem limite nem final de cartão.
+  convenio?:       boolean;
   dono?: { id: string; name: string; phone?: string; avatar_url?: string | null; avatar_preset?: string | null; avatar_cor?: string | null } | null;
   // Moeda do cartão (migration 144) e a taxa dela pra base do grupo (168).
   // Fatura, limite e pagamentos deste cartão estão NESTA moeda.
@@ -856,9 +858,13 @@ function CardCartao({ cartao, fatura, comprometido, comprometidoComPagamento, oc
           )}
           <div className="min-w-0">
             <p className="text-sm font-bold text-foreground truncate">{cartao.nome}</p>
+            {cartao.convenio ? (
+              <p className="text-[11px] font-semibold" style={{ color: 'hsl(280 60% 55%)' }}>Convênio</p>
+            ) : (
             <p className="text-[11px] text-muted-foreground tabular tracking-widest">
               •••• {meta.ultimos4 || '••••'}
             </p>
+            )}
             {compartilhado && cartao.dono && (
               <div className="flex items-center gap-1.5 mt-1">
                 <AvatarMembro

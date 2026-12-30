@@ -117,6 +117,9 @@ export default function AdicionarCartaoModal({ phone, cartaoExistente, onClose, 
   // compra já decide a fatura (ver services/cicloFatura.js no backend).
   const [fechaNaProxima, setFechaNaProxima]    = useState<boolean>(!!cartaoExistente?.fechamento_dia_proxima);
   const ehDoBanco = !!cartaoExistente?.of_conta_id;
+  // Convênio (migration 253): cartão manual sem limite nem bandeira. Só é
+  // criado na aba Contas; aqui ele só é EDITADO.
+  const ehConvenio = !!cartaoExistente?.convenio;
   const [loading,        setLoading]           = useState(false);
   const [erro,           setErro]              = useState('');
 
@@ -174,14 +177,18 @@ export default function AdicionarCartaoModal({ phone, cartaoExistente, onClose, 
       setErro(avisoNomeEmUso(emUso));
       return;
     }
-    if (!limiteRaw || limiteRaw === '0') {
+    if (!ehConvenio && (!limiteRaw || limiteRaw === '0')) {
       setErro('Informe o limite do cartão.');
+      return;
+    }
+    if (ehConvenio && typeof diaVencimento !== 'number') {
+      setErro('Informe o dia de vencimento do convênio.');
       return;
     }
 
     setLoading(true);
     try {
-      const limite = valorDasUnidades(parseInt(limiteRaw, 10), moeda);
+      const limite = limiteRaw ? valorDasUnidades(parseInt(limiteRaw, 10), moeda) : 0;
 
       const walletPayload: any = {
         phone,
@@ -258,10 +265,10 @@ export default function AdicionarCartaoModal({ phone, cartaoExistente, onClose, 
             </div>
             <div>
               <h2 className="text-base font-bold text-foreground leading-tight">
-                {ediMode ? 'Editar cartão' : 'Adicionar cartão'}
+                {ehConvenio ? 'Editar convênio' : ediMode ? 'Editar cartão' : 'Adicionar cartão'}
               </h2>
               <p className="text-xs text-muted-foreground">
-                {ediMode ? 'Altere os dados do cartão' : 'De banco ou de loja'}
+                {ehConvenio ? 'Nome, fechamento e vencimento' : ediMode ? 'Altere os dados do cartão' : 'De banco ou de loja'}
               </p>
             </div>
           </div>
@@ -328,6 +335,7 @@ export default function AdicionarCartaoModal({ phone, cartaoExistente, onClose, 
           </div>
 
           {/* Bandeira */}
+          {!ehConvenio && (<>
           <div>
             <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2 block">
               Bandeira
@@ -401,6 +409,7 @@ export default function AdicionarCartaoModal({ phone, cartaoExistente, onClose, 
               </p>
             </div>
           </div>
+          </>)}
 
           {/* Fechamento + Vencimento */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

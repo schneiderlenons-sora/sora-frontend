@@ -345,6 +345,31 @@ teste e recurso que funciona em produção são coisas diferentes.)
 - `transferir`, `ajustar saldo` e `adicionar` só aceitavam 13 bancos cravados; 471 das 935 contas eram recusadas. Agora `services/contaCitada.js` procura nas contas da pessoa. ⚠️ Nome que serve a duas contas pergunta, nunca escolhe; conta e cartão não se misturam.
 - "extrato X" (sem fatura/cartão/crédito) é da CONTA: `handlers/extratoConta.js`. Antes caía em `fatura_cartao`, que só conhece cartões.
 
+## Conta convênio + mais frases de vencimento (30/12/2026) — migration 253
+
+- **Convênio = cartão MANUAL marcado** (`wallets.convenio`, tipo 'Crédito').
+  Decisão do dono: reaproveitar a máquina da fatura (ciclo, conta única do mês,
+  "Paguei", atraso, "fatura do X"). Cadastro na **aba Contas** (opção
+  Convênio, só na criação): pede o dia de vencimento; fechamento opcional,
+  padrão = **véspera** do vencimento (fechamento = vencimento jogaria o
+  pagamento pro mês seguinte, ver `vencimentoApos`). Aparece numa seção
+  "Convênios" em Contas e, com o rótulo "Convênio", na aba Cartões, onde é
+  editado (sem limite nem bandeira) e pago. Conta no teto de cartões do plano.
+- **WhatsApp** (`services/convenio.js`, `eval:convenio`): com convênio
+  cadastrado, "no/pelo/via convênio" (ou a legenda "convênio" na foto) lança
+  NELE e o pagar depois não roda. Dois convênios: a marca do nome decide ("no
+  convênio do posto"); sem ela, pergunta só entre eles. Sem convênio
+  cadastrado, tudo como antes. ⚠️ Conta chamada "Convênio" achada só pela
+  palavra ("paguei o convênio 300" = plano de saúde) é DESCARTADA e o gasto vai
+  pra conta padrão. Os convênios só são lidos quando a frase fala "convênio".
+- **Frases novas de prazo:** "vencendo dia 10", "venc. 10", "pagamento para dia
+  10", "só/e/eu pago dia 10". De fora de propósito: "pago dia 10" solto
+  (Mercado Pago), "boleto dia 10" ("paguei o boleto dia 10") e "pra dia 10"
+  (reserva, festa). E "vence" deixou de virar nome de conta (o leitor local
+  pegava "gastei 100 no mercado, vence dia 10" → conta "vence" e perguntava).
+- Pendente: "fatura do convênio" só acha o convênio se o NOME tiver
+  "convênio" (usa o resolvedor de cartões pelo nome).
+
 ## Comprar agora, pagar depois (convênio/fiado) — Ademir, 29/12/2026
 
 - Frase de prazo na **legenda da foto** ou no **texto** ("convênio, vence dia 10",

@@ -22,7 +22,7 @@ import {
   Plus, Pencil, Trash2, X, Loader2, Wallet as WalletIcon, Wallet,
   TrendingUp, CreditCard, PiggyBank, Banknote, CheckCircle2,
   Archive, ArchiveRestore, ArrowDownUp, ArrowLeftRight, DollarSign,
-  Shield, Star, Sparkles, AlertCircle, ChevronDown, ChevronRight, Landmark, Building2,
+  Shield, Star, Sparkles, AlertCircle, ChevronDown, ChevronRight, Landmark, Building2, Receipt,
 } from 'lucide-react';
 import { useValores } from '@/lib/valores-ocultos';
 import BotaoOlhoValores from '@/components/ui/BotaoOlhoValores';
@@ -39,6 +39,10 @@ const ORDEM_KEY = 'sora-contas-ordem';
 // CONFIGURAÇÕES
 // ─────────────────────────────────────────────────────────────
 const TIPOS = ['Corrente', 'Poupança', 'Vale Alimentação', 'Dinheiro'] as const;
+// Convênio (migration 253): só na CRIAÇÃO. É gravado como cartão manual
+// (tipo 'Crédito' + convenio: true) — ganha a conta única do mês, o "Paguei"
+// e o aviso de atraso da aba Cartões. Editar/pagar fica lá.
+const CONVENIO = 'Convênio';
 
 const TIPO_ICON: Record<string, any> = {
   'Corrente':         WalletIcon,
@@ -47,6 +51,7 @@ const TIPO_ICON: Record<string, any> = {
   'Vale-Alimentação': Banknote,
   'Vale Alimentação': Banknote,
   'Dinheiro':         Banknote,
+  'Convênio':         Receipt,
 };
 
 const TIPO_HUE: Record<string, number> = {
@@ -56,6 +61,7 @@ const TIPO_HUE: Record<string, number> = {
   'Vale-Alimentação': 35,
   'Vale Alimentação': 35,
   'Dinheiro':         50,
+  'Convênio':         280,
 };
 
 // Gradientes de banco — tom rico para o avatar circular
@@ -113,6 +119,10 @@ interface Wallet {
   // mora a hora da última sincronização.
   of_conta_id?: string | null;
   of_consent_id?: string | null;
+  // Convênio (migration 253): cartão manual com conta única no mês.
+  convenio?: boolean;
+  dia_vencimento?: number | null;
+  dia_fechamento?: number | null;
   dono?: { id: string; name: string; phone?: string; avatar_url?: string | null; avatar_preset?: string | null; avatar_cor?: string | null } | null;
 }
 
@@ -122,9 +132,22 @@ interface Form {
   saldo: string;
   cheque: string;   // limite de cheque especial (R$)
   moeda: string;    // ISO 4217 — 'BRL' por padrão
+  venc: string;     // convênio: dia de vencimento (1-31)
+  fech: string;     // convênio: dia de fechamento (opcional)
 }
 
-const FORM_VAZIO: Form = { nome: '', tipo: 'Corrente', saldo: '', cheque: '', moeda: 'BRL' };
+const FORM_VAZIO: Form = { nome: '', tipo: 'Corrente', saldo: '', cheque: '', moeda: 'BRL', venc: '', fech: '' };
+
+// Dia do mês digitado (1-31) ou null.
+const diaDoMes = (v: string): number | null => {
+  const n = parseInt(String(v || '').replace(/\D/g, ''), 10);
+  return n >= 1 && n <= 31 ? n : null;
+};
+// Fechamento padrão do convênio: a VÉSPERA do vencimento. Com fechamento =
+// vencimento, o ciclo (services/cicloFatura.js) joga o pagamento pro mês
+// seguinte; com a véspera, "vence dia 10" cobra no dia 10 o que foi comprado
+// até o dia 9. Dia 1 → fecha no dia 31 (o último do mês, pelo clamp).
+const fechamentoPadrao = (venc: number): number => (venc > 1 ? venc - 1 : 31);
 
 type Tab = 'ativas' | 'arquivadas';
 
@@ -135,6 +158,7 @@ export default function ContasClient({ phoneInicial, initialData }: { phoneInici
   const fmt = useDinheiro();
   const moedaBase = useMoedaBase();
   const { phone: authPhone, perfil, limiteDe } = useAuth();
+  const limiteCartoes = limiteDe('cartoes');
   const phone = authPhone || phoneInicial || ''; // SSR: phone do servidor até hidratar
 
   const [wallets,    setWallets]    = useState<Wallet[]>([]);
@@ -229,6 +253,10 @@ export default function ContasClient({ phoneInicial, initialData }: { phoneInici
   // Cartões de crédito NÃO aparecem aqui — eles têm a aba própria (Cartão de
   // crédito). Esta aba é só de contas bancárias, pra não confundir.
   const semCartoes       = useMemo(() => wallets.filter(w => w.tipo !== 'Crédito'), [wallets]);
+  // Convênios moram na aba Cartões (são cartões manuais), mas são cadastrados
+  // aqui e aparecem numa seção própria, pra quem procura em Contas.
+  const convenios        = useMemo(() => wallets.filter(w => w.tipo === 'Crédito' && w.convenio && !w.arquivada), [wallets]);
+  const totalCartoes     = useMemo(() => wallets.filter(w => w.tipo === 'Crédito').length, [wallets]);
   const walletsAtivas    = useMemo(() => semCartoes.filter(w => !w.arquivada), [semCartoes]);
   const walletsArquivadas= useMemo(() => semCartoes.filter(w => w.arquivada),  [semCartoes]);
   // ⚠️ Conta "só da empresa" (Sora Negócios): não é dinheiro da pessoa. Sai do
@@ -267,7 +295,7 @@ export default function ContasClient({ phoneInicial, initialData }: { phoneInici
       setEditando(w);
       setForm({ nome: w.nome, tipo: w.tipo, saldo: String(w.saldo),
                 cheque: w.cheque_especial ? String(w.cheque_especial) : '',
-                moeda: normalizarMoeda(w.moeda) });
+                moeda: normalizarMoeda(w.moeda), venc: '', fech: '' });
     } else {
       setEditando(null);
       // ⚠️ Conta nova nasce na moeda BASE do grupo, não em real: o formulário
@@ -289,6 +317,41 @@ export default function ContasClient({ phoneInicial, initialData }: { phoneInici
       setErro('Telefone não vinculado. Vincule o WhatsApp antes de criar uma conta.');
       return;
     }
+    // ── Convênio: cartão manual marcado (migration 253) ──────────────────
+    if (!editando && form.tipo === CONVENIO) {
+      const venc = diaDoMes(form.venc);
+      if (!venc) { setErro('Informe o dia de vencimento (1 a 31).'); return; }
+      const fechDigitado = form.fech.trim() ? diaDoMes(form.fech) : null;
+      if (form.fech.trim() && !fechDigitado) { setErro('O dia de fechamento vai de 1 a 31.'); return; }
+      // Conta como cartão: é um, por dentro (mesmo teto da aba Cartões).
+      if (Number.isFinite(limiteCartoes) && totalCartoes >= limiteCartoes) {
+        setErro(`Seu plano permite ${limiteCartoes} cartões, e o convênio conta como um. Faça upgrade para Premium para ter ilimitados.`);
+        return;
+      }
+      setSalvando(true); setErro('');
+      try {
+        await api.wallets.salvar({
+          phone,
+          nome: form.nome.trim(),
+          tipo: 'Crédito',
+          convenio: true,
+          novo: true,
+          saldo: 0,
+          limite: 0,
+          dia_vencimento: venc,
+          dia_fechamento: fechDigitado ?? fechamentoPadrao(venc),
+        });
+        setSucesso(true);
+        await carregar();
+        setTimeout(fecharModal, 1000);
+      } catch (e: unknown) {
+        setErro(e instanceof Error ? e.message : 'Erro ao salvar o convênio.');
+      } finally {
+        setSalvando(false);
+      }
+      return;
+    }
+
     setSalvando(true); setErro('');
 
     const payload = {
@@ -535,6 +598,47 @@ export default function ContasClient({ phoneInicial, initialData }: { phoneInici
         {/* ═══════════════════════════════════════════════════════
             CONTAS DA EMPRESA — ficam no Sora Negócios
         ═══════════════════════════════════════════════════════ */}
+        {tab === 'ativas' && convenios.length > 0 && (
+          <section aria-labelledby="titulo-convenios" className="space-y-3 animate-fade-in">
+            <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
+              <div className="min-w-0">
+                <h2 id="titulo-convenios" className="font-semibold text-foreground flex items-center gap-2">
+                  <Receipt size={16} aria-hidden="true" /> Convênios
+                </h2>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  As compras do mês somam numa conta só, que você paga no vencimento. Não saem do seu saldo antes disso.
+                </p>
+              </div>
+              <Link href="/cartao-de-credito" className="min-h-11 inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline">
+                Ver e pagar em Cartões <ChevronRight size={14} aria-hidden="true" />
+              </Link>
+            </div>
+            <ul className="grid md:grid-cols-2 gap-3">
+              {convenios.map(c => (
+                <li key={c.id}>
+                  <Link
+                    href="/cartao-de-credito"
+                    className="flex items-center gap-3 rounded-2xl p-4 bg-card border border-border hover:border-primary/40 transition-colors min-h-11"
+                  >
+                    <span className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0"
+                          style={{ background: 'hsl(280 70% 50% / .12)' }}>
+                      <Receipt size={18} style={{ color: 'hsl(280 60% 55%)' }} aria-hidden="true" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-semibold text-foreground truncate">{c.nome}</span>
+                      <span className="block text-xs text-muted-foreground">
+                        {c.dia_vencimento ? `Vence todo dia ${c.dia_vencimento}` : 'Sem dia de vencimento'}
+                        {c.dia_fechamento ? ` · compras até o dia ${c.dia_fechamento}` : ''}
+                      </span>
+                    </span>
+                    <ChevronRight size={16} className="text-muted-foreground flex-shrink-0" aria-hidden="true" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
         {tab === 'ativas' && ativasEmpresa.length > 0 && (
           <section aria-labelledby="titulo-contas-empresa" className="space-y-3 animate-fade-in">
             <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
@@ -957,6 +1061,10 @@ function ContaModal({
   onSalvar: () => void;
 }) {
   const moedaBase = useMoedaBase();
+  const ehConvenio = !editando && form.tipo === CONVENIO;
+  const tiposDoForm: string[] = editando ? [...TIPOS] : [...TIPOS, CONVENIO];
+  const vencNum = diaDoMes(form.venc);
+  const fechNum = form.fech.trim() ? diaDoMes(form.fech) : (vencNum ? fechamentoPadrao(vencNum) : null);
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4"
@@ -1013,7 +1121,7 @@ function ContaModal({
               </label>
               <input
                 type="text"
-                placeholder="Ex: Nubank, Itaú, Carteira..."
+                placeholder={ehConvenio ? 'Ex: Convênio Farmácia, Mercado da empresa...' : 'Ex: Nubank, Itaú, Carteira...'}
                 value={form.nome}
                 onChange={e => setForm(f => ({ ...f, nome: e.target.value }))}
                 className="input py-3"
@@ -1027,7 +1135,7 @@ function ContaModal({
                 Tipo da conta
               </label>
               <div className="grid grid-cols-2 gap-2">
-                {TIPOS.map(t => {
+                {tiposDoForm.map(t => {
                   const Icon = TIPO_ICON[t] || WalletIcon;
                   const hue  = TIPO_HUE[t];
                   const isActive = form.tipo === t;
@@ -1055,6 +1163,53 @@ function ContaModal({
               </div>
             </div>
 
+            {ehConvenio && (
+              <div className="space-y-4">
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label htmlFor="conv-venc" className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest mb-2 block">
+                      Vence todo dia
+                    </label>
+                    <input
+                      id="conv-venc"
+                      type="text"
+                      inputMode="numeric"
+                      placeholder="Ex: 10"
+                      maxLength={2}
+                      value={form.venc}
+                      onChange={e => setForm(f => ({ ...f, venc: e.target.value.replace(/\D/g, '').slice(0, 2) }))}
+                      className="input py-3 tabular text-lg font-semibold"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="conv-fech" className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest mb-2 block">
+                      Fecha no dia <span className="text-muted-foreground/60 normal-case font-medium">(opcional)</span>
+                    </label>
+                    <input
+                      id="conv-fech"
+                      type="text"
+                      inputMode="numeric"
+                      placeholder={vencNum ? String(fechamentoPadrao(vencNum)) : 'Ex: 9'}
+                      maxLength={2}
+                      value={form.fech}
+                      onChange={e => setForm(f => ({ ...f, fech: e.target.value.replace(/\D/g, '').slice(0, 2) }))}
+                      className="input py-3 tabular text-lg font-semibold"
+                    />
+                  </div>
+                </div>
+                <p className="text-[11px] text-muted-foreground leading-relaxed flex items-start gap-1.5">
+                  <AlertCircle size={11} className="flex-shrink-0 mt-0.5" />
+                  {vencNum && fechNum
+                    ? <span>O que você comprar até o dia <b className="text-foreground">{fechNum}</b> entra na conta que vence no dia <b className="text-foreground">{vencNum}</b>. Nada sai do seu saldo antes de você pagar.</span>
+                    : <span>As compras do mês somam numa conta só. Nada sai do seu saldo antes de você pagar.</span>}
+                </p>
+                <p className="text-[11px] text-muted-foreground leading-relaxed">
+                  No WhatsApp, é só dizer <b className="text-foreground">comprei 50 no convênio</b> ou mandar a foto da nota com a legenda <b className="text-foreground">convênio</b>.
+                </p>
+              </div>
+            )}
+
+            {!ehConvenio && (<>
             {/* Moeda da conta — conta internacional (Nomad, Wise, Revolut…).
                 ⚠️ Fica ANTES do saldo de propósito: o símbolo do campo abaixo
                 muda com esta escolha, então escolher depois faria o usuário
@@ -1143,6 +1298,7 @@ function ContaModal({
                 Limite pra conta ficar negativa (transferências podem usar o cheque especial)
               </p>
             </div>
+            </>)}
 
             {/* Erro */}
             {erro && (
@@ -1171,7 +1327,7 @@ function ContaModal({
               >
                 {salvando
                   ? <><Loader2 size={15} className="animate-spin" /> Salvando...</>
-                  : 'Salvar conta'
+                  : ehConvenio ? 'Salvar convênio' : 'Salvar conta'
                 }
               </button>
             </div>
