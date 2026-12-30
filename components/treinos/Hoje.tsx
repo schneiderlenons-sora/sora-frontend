@@ -49,8 +49,9 @@ export default function Hoje({ fichas, sessoes, hoje, onComecar, onModelos, onNo
   const daSemana = sessoes.filter((s) => s.data >= semana[0].iso && s.data <= semana[6].iso);
   const minSemana = daSemana.reduce((a, s) => a + (s.duracao_min || 0), 0);
   const metaSemana = new Set(fichas.flatMap((f) => f.dias)).size;
-  const sessaoHoje = sessoes.find((s) => s.data === hoje);
-  const sugeridaFeita = !!h.sugerida && sessoes.some((s) => s.data === hoje && s.ficha_id === h.sugerida!.id);
+  // A sessão de HOJE desta ficha (não a primeira do dia: pode ter sido outra ficha).
+  const sessaoHoje = h.sugerida ? sessoes.find((s) => s.data === hoje && s.ficha_id === h.sugerida!.id) : undefined;
+  const sugeridaFeita = !!sessaoHoje;
 
   // ── Sem ficha nenhuma: as duas portas de entrada.
   if (h.motivo === 'vazio') {
