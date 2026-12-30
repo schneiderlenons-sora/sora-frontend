@@ -170,6 +170,9 @@ export const GRUPOS: GrupoNav[] = [
           // da rota ia pro endereço que redireciona, não pro painel.
           { href: '/grow/estudos/dashboard', label: 'Estudos', icone: 'GraduationCap', gate: 'grow_estudos', badge: 'Premium' },
           { href: '/grow/saude/dashboard',   label: 'Saúde',   icone: 'Activity',      gate: 'grow_saude',   badge: 'Premium', semAndroid: true },
+          // Fichas, modo treino e histórico (254). Saiu de dentro da Saúde; mesmo
+          // plano e fora do Android pelo mesmo motivo (declaração de saúde da Play).
+          { href: '/grow/treinos',           label: 'Treinos', icone: 'Dumbbell',      gate: 'grow_saude',   badge: 'Premium', semAndroid: true },
           { href: '/grow/bem-estar', label: 'Bem-estar', icone: 'Heart' },
         ],
       },

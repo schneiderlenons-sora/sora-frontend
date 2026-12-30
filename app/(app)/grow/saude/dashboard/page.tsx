@@ -170,7 +170,7 @@ export default function SaudeDashboardPage() {
       <div className="grid grid-cols-2 md:grid-cols-4 gap-2 animate-fade-in" style={{ animationDelay: '240ms' }}>
         <QuickAction icon={Scale}     label="Registrar peso"  onClick={() => setModalPeso(true)} />
         <QuickActionLink icon={Plus}  label="Registrar refeição" href="/grow/saude/nutricao" />
-        <QuickActionLink icon={Dumbbell} label="Registrar treino" href="/grow/saude/treinos" />
+        <QuickActionLink icon={Dumbbell} label="Registrar treino" href="/grow/treinos" />
         <QuickActionLink icon={CalendarHeart} label="Consultas" href="/grow/saude/consultas" />
       </div>
 

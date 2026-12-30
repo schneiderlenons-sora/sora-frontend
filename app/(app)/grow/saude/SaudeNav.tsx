@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useEffect, useRef } from 'react';
 import { usePathname } from 'next/navigation';
 import {
-  LayoutDashboard, Dumbbell, Apple,
+  LayoutDashboard, Apple,
   CalendarHeart, Pill, Ruler, Droplet, HeartPulse, CalendarCheck, Activity,
 } from 'lucide-react';
 
@@ -16,7 +16,6 @@ const TABS: { href: string; label: string; icon: typeof Pill }[] = [
   { href: '/grow/saude/sintomas',  label: 'Sintomas',   icon: HeartPulse },
   { href: '/grow/saude/pressao',   label: 'Pressão',    icon: Activity },
   { href: '/grow/saude/cuidados',  label: 'Cuidados',   icon: CalendarCheck },
-  { href: '/grow/saude/treinos',   label: 'Treinos',    icon: Dumbbell },
   { href: '/grow/saude/nutricao',  label: 'Nutrição',   icon: Apple },
   { href: '/grow/saude/consultas', label: 'Consultas',  icon: CalendarHeart },
   { href: '/grow/saude/remedios',  label: 'Remédios',   icon: Pill },

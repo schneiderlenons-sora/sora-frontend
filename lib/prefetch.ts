@@ -204,6 +204,9 @@ const DADOS_DO_MENU: Record<string, (p: string, ctx: CtxMenu) => ItemAquecimento
     { key: `casa:manut:${p}`, buscar: () => api.grow.manutencoes.listar(p) },
     { key: `casa:receitas:${p}`, buscar: () => api.grow.receitas.listar(p) },
   ],
+  '/grow/treinos': (p) => [
+    { key: `treino:painel:${p}`, buscar: () => api.saude.treino.painel() },
+  ],
   '/grow/veiculos': (p) => [
     { key: `veiculos:${p}`, buscar: () => api.grow.veiculos.listar(p) },
   ],

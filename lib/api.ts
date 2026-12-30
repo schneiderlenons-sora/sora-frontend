@@ -82,6 +82,11 @@ export type ConsultorEstado =
   | { liberado: true; liberando: true }
   | { liberado: true; liberando?: false; saldo: ConsultorSaldo; mensagens: ConsultorMensagem[] };
 
+export interface ResumoSessaoTreino {
+  duracao_min: number | null; volume_kg: number; series_feitas: number; exercicios: number;
+  recordes: { exercicio_ref: string; exercicio_nome: string; tipo: 'carga' | 'reps'; valor: number; reps: number; antes: number }[];
+}
+
 async function req<T>(path: string, options: RequestInit = {}): Promise<T> {
   const url = `${BASE}${path}`;
 
@@ -1538,6 +1543,22 @@ export const api = {
       registrar:   (body: any) => req<any>('/api/saude/treino-registros', { method: 'POST', body: JSON.stringify(body) }),
       deletarReg:  (id: string, phone: string) =>
         req(`/api/saude/treino-registros/${id}`, { method: 'DELETE', body: JSON.stringify({ phone }) }),
+    },
+
+    // Aba Treinos (migration 254): fichas, sessões com séries, exercícios próprios.
+    treino: {
+      painel:        () => req<import('@/lib/treinos/regras').Painel>('/api/saude/treino/painel'),
+      criarFicha:    (body: unknown) => req<{ id: string }>('/api/saude/treino/fichas', { method: 'POST', body: JSON.stringify(body) }),
+      criarLote:     (fichas: unknown[]) => req<{ criadas: number }>('/api/saude/treino/fichas/lote', { method: 'POST', body: JSON.stringify({ fichas }) }),
+      editarFicha:   (id: string, body: unknown) => req<{ id: string }>(`/api/saude/treino/fichas/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+      ordenarFichas: (ids: string[]) => req('/api/saude/treino/fichas-ordem', { method: 'PUT', body: JSON.stringify({ ids }) }),
+      apagarFicha:   (id: string) => req(`/api/saude/treino/fichas/${id}`, { method: 'DELETE' }),
+      criarExercicio:(body: { nome: string; musculo: string; equipamento?: string | null }) =>
+        req<import('@/lib/treinos/regras').ExercicioProprio>('/api/saude/treino/exercicios', { method: 'POST', body: JSON.stringify(body) }),
+      apagarExercicio: (id: string) => req(`/api/saude/treino/exercicios/${id}`, { method: 'DELETE' }),
+      salvarSessao:  (body: unknown) => req<{ registro: { id: string }; resumo: ResumoSessaoTreino }>('/api/saude/treino/sessoes', { method: 'POST', body: JSON.stringify(body) }),
+      seriesDaSessao:(id: string) => req<{ exercicio_ref: string; exercicio_nome: string; musculo: string | null; ordem_exercicio: number; n: number; carga: number | null; reps: number | null }[]>(`/api/saude/treino/sessoes/${id}/series`),
+      apagarSessao:  (id: string) => req(`/api/saude/treino/sessoes/${id}`, { method: 'DELETE' }),
     },
 
     consultas: {
