@@ -3,7 +3,7 @@
 // Sora Grow · Treinos (migration 254). Fichas, modo treino e histórico.
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Dumbbell, Play, Timer } from 'lucide-react';
+import { Dumbbell, Play, Timer, Sun, ClipboardList, History } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { api } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
@@ -22,9 +22,9 @@ import ModelosFolha from '@/components/treinos/ModelosFolha';
 import { Bloco, COR } from '@/components/treinos/ui';
 
 const ABAS = [
-  { id: 'hoje', nome: 'Hoje' },
-  { id: 'fichas', nome: 'Fichas' },
-  { id: 'historico', nome: 'Histórico' },
+  { id: 'hoje', nome: 'Hoje', icone: Sun },
+  { id: 'fichas', nome: 'Fichas', icone: ClipboardList },
+  { id: 'historico', nome: 'Histórico', icone: History },
 ] as const;
 type Aba = (typeof ABAS)[number]['id'];
 const LETRA_FICHA = ['Treino A', 'Treino B', 'Treino C', 'Treino D', 'Treino E', 'Treino F'];
@@ -116,15 +116,16 @@ export default function TreinosPage() {
         <Bloco><p className="text-sm text-muted-foreground text-center py-8 px-4">A aba Treinos está sendo preparada. Volte em alguns minutos.</p></Bloco>
       ) : error || !data ? <ErroCard onRetry={() => mutate()} /> : (
         <>
-          <div role="tablist" aria-label="Seções de Treinos"
-            className="sticky top-2 z-20 grid grid-cols-3 gap-1 rounded-2xl border border-border/50 p-1 backdrop-blur-xl" style={{ background: 'hsl(var(--bg-card) / 0.8)' }}>
-            {ABAS.map((a) => {
-              const on = aba === a.id;
+          {/* Mesmo visual da sub-navegação da Saúde (SaudeNav). */}
+          <div role="tablist" aria-label="Seções de Treinos" className="flex items-center gap-1 -mx-1 px-1">
+            {ABAS.map(({ id, nome, icone: Icon }) => {
+              const on = aba === id;
               return (
-                <button key={a.id} role="tab" aria-selected={on} type="button" onClick={() => irPara(a.id)}
-                  className={`rounded-xl text-sm font-bold transition ${on ? 'text-white shadow-md' : 'text-muted-foreground hover:text-foreground'}`}
-                  style={{ minHeight: 44, background: on ? COR : 'transparent' }}>
-                  {a.nome}
+                <button key={id} role="tab" aria-selected={on} type="button" onClick={() => irPara(id)}
+                  className={`relative flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all ${
+                    on ? 'bg-primary text-white shadow-sm shadow-primary/20' : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'}`}>
+                  <Icon size={12} aria-hidden />
+                  {nome}
                 </button>
               );
             })}
