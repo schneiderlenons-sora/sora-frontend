@@ -65,50 +65,48 @@ export interface LinhaMosaico { inicio: number; altura: number; larguras: number
  * @param largura largura disponível, em px
  * @param alvo    altura que a linha "quer" ter
  * @param gap     espaço entre fotos
- * Cada linha completa fecha na largura exata (a última foto absorve o
- * arredondamento). A última linha só estica se já estiver quase cheia; senão
- * fica na altura alvo, alinhada à esquerda.
+ *
+ * PARTIÇÃO BALANCEADA: entre todas as formas de dividir as fotos (na ordem) em
+ * linhas, fica a que deixa cada linha mais perto da altura alvo. TODA linha
+ * fecha na largura exata, a última inclusive: o mosaico vira um bloco
+ * retangular, sem vão no fim (no encaixe guloso a última linha sobrava curta).
+ * Poucas fotos que não chegam a encher uma linha ficam na altura alvo, à esquerda.
  */
 export function montarLinhas(props: number[], largura: number, alvo: number, gap: number): LinhaMosaico[] {
-  const linhas: LinhaMosaico[] = [];
-  if (!(largura > 0) || !(alvo > 0)) return linhas;
-  const alturaQueFecha = (soma: number, k: number) => (largura - gap * (k - 1)) / soma;
+  const n = props.length;
+  if (!n || !(largura > 0) || !(alvo > 0)) return [];
   const larguras = (ps: number[], h: number, fecha: boolean) => {
     const ws = ps.map((p) => Math.max(1, Math.round(p * h)));
     if (fecha && ws.length) ws[ws.length - 1] = Math.max(1, largura - gap * (ws.length - 1) - ws.slice(0, -1).reduce((a, b) => a + b, 0));
     return ws;
   };
-  let i = 0;
-  while (i < props.length) {
-    let soma = 0, k = 0;
-    // Junta fotos até a linha, na altura alvo, passar da largura.
-    while (i + k < props.length && (k === 0 || soma * alvo + gap * (k - 1) < largura)) { soma += props[i + k]; k++; }
-    const cheia = soma * alvo + gap * (k - 1) >= largura;
-    if (!cheia) {
-      // Última linha: estica só se já ocupa ~75% da largura.
-      const ocupa = (soma * alvo + gap * (k - 1)) / largura;
-      const h = ocupa >= 0.75 ? alturaQueFecha(soma, k) : alvo;
-      // Uma foto sozinha no fim deixa um buraco: entra na linha de cima, se ela não ficar baixa demais.
-      const ant = linhas[linhas.length - 1];
-      if (k === 1 && ocupa < 0.75 && ant) {
-        const n = ant.larguras.length + 1;
-        const ps = props.slice(ant.inicio, i + 1);
-        const hJunta = alturaQueFecha(ps.reduce((a, b) => a + b, 0), n);
-        if (hJunta >= alvo * 0.6) { linhas[linhas.length - 1] = { inicio: ant.inicio, altura: Math.round(hJunta), larguras: larguras(ps, hJunta, true) }; break; }
-      }
-      linhas.push({ inicio: i, altura: Math.round(h), larguras: larguras(props.slice(i, i + k), h, ocupa >= 0.75) });
-      break;
+  const soma = props.reduce((a, b) => a + b, 0);
+  if (soma * alvo + gap * (n - 1) < largura * 0.75) return [{ inicio: 0, altura: alvo, larguras: larguras(props, alvo, false) }];
+
+  const MAX_POR_LINHA = 12;
+  const custo = new Array<number>(n + 1).fill(Infinity);
+  const de = new Array<number>(n + 1).fill(0);
+  custo[0] = 0;
+  for (let j = 1; j <= n; j++) {
+    let s = 0;
+    for (let i = j - 1; i >= 0 && j - i <= MAX_POR_LINHA; i--) {
+      s += props[i];
+      const h = (largura - gap * (j - i - 1)) / s;
+      if (h <= 0) break;
+      // Erro relativo ao quadrado; linha alta demais pesa o dobro (uma foto enorme chama mais atenção).
+      const d = (h - alvo) / alvo;
+      const c = custo[i] + d * d * (d > 0 ? 2 : 1);
+      if (c < custo[j]) { custo[j] = c; de[j] = i; }
     }
-    // Com ou sem a última foto que entrou: fica a que deixa a altura mais perto do alvo.
-    let h = alturaQueFecha(soma, k);
-    if (k > 1) {
-      const hSem = alturaQueFecha(soma - props[i + k - 1], k - 1);
-      if (Math.abs(hSem - alvo) < Math.abs(h - alvo)) { k--; soma -= props[i + k]; h = hSem; }
-    }
-    linhas.push({ inicio: i, altura: Math.round(h), larguras: larguras(props.slice(i, i + k), h, true) });
-    i += k;
   }
-  return linhas;
+  const cortes: number[] = [];
+  for (let j = n; j > 0; j = de[j]) cortes.unshift(de[j]);
+  return cortes.map((i, k) => {
+    const j = k + 1 < cortes.length ? cortes[k + 1] : n;
+    const ps = props.slice(i, j);
+    const h = (largura - gap * (ps.length - 1)) / ps.reduce((a, b) => a + b, 0);
+    return { inicio: i, altura: Math.round(h), larguras: larguras(ps, h, true) };
+  });
 }
 
 /**
