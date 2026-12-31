@@ -1201,6 +1201,14 @@ export default function OpenFinancePage() {
                   Ao continuar, abrimos o ambiente seguro do banco pra você autorizar o acesso. A Sora
                   nunca vê sua senha.
                 </p>
+                {/* O erro também precisa aparecer AQUI: o aviso da página fica atrás
+                    da janela, e a pessoa via só "Iniciando…" e a mesma tela de volta
+                    (Erivelto, 31/12/2026). */}
+                {erro && (
+                  <p role="alert" className="text-xs leading-relaxed text-red-600 dark:text-red-400 flex items-start gap-1.5">
+                    <AlertCircle size={14} className="flex-shrink-0 mt-0.5" /> <span className="break-words">{erro}</span>
+                  </p>
+                )}
                 <div className="flex gap-2">
                   <button onClick={() => setInstSel(null)} className="h-11 px-4 rounded-xl text-sm font-semibold text-muted-foreground hover:text-foreground">Voltar</button>
                   <button onClick={conectar} disabled={conectando}
