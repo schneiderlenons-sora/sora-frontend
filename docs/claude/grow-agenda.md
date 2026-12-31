@@ -777,12 +777,13 @@ Pedido: ao registrar um curso ou concurso, cadastrar módulos e aulas com a dura
 
 ## Mapa dos sonhos (30/12/2026, pedido do dono) — migration 255
 
-Grow → Metas de vida → subaba **Mapa dos sonhos** (`?aba=mapa`, `components/grow/metas/MapaSonhos.tsx`). Fotos das metas num mosaico de **linhas justificadas** (`lib/mapa-sonhos.ts`, `eval:mapa-sonhos` com 4000 mosaicos aleatórios): toda linha fecha na largura, a última só estica se estiver ~75% cheia.
+Grow → Metas de vida → subaba **Mapa dos sonhos** (`?aba=mapa`, `components/grow/metas/MapaSonhos.tsx`). Fotos das metas num mosaico por **partição balanceada** (`montarLinhas` em `lib/mapa-sonhos.ts`, `eval:mapa-sonhos`: 4000 mosaicos + 2000 papéis de parede): escolhe a divisão em linhas que deixa cada uma mais perto da altura alvo (custo em log, simétrico), e TODA linha fecha na largura, a última inclusive. ⚠️ O encaixe guloso deixava vão no fim, e o custo que pesava só a linha alta juntava tudo numa linha baixa: os dois já foram testados e trocados. Poucas fotos (menos de ~75% de uma linha) ficam na altura alvo. Papel de parede: `linhasDoPapel` repete as fotos até cobrir a tela, só linhas completas.
 - Cada foto vira DUAS no aparelho (`lib/mapa-sonhos-imagem.ts`): grande 1600 px (apresentação e papel de parede) e pequena 640 px (mosaico), WebP (JPEG no Safari que não gera WebP). Sobe por link assinado: preparar → storage → confirmar.
 - ⚠️ **Contam no espaço do Drive** (decisão do dono): `espacoDrive.usoDoDrive` lê `mapa_sonhos_fotos` para não tratá-las como órfãs. Caminho sempre `{pessoa}/mapa-…`; envio não confirmado em 24h é limpo ao listar.
 - ⚠️ **Egress:** o backend reaproveita o mesmo link assinado por horas (`services/mapaSonhos.js`), e o upload grava cache de 1 ano: o navegador não baixa tudo de novo a cada visita. A chave SWR `mapa-sonhos:` fica fora do cache em disco (links assinados).
 - Foto ligada a UMA meta: de vida (progresso pelo mesmo `montarMetas` da aba) ou de dinheiro (guardado + investido, do grupo). Alcançada → selo "Conquistado" e vai para a faixa Conquistas.
 - Palavra do ano (`mapa_sonhos`): em dezembro o rótulo já é do ano seguinte (`anoDaPalavra`). Modo apresentação (tela cheia, zoom lento, sem zoom com menos movimento) e papel de parede 1080×2340 (Compartilhar no celular, download no computador).
+- Testado em produção 30/12 (comercialsora, tudo apagado depois): upload de 8 formatos, edição, meta de dinheiro e de vida (selo), palavra, apresentação, papel de parede, Drive contando 2 arquivos por foto, celular claro/escuro.
 - "Resetar conta" com o Grow apaga as fotos e os arquivos (`routes/users.js`). Mesmo acesso das Metas de vida (`requireGrow`).
 
 
