@@ -43,7 +43,16 @@ export interface FotoMapa {
 }
 
 export type ModoMapa = 'quadro' | 'mosaico';
-export interface MapaSonhos { palavra: string | null; modo?: ModoMapa | null; formato?: FormatoQuadro | null; fotos: FotoMapa[] }
+export interface MapaSonhos {
+  palavra: string | null;
+  modo?: ModoMapa | null;
+  formato?: FormatoQuadro | null;
+  /** 257: quanto o quadro é mais comprido que o normal, por formato. */
+  tamanho?: Partial<Record<FormatoQuadro, number>> | null;
+  /** 257: frases soltas do quadro. */
+  textos?: TextoQuadro[];
+  fotos: FotoMapa[];
+}
 
 export interface OpcoesMapa {
   vida: Array<{ id: string; titulo: string; icone: string | null; concluida: boolean }>;
@@ -167,7 +176,11 @@ export const raioPara = (w: number, h: number) => Math.round(Math.max(12, Math.m
 export type FormatoQuadro = 'deitado' | 'em_pe';
 export type Moldura = 'simples' | 'polaroid' | 'fita';
 export interface PosicaoQuadro { x: number; y: number; l: number; r: number; z: number }
-export interface Recorte { z: number; x: number; y: number }
+/** Corte da foto (257), em fração da foto. */
+export interface Corte { x: number; y: number; w: number; h: number }
+/** Zoom da 256 (antes do corte): ainda pode estar salvo. */
+export interface ZoomAntigo { z: number; x: number; y: number }
+export type Recorte = Corte | ZoomAntigo;
 
 /** Largura sobre altura do quadro. */
 export const ASPECTO: Record<FormatoQuadro, number> = { deitado: 4 / 3, em_pe: 9 / 16 };
@@ -175,23 +188,111 @@ export const ASPECTO: Record<FormatoQuadro, number> = { deitado: 4 / 3, em_pe: 9
 /** Polaroid: borda em fração da LARGURA da foto (lados e topo, e a base mais larga). */
 export const POLAROID = { lado: 0.05, base: 0.2 };
 
-/** Altura sobre largura da peça (a foto com a moldura). Pura. */
-export function razaoDaPeca(largura: number, altura: number, moldura?: Moldura | null) {
-  const p = proporcao(largura, altura);
+/** Altura sobre largura da peça (a foto com a moldura). `corte` = o pedaço da foto que aparece. Pura. */
+export function razaoDaPeca(largura: number, altura: number, moldura?: Moldura | null, corte?: Corte | null) {
+  const p = corte ? proporcaoDoCorte(largura, altura, corte) : proporcao(largura, altura);
   return moldura === 'polaroid' ? POLAROID.lado + (1 - 2 * POLAROID.lado) / p + POLAROID.base : 1 / p;
+}
+
+/** Formato (largura/altura, em pixels) do pedaço cortado. Pura. */
+export const proporcaoDoCorte = (largura: number, altura: number, c: Corte) => (c.w * Math.max(1, largura)) / (c.h * Math.max(1, altura));
+
+/** Sem corte: o miolo da foto no formato do mosaico (panorâmica e foto muito comprida são aparadas). Pura. */
+export function corteCentral(largura: number, altura: number): Corte {
+  const real = largura > 0 && altura > 0 ? largura / altura : 1, p = proporcao(largura, altura);
+  if (real > p) { const w = p / real; return { x: (1 - w) / 2, y: 0, w, h: 1 }; }
+  if (real < p) { const h = real / p; return { x: 0, y: (1 - h) / 2, w: 1, h }; }
+  return { x: 0, y: 0, w: 1, h: 1 };
+}
+
+/** O pedaço da foto que aparece no quadro: o corte salvo, o zoom antigo convertido ou o miolo. Pura. */
+export function corteDaFoto(f: { largura: number; altura: number; recorte?: Recorte | null }): Corte {
+  const r = f.recorte;
+  if (r && 'w' in r) return r;
+  const base = corteCentral(f.largura, f.altura);
+  if (r && 'z' in r && r.z > 1) {
+    const k = 1 / r.z;
+    return { x: base.x + base.w * r.x * (1 - k), y: base.y + base.h * r.y * (1 - k), w: base.w * k, h: base.h * k };
+  }
+  return base;
+}
+
+/** Mesmos limites do backend: dentro da foto e com pelo menos 5% de cada lado. Pura. */
+export function limitarCorte(c: Corte): Corte {
+  const w = arred(entre(c.w, 0.05, 1), 4), h = arred(entre(c.h, 0.05, 1), 4);
+  return { x: arred(entre(c.x, 0, 1 - w), 4), y: arred(entre(c.y, 0, 1 - h), 4), w, h };
+}
+
+/** Arrasta o corte inteiro, sem sair da foto. Pura. */
+export const moverCorte = (c: Corte, dx: number, dy: number): Corte => ({ ...c, x: entre(c.x + dx, 0, 1 - c.w), y: entre(c.y + dy, 0, 1 - c.h) });
+
+/** O maior corte no formato `t` (largura/altura em pixels), centrado onde o corte está. Pura. */
+export function corteComFormato(c: Corte, t: number, largura: number, altura: number): Corte {
+  const k = largura / (t * altura); // h = w * k
+  let w = 1, h = k;
+  if (h > 1) { h = 1; w = 1 / k; }
+  const cx = c.x + c.w / 2, cy = c.y + c.h / 2;
+  return { x: entre(cx - w / 2, 0, 1 - w), y: entre(cy - h / 2, 0, 1 - h), w, h };
+}
+
+export type CantoCorte = 'nw' | 'ne' | 'sw' | 'se';
+/**
+ * Puxa um canto do corte até `ponto` (fração da foto). O canto oposto fica
+ * parado. `trava` = formato fixo (largura/altura em pixels) ou null (livre). Pura.
+ */
+export function puxarCanto(c: Corte, canto: CantoCorte, ponto: { x: number; y: number }, trava: number | null, largura: number, altura: number, min = 0.06): Corte {
+  const sx = canto[1] === 'e' ? 1 : -1, sy = canto[0] === 's' ? 1 : -1;
+  const ox = sx > 0 ? c.x : c.x + c.w, oy = sy > 0 ? c.y : c.y + c.h;
+  const maxW = sx > 0 ? 1 - ox : ox, maxH = sy > 0 ? 1 - oy : oy;
+  let w = entre((ponto.x - ox) * sx, min, maxW), h = entre((ponto.y - oy) * sy, min, maxH);
+  if (trava) {
+    const k = largura / (trava * altura);
+    h = w * k;
+    if (h > maxH) { h = maxH; w = h / k; }
+    if (h < min) { h = min; w = h / k; }
+    if (w > maxW) { w = maxW; h = w * k; }
+  }
+  return { x: sx > 0 ? ox : ox - w, y: sy > 0 ? oy : oy - h, w, h };
 }
 
 const entre = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const arred = (v: number, c: number) => Math.round(v * 10 ** c) / 10 ** c;
 
 /** Mesmos limites do backend (limparPosicao). Pura. */
-export function limitarPosicao(p: PosicaoQuadro): PosicaoQuadro {
+export function limitarPosicao(p: PosicaoQuadro, { lMin = 0.05, lMax = 1 } = {}): PosicaoQuadro {
   const ang = ((((p.r + 180) % 360) + 360) % 360) - 180;
-  return { x: arred(entre(p.x, 0, 1), 4), y: arred(entre(p.y, 0, 1), 4), l: arred(entre(p.l, 0.05, 1), 4), r: arred(ang, 1), z: Math.round(entre(p.z, -1e6, 1e6)) };
+  return { x: arred(entre(p.x, 0, 1), 4), y: arred(entre(p.y, 0, 1), 4), l: arred(entre(p.l, lMin, lMax), 4), r: arred(ang, 1), z: Math.round(entre(p.z, -1e6, 1e6)) };
 }
 
-/** Zoom dentro da moldura: 1× a 4×, foco de 0 a 1. Pura. */
-export function limitarRecorte(c: Recorte): Recorte {
+// ── Frases soltas (257) ──
+export type FonteTexto = 'simples' | 'manuscrita' | 'elegante' | 'impacto' | 'cursiva';
+export type FundoTexto = 'nenhum' | 'papel' | 'escuro';
+export interface TextoQuadro {
+  id: string;
+  texto: string;
+  fonte: FonteTexto;
+  cor: string;
+  fundo: FundoTexto;
+  quadro: Partial<Record<FormatoQuadro, PosicaoQuadro>>;
+}
+export const MAX_TEXTOS = 60;
+export const MAX_TEXTO = 80;
+export const CORES_TEXTO = ['#1f2937', '#ffffff', '#2f9e4f', '#dc2626', '#f59e0b', '#2563eb', '#db2777'];
+/** Frase: l = tamanho da letra sobre a largura do quadro (mesmo limite do backend). */
+export const limitarPosicaoTexto = (p: PosicaoQuadro) => limitarPosicao(p, { lMin: 0.012, lMax: 0.4 });
+
+// ── Tamanho do quadro (257): cresce para baixo ──
+export const TAMANHO_MAX: Record<FormatoQuadro, number> = { deitado: 3, em_pe: 2 };
+/** Largura/altura do quadro com o tamanho escolhido (k = 1 é o normal). */
+export const aspectoDoQuadro = (formato: FormatoQuadro, k = 1) => ASPECTO[formato] / Math.max(1, k);
+/**
+ * Ao mudar o tamanho, as fotos ficam onde estavam (o y é fração da ALTURA,
+ * então é reescalado); o espaço novo aparece embaixo. Pura.
+ */
+export const reescalarAltura = (p: PosicaoQuadro, k0: number, k1: number): PosicaoQuadro => ({ ...p, y: arred(entre((p.y * k0) / k1, 0, 1), 4) });
+
+/** Zoom antigo (256): 1× a 4×, foco de 0 a 1. Pura. */
+export function limitarRecorte(c: ZoomAntigo): ZoomAntigo {
   return { z: arred(entre(c.z, 1, 4), 3), x: arred(entre(c.x, 0, 1), 4), y: arred(entre(c.y, 0, 1), 4) };
 }
 
@@ -224,11 +325,11 @@ function dentro(c: number, meio: number) {
  * tamanho e ângulo variando um pouco. A última linha incompleta fica centrada.
  * `semente` 0 = arranjo padrão; outra = "Rearrumar". Pura.
  */
-export function espalhar(pecas: PecaQuadro[], formato: FormatoQuadro, semente = 0): Map<string, PosicaoQuadro> {
+export function espalhar(pecas: PecaQuadro[], formato: FormatoQuadro, semente = 0, aspecto = ASPECTO[formato]): Map<string, PosicaoQuadro> {
   const out = new Map<string, PosicaoQuadro>();
   const n = pecas.length;
   if (!n) return out;
-  const A = ASPECTO[formato];
+  const A = aspecto;
   const rmed = mediana(pecas.map((p) => p.razao));
   const cols = Math.round(entre(Math.sqrt(n * A * rmed), 1, n));
   const lins = Math.ceil(n / cols);
@@ -266,8 +367,8 @@ function cobre(a: { x: number; y: number; w: number; h: number }, b: { x: number
  * Lugar para uma foto nova num quadro já montado: entre vários lugares
  * sorteados, o que menos cobre as outras. Vai por cima de todas. Pura.
  */
-export function lugarLivre(ocupadas: Array<{ pos: PosicaoQuadro; razao: number }>, peca: PecaQuadro, formato: FormatoQuadro): PosicaoQuadro {
-  const A = ASPECTO[formato];
+export function lugarLivre(ocupadas: Array<{ pos: PosicaoQuadro; razao: number }>, peca: PecaQuadro, formato: FormatoQuadro, aspecto = ASPECTO[formato]): PosicaoQuadro {
+  const A = aspecto;
   const rnd = sorteio(`livre:${peca.id}:${formato}`);
   const l = ocupadas.length ? entre(mediana(ocupadas.map((o) => o.pos.l)), 0.12, 0.5) : formato === 'deitado' ? 0.3 : 0.5;
   const h = l * peca.razao * A;
@@ -287,16 +388,16 @@ export function lugarLivre(ocupadas: Array<{ pos: PosicaoQuadro; razao: number }
  * Nenhuma com lugar salvo: arruma todas (espalhar). Senão, as salvas ficam e as
  * novas entram nos lugares mais livres. `pendentes` = as que não tinham lugar.
  */
-export function posicoesDoQuadro(fotos: Array<PecaQuadro & { pos?: PosicaoQuadro | null }>, formato: FormatoQuadro) {
+export function posicoesDoQuadro(fotos: Array<PecaQuadro & { pos?: PosicaoQuadro | null }>, formato: FormatoQuadro, aspecto = ASPECTO[formato]) {
   const salvas = fotos.filter((f) => f.pos);
-  if (!salvas.length) return { pos: espalhar(fotos, formato), pendentes: fotos.map((f) => f.id) };
+  if (!salvas.length) return { pos: espalhar(fotos, formato, 0, aspecto), pendentes: fotos.map((f) => f.id) };
   const pos = new Map<string, PosicaoQuadro>();
   const ocupadas: Array<{ pos: PosicaoQuadro; razao: number }> = [];
   for (const f of salvas) { const p = limitarPosicao(f.pos!); pos.set(f.id, p); ocupadas.push({ pos: p, razao: f.razao }); }
   const pendentes: string[] = [];
   for (const f of fotos) {
     if (f.pos) continue;
-    const p = lugarLivre(ocupadas, f, formato);
+    const p = lugarLivre(ocupadas, f, formato, aspecto);
     pos.set(f.id, p); ocupadas.push({ pos: p, razao: f.razao }); pendentes.push(f.id);
   }
   return { pos, pendentes };

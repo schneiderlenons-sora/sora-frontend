@@ -1,48 +1,57 @@
 'use client';
 
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as PEvent, type KeyboardEvent as KEvent } from 'react';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as KEvent, type PointerEvent as PEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowDownToLine, ArrowUpToLine, Check, Move, Pencil, RotateCcw, Shuffle } from 'lucide-react';
+import { ArrowDownToLine, ArrowUpToLine, Check, Crop, Minus, Pencil, Plus, RotateCcw, Shuffle, Trash2, Type } from 'lucide-react';
 import { useConfirmar } from '@/contexts/ConfirmContext';
 import {
-  POLAROID, espalhar, limitarPosicao, limitarRecorte, posicoesDoQuadro, proporcao, razaoDaPeca,
-  type FormatoQuadro, type FotoMapa, type Moldura, type PosicaoQuadro, type Recorte,
+  CORES_TEXTO, MAX_TEXTO, MAX_TEXTOS, POLAROID, TAMANHO_MAX, aspectoDoQuadro, corteDaFoto, espalhar, limitarPosicao,
+  limitarPosicaoTexto, posicoesDoQuadro, proporcaoDoCorte, razaoDaPeca, reescalarAltura,
+  type Corte, type FormatoQuadro, type FotoMapa, type FundoTexto, type Moldura, type PosicaoQuadro, type Recorte, type TextoQuadro,
 } from '@/lib/mapa-sonhos';
+import { FONTES_MAPA, fonteDa } from './fontesMapa';
+import CortarFotoMapa from './CortarFotoMapa';
 
 // =============================================================================
-// Quadro livre do Mapa dos sonhos (migration 256, pedido do dono em 31/12/2026).
-// Fotos soltas e sobrepostas, como num quadro de cortiça. A pessoa arrasta,
-// gira, muda o tamanho, põe moldura e dá zoom dentro da moldura.
+// Quadro livre do Mapa dos sonhos (migrations 256 e 257, pedidos do dono em
+// 31/12/2026). Fotos e frases soltas, sobrepostas, como num quadro de cortiça.
+// A pessoa arrasta, gira, muda o tamanho, põe moldura, corta a foto, escreve
+// frases com fontes diferentes e deixa o quadro mais comprido.
 //
-// ⚠️ ROLAGEM NO CELULAR: só a foto SELECIONADA bloqueia o toque (touch-action
-//    none). O resto do quadro deixa a página rolar; um toque escolhe a foto e
-//    só então ela se arrasta (ou gira/aumenta com dois dedos). Com o mouse,
-//    arrastar já funciona de primeira.
-// ⚠️ Durante o gesto, só ESTE componente re-renderiza (estado `vivo`). O mapa
-//    inteiro só muda quando o dedo solta (onMudar → cache → fila de salvar).
+// ⚠️ ROLAGEM NO CELULAR: só o item ESCOLHIDO bloqueia o toque (touch-action
+//    none). O resto do quadro deixa a página rolar; um toque escolhe e só então
+//    o item se arrasta (ou gira/aumenta com dois dedos). Com o mouse, arrastar
+//    já funciona de primeira.
+// ⚠️ Durante o gesto só ESTE componente re-renderiza (estado `vivo`). O mapa
+//    inteiro só muda quando o dedo solta (onMudar/onTextos → cache → salvar).
+// ⚠️ O tamanho da letra da frase é em `cqw` do QUADRO (que é @container); o
+//    das legendas das fotos é em `cqw` da FOTO (cada foto é @container).
 // =============================================================================
 
 export interface MudancaQuadro { id: string; pos?: PosicaoQuadro; moldura?: Moldura | null; recorte?: Recorte | null }
 
-const SEM_RECORTE: Recorte = { z: 1, x: 0.5, y: 0.5 };
 const MOLDURAS: Array<{ id: Moldura; nome: string }> = [
   { id: 'simples', nome: 'Simples' }, { id: 'polaroid', nome: 'Polaroid' }, { id: 'fita', nome: 'Fita' },
 ];
+const FUNDOS: Array<{ id: FundoTexto; nome: string }> = [
+  { id: 'nenhum', nome: 'Sem fundo' }, { id: 'papel', nome: 'Etiqueta' }, { id: 'escuro', nome: 'Faixa escura' },
+];
 const FITA_RECORTE = 'polygon(0 10%, 5% 0, 30% 6%, 60% 0, 95% 5%, 100% 0, 97% 50%, 100% 100%, 70% 94%, 35% 100%, 4% 95%, 0 100%, 3% 50%)';
+const SOMBRA = '0 1px 2px rgba(0,0,0,0.18), 0 8px 22px -6px rgba(0,0,0,0.35)';
+const ESCURA = '#1f2937';
 
 type Ponto = { x: number; y: number };
 interface Gesto {
   id: string;
-  tipo: 'mover' | 'alca' | 'pinca' | 'enquadrar';
+  texto: boolean;
+  tipo: 'mover' | 'alca' | 'pinca';
   pos0: PosicaoQuadro;
-  rec0: Recorte;
-  propFoto: number;
   ptrs: Map<number, Ponto>;
   ini: Map<number, Ponto>;
   moveu: boolean;
   rect: DOMRect;
 }
-interface Vivo { id: string; pos: PosicaoQuadro; recorte: Recorte }
+interface Vivo { id: string; pos: PosicaoQuadro }
 
 /** Ângulo perto de reto vira reto (ajuda a "endireitar" com o dedo). */
 const imaReto = (p: PosicaoQuadro) => (Math.abs(p.r) < 2 ? { ...p, r: 0 } : p);
@@ -52,15 +61,26 @@ function nomeDa(f: FotoMapa) {
   return [f.frase, m && `${m.titulo}: ${m.concluida ? 'conquistada' : `${m.pct}%`}`].filter(Boolean).join('. ') || 'Foto do mapa dos sonhos';
 }
 
-// ── Uma foto do quadro, com a moldura ───────────────────────────────────────
-const Peca = memo(function Peca({ foto, recorte, grande }: { foto: FotoMapa; recorte: Recorte; grande: boolean }) {
+const clara = (hex: string) => {
+  const n = parseInt(hex.slice(1), 16);
+  return ((n >> 16) & 255) * 0.299 + ((n >> 8) & 255) * 0.587 + (n & 255) * 0.114 > 160;
+};
+
+function estiloDoFundo(t: TextoQuadro): CSSProperties {
+  if (t.fundo === 'papel') return { background: '#fffdf6', padding: '0.12em 0.42em', borderRadius: 2, boxShadow: SOMBRA };
+  if (t.fundo === 'escuro') return { background: 'rgba(17,24,39,0.9)', padding: '0.12em 0.42em', borderRadius: 2, boxShadow: SOMBRA };
+  return { textShadow: clara(t.cor) ? '0 1px 3px rgba(0,0,0,0.5)' : '0 1px 0 rgba(255,255,255,0.4)' };
+}
+
+// ── Uma foto do quadro, com a moldura e o corte ─────────────────────────────
+const Peca = memo(function Peca({ foto, grande }: { foto: FotoMapa; grande: boolean }) {
   const [carregou, setCarregou] = useState(false);
-  const p = proporcao(foto.largura, foto.altura);
+  const c = corteDaFoto(foto);
+  const p = proporcaoDoCorte(foto.largura, foto.altura, c);
   const moldura = foto.moldura || 'simples';
   const meta = foto.meta;
   const conquistada = !!meta?.concluida;
   const src = (grande && foto.url) || foto.url_mini || foto.url;
-  const sombra = '0 1px 2px rgba(0,0,0,0.18), 0 8px 22px -6px rgba(0,0,0,0.35)';
 
   const barra = meta && !conquistada && (
     <span className="flex items-center gap-[0.5em]">
@@ -77,13 +97,14 @@ const Peca = memo(function Peca({ foto, recorte, grande }: { foto: FotoMapa; rec
         aspectRatio: String(p),
         background: foto.cor || 'hsl(var(--bg-muted))',
         borderRadius: moldura === 'simples' ? 'max(6px, 4.5cqw)' : moldura === 'fita' ? 3 : 1,
-        boxShadow: moldura === 'polaroid' ? undefined : sombra,
+        boxShadow: moldura === 'polaroid' ? undefined : SOMBRA,
       }}>
       {src && (
+        // O pedaço cortado ocupa a moldura inteira: a foto fica maior que ela e desloca.
         // eslint-disable-next-line @next/next/no-img-element
         <img src={src} alt="" draggable={false} decoding="async" loading="lazy" onLoad={() => setCarregou(true)}
-          className={`pointer-events-none absolute inset-0 h-full w-full select-none object-cover transition-opacity duration-500 motion-reduce:transition-none ${carregou ? 'opacity-100' : 'opacity-0'}`}
-          style={recorte.z > 1 ? { transform: `scale(${recorte.z})`, transformOrigin: `${recorte.x * 100}% ${recorte.y * 100}%` } : undefined} />
+          className={`pointer-events-none absolute max-w-none select-none transition-opacity duration-500 motion-reduce:transition-none ${carregou ? 'opacity-100' : 'opacity-0'}`}
+          style={{ width: `${100 / c.w}%`, height: `${100 / c.h}%`, left: `${(-c.x / c.w) * 100}%`, top: `${(-c.y / c.h) * 100}%` }} />
       )}
       {conquistada && (
         <span className="absolute left-[5%] top-[5%] inline-flex items-center gap-[0.3em] rounded-full bg-primary px-[0.6em] py-[0.35em] font-bold text-white shadow-md"
@@ -109,7 +130,7 @@ const Peca = memo(function Peca({ foto, recorte, grande }: { foto: FotoMapa; rec
 
   if (moldura === 'polaroid') {
     return (
-      <div className="rounded-[2px]" style={{ background: '#fbfaf6', padding: `${POLAROID.lado * 100}% ${POLAROID.lado * 100}% 0`, boxShadow: sombra }}>
+      <div className="rounded-[2px]" style={{ background: '#fbfaf6', padding: `${POLAROID.lado * 100}% ${POLAROID.lado * 100}% 0`, boxShadow: SOMBRA }}>
         {imagem}
         <div className="flex items-center justify-center overflow-hidden px-[3%] text-center"
           style={{ aspectRatio: String((1 - 2 * POLAROID.lado) / POLAROID.base) }}>
@@ -131,32 +152,31 @@ const Peca = memo(function Peca({ foto, recorte, grande }: { foto: FotoMapa; rec
   );
 });
 
-// ── Barra de ferramentas da foto escolhida ──────────────────────────────────
-function Ferramentas({ foto, pos, recorte, compacto, enquadrar, onEnquadrar, onPos, onMoldura, onRecorte, onFrente, onTras, onEditar, onFechar }: {
-  foto: FotoMapa; pos: PosicaoQuadro; recorte: Recorte; compacto: boolean; enquadrar: boolean;
-  onEnquadrar: (v: boolean) => void; onPos: (p: PosicaoQuadro) => void; onMoldura: (m: Moldura) => void; onRecorte: (r: Recorte) => void;
-  onFrente: () => void; onTras: () => void; onEditar: () => void; onFechar: () => void;
-}) {
-  const [aba, setAba] = useState<'ajuste' | 'zoom' | 'moldura'>('ajuste');
-  const moldura = foto.moldura || 'simples';
-  const chip = (on: boolean) => `inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border px-3 text-sm font-medium transition-colors ${
-    on ? 'border-primary bg-primary/10 text-primary' : 'border-border text-muted-foreground hover:bg-muted hover:text-foreground'}`;
-  const acao = 'inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-border px-3 text-sm font-semibold text-foreground hover:bg-muted transition-colors';
-  const faixa = 'h-2 w-full cursor-pointer accent-primary';
+// ── Peças da barra de ferramentas ───────────────────────────────────────────
+const chip = (on: boolean) => `inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border px-3 text-sm font-medium transition-colors ${
+  on ? 'border-primary bg-primary/10 text-primary' : 'border-border text-muted-foreground hover:bg-muted hover:text-foreground'}`;
+const acao = 'inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-border px-3 text-sm font-semibold text-foreground hover:bg-muted transition-colors';
+const faixa = 'mt-2 h-2 w-full cursor-pointer accent-primary';
 
-  const ajuste = (
+function Faixa({ rotulo, valor, min, max, step = 1, mostrar, onChange }: {
+  rotulo: string; valor: number; min: number; max: number; step?: number; mostrar: string; onChange: (v: number) => void;
+}) {
+  return (
+    <label className="block">
+      <span className="flex justify-between text-sm font-semibold text-foreground">{rotulo} <span className="font-normal tabular-nums text-muted-foreground">{mostrar}</span></span>
+      <input type="range" min={min} max={max} step={step} value={valor} className={faixa} onChange={(e) => onChange(Number(e.target.value))} />
+    </label>
+  );
+}
+
+function TamanhoAngulo({ pos, onPos, texto }: { pos: PosicaoQuadro; onPos: (p: PosicaoQuadro) => void; texto: boolean }) {
+  return (
     <div className="space-y-3">
-      <label className="block">
-        <span className="flex justify-between text-sm font-semibold text-foreground">Tamanho <span className="font-normal tabular-nums text-muted-foreground">{Math.round(pos.l * 100)}%</span></span>
-        <input type="range" min={5} max={100} step={1} value={Math.round(pos.l * 100)} className={`mt-2 ${faixa}`}
-          onChange={(e) => onPos({ ...pos, l: Number(e.target.value) / 100 })} />
-      </label>
+      {texto
+        ? <Faixa rotulo="Tamanho da letra" valor={Math.round(pos.l * 1000)} min={12} max={400} mostrar={`${Math.round(pos.l * 1000)}`} onChange={(v) => onPos({ ...pos, l: v / 1000 })} />
+        : <Faixa rotulo="Tamanho" valor={Math.round(pos.l * 100)} min={5} max={100} mostrar={`${Math.round(pos.l * 100)}%`} onChange={(v) => onPos({ ...pos, l: v / 100 })} />}
       <div>
-        <label className="block">
-          <span className="flex justify-between text-sm font-semibold text-foreground">Ângulo <span className="font-normal tabular-nums text-muted-foreground">{Math.round(pos.r)}°</span></span>
-          <input type="range" min={-180} max={180} step={1} value={Math.round(pos.r)} className={`mt-2 ${faixa}`}
-            onChange={(e) => onPos({ ...pos, r: Number(e.target.value) })} />
-        </label>
+        <Faixa rotulo="Ângulo" valor={Math.round(pos.r)} min={-180} max={180} mostrar={`${Math.round(pos.r)}°`} onChange={(v) => onPos({ ...pos, r: v })} />
         {pos.r !== 0 && (
           <button type="button" onClick={() => onPos({ ...pos, r: 0 })} className="mt-1 inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-1 text-sm font-semibold text-primary hover:underline underline-offset-4">
             <RotateCcw size={14} aria-hidden /> Endireitar
@@ -165,84 +185,171 @@ function Ferramentas({ foto, pos, recorte, compacto, enquadrar, onEnquadrar, onP
       </div>
     </div>
   );
-  const zoom = (
-    <div className="space-y-3">
-      <label className="block">
-        <span className="flex justify-between text-sm font-semibold text-foreground">Zoom na foto <span className="font-normal tabular-nums text-muted-foreground">{Math.round(recorte.z * 100)}%</span></span>
-        <input type="range" min={100} max={400} step={5} value={Math.round(recorte.z * 100)} className={`mt-2 ${faixa}`}
-          onChange={(e) => { const z = Number(e.target.value) / 100; onRecorte({ ...recorte, z }); if (z <= 1) onEnquadrar(false); }} />
-      </label>
-      <button type="button" aria-pressed={enquadrar} disabled={recorte.z <= 1} onClick={() => onEnquadrar(!enquadrar)}
-        className={`${chip(enquadrar)} w-full disabled:opacity-50`}>
-        <Move size={15} aria-hidden /> {enquadrar ? 'Arraste a foto dentro da moldura' : 'Mover a foto dentro da moldura'}
-      </button>
+}
+
+function Abas<T extends string>({ abas, aba, onAba }: { abas: ReadonlyArray<readonly [T, string]>; aba: T; onAba: (a: T) => void }) {
+  return (
+    <div role="tablist" aria-label="Ajustes" className="grid gap-1 rounded-xl bg-muted/60 p-1" style={{ gridTemplateColumns: `repeat(${abas.length}, minmax(0, 1fr))` }}>
+      {abas.map(([id, nome]) => (
+        <button key={id} type="button" role="tab" aria-selected={aba === id} onClick={() => onAba(id)}
+          className={`min-h-[36px] rounded-lg px-1 text-xs font-semibold transition-colors ${aba === id ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground'}`}>
+          {nome}
+        </button>
+      ))}
     </div>
   );
-  const molduras = (
-    <fieldset>
-      <legend className="text-sm font-semibold text-foreground">Moldura</legend>
-      <div className="mt-2 grid grid-cols-3 gap-2">
-        {MOLDURAS.map((m) => (
-          <button key={m.id} type="button" aria-pressed={moldura === m.id} onClick={() => onMoldura(m.id)} className={chip(moldura === m.id)}>{m.nome}</button>
-        ))}
-      </div>
-    </fieldset>
-  );
-  const acoes = (
+}
+
+function Acoes({ onFrente, onTras, extra, onFechar }: { onFrente: () => void; onTras: () => void; extra: React.ReactNode; onFechar: () => void }) {
+  return (
     <div className="grid grid-cols-4 gap-2">
       <button type="button" onClick={onFrente} className={acao} aria-label="Trazer para frente" title="Trazer para frente"><ArrowUpToLine size={16} aria-hidden /><span className="hidden xl:inline">Frente</span></button>
       <button type="button" onClick={onTras} className={acao} aria-label="Mandar para trás" title="Mandar para trás"><ArrowDownToLine size={16} aria-hidden /><span className="hidden xl:inline">Trás</span></button>
-      <button type="button" onClick={onEditar} className={acao} aria-label="Frase e meta" title="Frase e meta"><Pencil size={15} aria-hidden /><span className="hidden xl:inline">Frase</span></button>
+      {extra}
       <button type="button" onClick={onFechar} className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-primary px-3 text-sm font-bold text-white hover:opacity-90">
         <Check size={16} aria-hidden /> Pronto
       </button>
     </div>
   );
+}
 
-  if (!compacto) {
-    return (
-      <div className="space-y-5">
-        {molduras}
-        {ajuste}
-        {zoom}
-        {acoes}
+function FerramentasFoto({ foto, pos, compacto, onPos, onMoldura, onCortar, onTirarCorte, onFrente, onTras, onEditar, onFechar }: {
+  foto: FotoMapa; pos: PosicaoQuadro; compacto: boolean;
+  onPos: (p: PosicaoQuadro) => void; onMoldura: (m: Moldura) => void; onCortar: () => void; onTirarCorte: () => void;
+  onFrente: () => void; onTras: () => void; onEditar: () => void; onFechar: () => void;
+}) {
+  const [aba, setAba] = useState<'ajuste' | 'corte' | 'moldura'>('ajuste');
+  const moldura = foto.moldura || 'simples';
+  const cortada = !!foto.recorte;
+  const molduras = (
+    <fieldset>
+      <legend className="text-sm font-semibold text-foreground">Moldura</legend>
+      <div className="mt-2 grid grid-cols-3 gap-2">
+        {MOLDURAS.map((m) => <button key={m.id} type="button" aria-pressed={moldura === m.id} onClick={() => onMoldura(m.id)} className={chip(moldura === m.id)}>{m.nome}</button>)}
       </div>
-    );
-  }
+    </fieldset>
+  );
+  const corte = (
+    <div className="space-y-2">
+      <p className="text-sm font-semibold text-foreground">Corte</p>
+      <div className="grid grid-cols-2 gap-2">
+        <button type="button" onClick={onCortar} className={chip(false)}><Crop size={15} aria-hidden /> Cortar foto</button>
+        <button type="button" onClick={onTirarCorte} disabled={!cortada} className={`${chip(false)} disabled:opacity-50`}>Foto inteira</button>
+      </div>
+    </div>
+  );
+  const acoes = <Acoes onFrente={onFrente} onTras={onTras} onFechar={onFechar}
+    extra={<button type="button" onClick={onEditar} className={acao} aria-label="Frase e meta" title="Frase e meta"><Pencil size={15} aria-hidden /><span className="hidden xl:inline">Frase</span></button>} />;
+  if (!compacto) return <div className="space-y-5">{molduras}{corte}<TamanhoAngulo pos={pos} onPos={onPos} texto={false} />{acoes}</div>;
   return (
     <div className="space-y-3">
-      <div role="tablist" aria-label="Ajustes da foto" className="grid grid-cols-3 gap-1 rounded-xl bg-muted/60 p-1">
-        {([['ajuste', 'Tamanho e ângulo'], ['zoom', 'Zoom'], ['moldura', 'Moldura']] as const).map(([id, nome]) => (
-          <button key={id} type="button" role="tab" aria-selected={aba === id} onClick={() => setAba(id)}
-            className={`min-h-[36px] rounded-lg px-1 text-xs font-semibold transition-colors ${aba === id ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground'}`}>
-            {nome}
+      <Abas abas={[['ajuste', 'Tamanho e ângulo'], ['corte', 'Cortar'], ['moldura', 'Moldura']] as const} aba={aba} onAba={setAba} />
+      <div role="tabpanel">{aba === 'ajuste' ? <TamanhoAngulo pos={pos} onPos={onPos} texto={false} /> : aba === 'corte' ? corte : molduras}</div>
+      {acoes}
+    </div>
+  );
+}
+
+function FerramentasTexto({ texto, pos, compacto, novo, onPos, onTexto, onFrente, onTras, onApagar, onFechar }: {
+  texto: TextoQuadro; pos: PosicaoQuadro; compacto: boolean; novo: boolean;
+  onPos: (p: PosicaoQuadro) => void; onTexto: (t: TextoQuadro) => void;
+  onFrente: () => void; onTras: () => void; onApagar: () => void; onFechar: () => void;
+}) {
+  const [aba, setAba] = useState<'texto' | 'estilo' | 'ajuste'>('texto');
+  const campo = (
+    <label className="block">
+      <span className="flex justify-between text-sm font-semibold text-foreground">
+        Frase <span className="text-xs font-normal tabular-nums text-muted-foreground">{texto.texto.length}/{MAX_TEXTO}</span>
+      </span>
+      <textarea value={texto.texto} rows={2} maxLength={MAX_TEXTO} autoFocus={novo} onFocus={(e) => { if (novo) e.currentTarget.select(); }}
+        onChange={(e) => onTexto({ ...texto, texto: e.target.value.split('\n').slice(0, 3).join('\n').slice(0, MAX_TEXTO) })}
+        placeholder="Ex.: Eu vou conseguir"
+        className="mt-1.5 w-full resize-none rounded-xl border border-border bg-background px-3 py-2 text-base text-foreground placeholder:text-muted-foreground/70 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20" />
+    </label>
+  );
+  const fontes = (
+    <fieldset>
+      <legend className="text-sm font-semibold text-foreground">Fonte</legend>
+      <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-3">
+        {FONTES_MAPA.map((f) => (
+          <button key={f.id} type="button" aria-pressed={texto.fonte === f.id} onClick={() => onTexto({ ...texto, fonte: f.id })}
+            className={`${chip(texto.fonte === f.id)} px-2`} style={{ ...f.estilo, fontSize: f.id === 'manuscrita' ? 19 : f.id === 'impacto' ? 17 : 14 }}>
+            {f.nome}
           </button>
         ))}
       </div>
-      <div role="tabpanel">{aba === 'ajuste' ? ajuste : aba === 'zoom' ? zoom : molduras}</div>
+    </fieldset>
+  );
+  const cores = (
+    <fieldset>
+      <legend className="text-sm font-semibold text-foreground">Cor</legend>
+      <div className="mt-2 flex flex-wrap gap-2">
+        {CORES_TEXTO.map((c) => (
+          <button key={c} type="button" aria-pressed={texto.cor === c} aria-label={`Cor ${c}`} onClick={() => onTexto({ ...texto, cor: c })}
+            className={`grid h-10 w-10 place-items-center rounded-full border-2 transition-transform ${texto.cor === c ? 'scale-110 border-primary' : 'border-border'}`}>
+            <span className="h-7 w-7 rounded-full" style={{ background: c, boxShadow: 'inset 0 0 0 1px rgba(0,0,0,0.15)' }} />
+          </button>
+        ))}
+      </div>
+    </fieldset>
+  );
+  const fundos = (
+    <fieldset>
+      <legend className="text-sm font-semibold text-foreground">Fundo</legend>
+      <div className="mt-2 grid grid-cols-3 gap-2">
+        {FUNDOS.map((f) => (
+          <button key={f.id} type="button" aria-pressed={texto.fundo === f.id} className={`${chip(texto.fundo === f.id)} px-2`}
+            onClick={() => onTexto({
+              ...texto, fundo: f.id,
+              // Letra que sumiria no fundo novo troca sozinha.
+              cor: f.id === 'escuro' && !clara(texto.cor) ? '#ffffff' : f.id === 'papel' && clara(texto.cor) ? ESCURA : texto.cor,
+            })}>
+            {f.nome}
+          </button>
+        ))}
+      </div>
+    </fieldset>
+  );
+  const acoes = <Acoes onFrente={onFrente} onTras={onTras} onFechar={onFechar}
+    extra={<button type="button" onClick={onApagar} className={`${acao} text-red-600 dark:text-red-400`} aria-label="Apagar frase" title="Apagar frase"><Trash2 size={15} aria-hidden /><span className="hidden xl:inline">Apagar</span></button>} />;
+  if (!compacto) return <div className="space-y-5">{campo}{fontes}{cores}{fundos}<TamanhoAngulo pos={pos} onPos={onPos} texto />{acoes}</div>;
+  return (
+    <div className="space-y-3">
+      <Abas abas={[['texto', 'Frase'], ['estilo', 'Fonte e cor'], ['ajuste', 'Tamanho e ângulo']] as const} aba={aba} onAba={setAba} />
+      <div role="tabpanel">
+        {aba === 'texto' ? campo : aba === 'estilo' ? <div className="max-h-[38dvh] space-y-4 overflow-y-auto pr-1">{fontes}{cores}{fundos}</div> : <TamanhoAngulo pos={pos} onPos={onPos} texto />}
+      </div>
       {acoes}
     </div>
   );
 }
 
 // ── O quadro ────────────────────────────────────────────────────────────────
-export default function QuadroMapa({ fotos, apagadas, formato, onMudar, onEditar }: {
+export default function QuadroMapa({ fotos, textos, apagadas, formato, tamanho, onMudar, onTextos, onTamanho, onEditar }: {
   fotos: FotoMapa[];
+  textos: TextoQuadro[];
   /** Fotos fora do filtro de área: ficam apagadas, sem sair do lugar. */
   apagadas: Set<string>;
   formato: FormatoQuadro;
+  /** Quanto o quadro é mais comprido que o normal (1 = normal). */
+  tamanho: number;
   onMudar: (itens: MudancaQuadro[]) => void;
+  onTextos: (lista: TextoQuadro[]) => void;
+  onTamanho: (k: number) => void;
   onEditar: (f: FotoMapa) => void;
 }) {
   const confirmar = useConfirmar();
   const ref = useRef<HTMLDivElement>(null);
   const [medida, setMedida] = useState({ w: 0, dpr: 1 });
   const [sel, setSel] = useState<string | null>(null);
+  const [novo, setNovo] = useState<string | null>(null);
   const [vivo, setVivo] = useState<Vivo | null>(null);
-  const [enquadrar, setEnquadrar] = useState(false);
+  const [cortando, setCortando] = useState<FotoMapa | null>(null);
   const gesto = useRef<Gesto | null>(null);
   const vivoRef = useRef<Vivo | null>(null);
   const raf = useRef(0);
+  const k = Math.max(1, Math.min(TAMANHO_MAX[formato], tamanho || 1));
+  const aspecto = aspectoDoQuadro(formato, k);
 
   useLayoutEffect(() => {
     const el = ref.current;
@@ -254,26 +361,28 @@ export default function QuadroMapa({ fotos, apagadas, formato, onMudar, onEditar
     return () => ro.disconnect();
   }, [formato]);
 
-  const pecas = useMemo(() => fotos.map((f) => ({ id: f.id, razao: razaoDaPeca(f.largura, f.altura, f.moldura), pos: f.quadro?.[formato] || null })), [fotos, formato]);
-  const { pos: base, pendentes } = useMemo(() => posicoesDoQuadro(pecas, formato), [pecas, formato]);
-  const camadas = useMemo(() => {
-    const ids = fotos.map((f) => f.id).sort((a, b) => base.get(a)!.z - base.get(b)!.z);
-    return new Map(ids.map((id, i) => [id, i + 1]));
-  }, [fotos, base]);
+  const pecas = useMemo(() => fotos.map((f) => ({
+    id: f.id, razao: razaoDaPeca(f.largura, f.altura, f.moldura, corteDaFoto(f)), pos: f.quadro?.[formato] || null,
+  })), [fotos, formato]);
+  const { pos: base, pendentes } = useMemo(() => posicoesDoQuadro(pecas, formato, aspecto), [pecas, formato, aspecto]);
+  // Frase sem lugar neste formato (foi escrita no outro): no meio, por cima das fotos.
+  const posTextos = useMemo(() => {
+    const topo = fotos.reduce((m, f) => Math.max(m, base.get(f.id)!.z), 0);
+    return new Map(textos.map((t, i) => [t.id, t.quadro[formato] || { x: 0.5, y: 0.5, l: formato === 'deitado' ? 0.06 : 0.09, r: 0, z: topo + 1 + i }]));
+  }, [textos, fotos, base, formato]);
+
+  const todas = useMemo(() => [...fotos.map((f) => ({ id: f.id, z: base.get(f.id)!.z })), ...textos.map((t) => ({ id: t.id, z: posTextos.get(t.id)!.z }))], [fotos, textos, base, posTextos]);
+  const camadas = useMemo(() => new Map([...todas].sort((a, b) => a.z - b.z).map((x, i) => [x.id, i + 1])), [todas]);
+  const zMax = todas.reduce((m, x) => Math.max(m, x.z), 0), zMin = todas.reduce((m, x) => Math.min(m, x.z), 0);
+
+  const ehTexto = (id: string) => posTextos.has(id);
+  const posBase = (id: string) => (ehTexto(id) ? posTextos.get(id)! : base.get(id)!);
+  const posDe = (id: string) => (vivo && vivo.id === id ? vivo.pos : posBase(id));
+  const limitar = (id: string, p: PosicaoQuadro) => (ehTexto(id) ? limitarPosicaoTexto(p) : limitarPosicao(p));
 
   const fotoSel = sel ? fotos.find((f) => f.id === sel) || null : null;
-  const posDe = (id: string) => (vivo && vivo.id === id ? vivo.pos : base.get(id)!);
-  const recorteDe = (f: FotoMapa) => (vivo && vivo.id === f.id ? vivo.recorte : f.recorte || SEM_RECORTE);
-
-  // Foto apagada (ou de outro filtro) sai da seleção.
-  const selValida = !!fotoSel && !apagadas.has(fotoSel.id);
-  useEffect(() => {
-    if (!selValida) return;
-    document.body.dataset.rodapeAberto = '1';
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { setSel(null); setEnquadrar(false); } };
-    window.addEventListener('keydown', esc);
-    return () => { delete document.body.dataset.rodapeAberto; window.removeEventListener('keydown', esc); };
-  }, [selValida]);
+  const textoSel = sel ? textos.find((t) => t.id === sel) || null : null;
+  const aberto = (!!fotoSel && !apagadas.has(fotoSel.id)) || !!textoSel;
 
   /** Junta ao que mudou o lugar das fotos que ainda não tinham lugar salvo (o quadro não pula depois). */
   function mudar(itens: MudancaQuadro[]) {
@@ -282,6 +391,28 @@ export default function QuadroMapa({ fotos, apagadas, formato, onMudar, onEditar
     for (const id of pend) if (!lista.some((i) => i.id === id)) lista.push({ id, pos: base.get(id)! });
     onMudar(lista);
   }
+  const trocarTexto = (t: TextoQuadro) => onTextos(textos.map((x) => (x.id === t.id ? t : x)));
+  function porPosicao(id: string, p: PosicaoQuadro) {
+    const q = limitar(id, p);
+    if (ehTexto(id)) { const t = textos.find((x) => x.id === id); if (t) trocarTexto({ ...t, quadro: { ...t.quadro, [formato]: q } }); }
+    else mudar([{ id, pos: q }]);
+  }
+
+  function fechar() {
+    // Frase que ficou vazia some.
+    if (textoSel && !textoSel.texto.trim()) onTextos(textos.filter((t) => t.id !== textoSel.id));
+    setSel(null); setNovo(null);
+  }
+  const fecharRef = useRef(fechar);
+  useEffect(() => { fecharRef.current = fechar; });
+
+  useEffect(() => {
+    if (!aberto) return;
+    document.body.dataset.rodapeAberto = '1';
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('[role="dialog"]')) fecharRef.current(); };
+    window.addEventListener('keydown', esc);
+    return () => { delete document.body.dataset.rodapeAberto; window.removeEventListener('keydown', esc); };
+  }, [aberto]);
 
   function agendar(v: Vivo) {
     vivoRef.current = v;
@@ -291,7 +422,7 @@ export default function QuadroMapa({ fotos, apagadas, formato, onMudar, onEditar
   function rebase(g: Gesto, tipo: Gesto['tipo']) {
     const v = vivoRef.current;
     g.tipo = tipo;
-    if (v && v.id === g.id) { g.pos0 = v.pos; g.rec0 = v.recorte; }
+    if (v && v.id === g.id) g.pos0 = v.pos;
     g.ini = new Map(g.ptrs);
   }
 
@@ -308,24 +439,21 @@ export default function QuadroMapa({ fotos, apagadas, formato, onMudar, onEditar
       return;
     }
     const alvo = (e.target as HTMLElement).closest<HTMLElement>('[data-peca]');
-    if (!alvo) { if (sel) { setSel(null); setEnquadrar(false); } return; }
+    if (!alvo) { if (sel) fechar(); return; }
     const id = alvo.dataset.peca!;
     if (apagadas.has(id)) return;
-    // No toque, a foto precisa estar escolhida para arrastar (senão a página não rola).
+    // No toque, o item precisa estar escolhido para arrastar (senão a página não rola).
     if (e.pointerType !== 'mouse' && sel !== id) return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
-    const f = fotos.find((x) => x.id === id);
-    if (!f || !ref.current) return;
+    if (!ref.current) return;
     e.preventDefault();
     ref.current.setPointerCapture(e.pointerId);
     const alca = !!(e.target as HTMLElement).closest('[data-alca]');
-    const rec = recorteDe(f);
     gesto.current = {
-      id, tipo: alca ? 'alca' : enquadrar && sel === id && rec.z > 1 ? 'enquadrar' : 'mover',
-      pos0: posDe(id), rec0: rec, propFoto: proporcao(f.largura, f.altura),
+      id, texto: ehTexto(id), tipo: alca ? 'alca' : 'mover', pos0: posDe(id),
       ptrs: new Map([[e.pointerId, pt]]), ini: new Map([[e.pointerId, pt]]), moveu: false, rect: ref.current.getBoundingClientRect(),
     };
-    if (sel !== id) { setSel(id); setEnquadrar(false); }
+    if (sel !== id) { if (sel) fechar(); setSel(id); }
   }
 
   function aoMover(e: PEvent<HTMLDivElement>) {
@@ -333,7 +461,7 @@ export default function QuadroMapa({ fotos, apagadas, formato, onMudar, onEditar
     if (!g || !g.ptrs.has(e.pointerId)) return;
     g.ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
     const W = g.rect.width, H = g.rect.height;
-    let pos = g.pos0, rec = g.rec0;
+    let pos = g.pos0;
     const ks = [...g.ini.keys()];
     if (g.tipo === 'pinca' && ks.length >= 2 && g.ptrs.has(ks[0]) && g.ptrs.has(ks[1])) {
       const a0 = g.ini.get(ks[0])!, b0 = g.ini.get(ks[1])!, a = g.ptrs.get(ks[0])!, b = g.ptrs.get(ks[1])!;
@@ -348,20 +476,14 @@ export default function QuadroMapa({ fotos, apagadas, formato, onMudar, onEditar
       if (!g.moveu && Math.hypot(dx, dy) < 3) return;
       g.moveu = true;
       if (g.tipo === 'mover') pos = { ...g.pos0, x: g.pos0.x + dx / W, y: g.pos0.y + dy / H };
-      else if (g.tipo === 'alca') {
+      else {
         const c = { x: g.rect.left + g.pos0.x * W, y: g.rect.top + g.pos0.y * H };
         const v0 = { x: p0.x - c.x, y: p0.y - c.y }, v = { x: p.x - c.x, y: p.y - c.y };
-        const k = Math.hypot(v.x, v.y) / (Math.hypot(v0.x, v0.y) || 1);
-        pos = imaReto({ ...g.pos0, l: g.pos0.l * k, r: g.pos0.r + (Math.atan2(v.y, v.x) - Math.atan2(v0.y, v0.x)) * 180 / Math.PI });
-      } else {
-        // Enquadrar: o arraste vale no sentido da foto (que pode estar girada).
-        const rad = (-g.pos0.r * Math.PI) / 180;
-        const lx = dx * Math.cos(rad) - dy * Math.sin(rad), ly = dx * Math.sin(rad) + dy * Math.cos(rad);
-        const wpx = g.pos0.l * W, hpx = wpx / g.propFoto, f = Math.max(0.05, g.rec0.z - 1);
-        rec = limitarRecorte({ ...g.rec0, x: g.rec0.x - lx / (wpx * f), y: g.rec0.y - ly / (hpx * f) });
+        const f = Math.hypot(v.x, v.y) / (Math.hypot(v0.x, v0.y) || 1);
+        pos = imaReto({ ...g.pos0, l: g.pos0.l * f, r: g.pos0.r + (Math.atan2(v.y, v.x) - Math.atan2(v0.y, v0.x)) * 180 / Math.PI });
       }
     }
-    agendar({ id: g.id, pos: limitarPosicao(pos), recorte: rec });
+    agendar({ id: g.id, pos: g.texto ? limitarPosicaoTexto(pos) : limitarPosicao(pos) });
   }
 
   function aoSoltar(e: PEvent<HTMLDivElement>) {
@@ -372,66 +494,113 @@ export default function QuadroMapa({ fotos, apagadas, formato, onMudar, onEditar
     gesto.current = null;
     const v = vivoRef.current;
     if (raf.current) { cancelAnimationFrame(raf.current); raf.current = 0; }
-    if (g.moveu && v && v.id === g.id) {
-      mudar([g.tipo === 'enquadrar' ? { id: g.id, recorte: v.recorte.z > 1 ? v.recorte : null } : { id: g.id, pos: v.pos }]);
-    }
+    if (g.moveu && v && v.id === g.id) porPosicao(g.id, v.pos);
     vivoRef.current = null;
     setVivo(null);
   }
 
-  function teclado(e: KEvent<HTMLDivElement>, f: FotoMapa) {
-    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSel(sel === f.id ? null : f.id); setEnquadrar(false); return; }
-    if (sel !== f.id) return;
-    const p = base.get(f.id)!, d = e.shiftKey ? 0.05 : 0.01;
+  function teclado(e: KEvent<HTMLDivElement>, id: string) {
+    if (e.target !== e.currentTarget) return;
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (sel === id) fechar(); else setSel(id); return; }
+    if (sel !== id) return;
+    const p = posBase(id), d = e.shiftKey ? 0.05 : 0.01;
     const n: PosicaoQuadro | null =
       e.key === 'ArrowLeft' ? { ...p, x: p.x - d } : e.key === 'ArrowRight' ? { ...p, x: p.x + d }
         : e.key === 'ArrowUp' ? { ...p, y: p.y - d } : e.key === 'ArrowDown' ? { ...p, y: p.y + d }
           : e.key === '+' || e.key === '=' ? { ...p, l: p.l * 1.05 } : e.key === '-' ? { ...p, l: p.l / 1.05 }
             : e.key === '[' ? { ...p, r: p.r - 3 } : e.key === ']' ? { ...p, r: p.r + 3 } : null;
-    if (n) { e.preventDefault(); mudar([{ id: f.id, pos: limitarPosicao(n) }]); }
+    if (n) { e.preventDefault(); porPosicao(id, n); }
   }
 
-  const zs = fotos.map((f) => base.get(f.id)!.z);
-  const zMax = zs.length ? Math.max(...zs) : 0, zMin = zs.length ? Math.min(...zs) : 0;
-
   async function rearrumar() {
-    if (!(await confirmar({ titulo: 'Rearrumar o quadro?', mensagem: 'As fotos vão para lugares novos, com outros tamanhos e ângulos. As molduras e o zoom ficam como estão.', confirmar: 'Rearrumar' }))) return;
+    if (!(await confirmar({ titulo: 'Rearrumar as fotos?', mensagem: 'As fotos vão para lugares novos, com outros tamanhos e ângulos. As frases, as molduras e os cortes ficam como estão.', confirmar: 'Rearrumar' }))) return;
     setSel(null);
-    const m = espalhar(pecas, formato, 1 + Math.floor(Math.random() * 1e6));
+    const m = espalhar(pecas, formato, 1 + Math.floor(Math.random() * 1e6), aspecto);
     onMudar([...m].map(([id, pos]) => ({ id, pos })));
   }
 
-  const emPe = formato === 'em_pe';
-  const ferramentas = (compacto: boolean) => fotoSel && selValida && (
-    <Ferramentas key={fotoSel.id} foto={fotoSel} pos={posDe(fotoSel.id)} recorte={recorteDe(fotoSel)} compacto={compacto}
-      enquadrar={enquadrar} onEnquadrar={setEnquadrar}
-      onPos={(p) => mudar([{ id: fotoSel.id, pos: limitarPosicao(p) }])}
-      onMoldura={(m) => mudar([{ id: fotoSel.id, moldura: m }])}
-      onRecorte={(r) => { const c = limitarRecorte(r); mudar([{ id: fotoSel.id, recorte: c.z > 1 ? c : null }]); }}
-      onFrente={() => mudar([{ id: fotoSel.id, pos: { ...posDe(fotoSel.id), z: zMax + 1 } }])}
-      onTras={() => mudar([{ id: fotoSel.id, pos: { ...posDe(fotoSel.id), z: zMin - 1 } }])}
-      onEditar={() => onEditar(fotoSel)}
-      onFechar={() => { setSel(null); setEnquadrar(false); }} />
-  );
+  function novaFrase() {
+    if (textos.length >= MAX_TEXTOS) return;
+    const id = crypto.randomUUID();
+    const t: TextoQuadro = {
+      id, texto: 'Minha frase', fonte: 'manuscrita', cor: ESCURA, fundo: 'papel',
+      quadro: { [formato]: { x: 0.5, y: Math.min(0.5, 0.45 / k), l: formato === 'deitado' ? 0.06 : 0.09, r: -3, z: zMax + 1 } },
+    };
+    onTextos([...textos, t]);
+    setSel(id); setNovo(id);
+  }
 
-  const dica = (
-    <div className="flex flex-wrap items-center justify-between gap-3">
+  /** Mais ou menos espaço: o quadro cresce/encolhe embaixo e tudo fica onde estava. */
+  function mudarTamanho(k1: number) {
+    if (k1 === k) return;
+    onMudar(fotos.map((f) => ({ id: f.id, pos: reescalarAltura(base.get(f.id)!, k, k1) })));
+    onTextos(textos.map((t) => ({ ...t, quadro: { ...t.quadro, [formato]: reescalarAltura(posTextos.get(t.id)!, k, k1) } })));
+    onTamanho(k1);
+  }
+
+  const emPe = formato === 'em_pe';
+  const ferramentas = (compacto: boolean) => {
+    if (textoSel) {
+      const pos = posDe(textoSel.id);
+      return (
+        <FerramentasTexto key={textoSel.id} texto={textoSel} pos={pos} compacto={compacto} novo={novo === textoSel.id}
+          onPos={(p) => porPosicao(textoSel.id, p)} onTexto={trocarTexto}
+          onFrente={() => porPosicao(textoSel.id, { ...pos, z: zMax + 1 })} onTras={() => porPosicao(textoSel.id, { ...pos, z: zMin - 1 })}
+          onApagar={() => { onTextos(textos.filter((t) => t.id !== textoSel.id)); setSel(null); setNovo(null); }}
+          onFechar={fechar} />
+      );
+    }
+    if (fotoSel && aberto) {
+      const pos = posDe(fotoSel.id);
+      return (
+        <FerramentasFoto key={fotoSel.id} foto={fotoSel} pos={pos} compacto={compacto}
+          onPos={(p) => porPosicao(fotoSel.id, p)}
+          onMoldura={(m) => mudar([{ id: fotoSel.id, moldura: m }])}
+          onCortar={() => setCortando(fotoSel)}
+          onTirarCorte={() => mudar([{ id: fotoSel.id, recorte: null }])}
+          onFrente={() => porPosicao(fotoSel.id, { ...pos, z: zMax + 1 })}
+          onTras={() => porPosicao(fotoSel.id, { ...pos, z: zMin - 1 })}
+          onEditar={() => onEditar(fotoSel)}
+          onFechar={fechar} />
+      );
+    }
+    return null;
+  };
+
+  const botaoTamanho = 'grid h-11 w-11 place-items-center rounded-xl border border-border text-foreground hover:bg-muted disabled:opacity-40 transition-colors';
+  const painelQuadro = (
+    <div className="space-y-4">
       <p className="text-xs text-muted-foreground">
-        <span className="hidden sm:inline">Arraste as fotos para montar o quadro. Clique numa foto para mudar o tamanho, o ângulo e a moldura (ou use a bolinha do canto).</span>
-        <span className="sm:hidden">Toque numa foto para escolher. Depois arraste, ou use dois dedos para girar e mudar o tamanho.</span>
+        <span className="hidden sm:inline">Arraste as fotos e as frases para montar o quadro. Clique numa delas para mudar o tamanho, o ângulo e o estilo (ou use a bolinha do canto).</span>
+        <span className="sm:hidden">Toque numa foto ou frase para escolher. Depois arraste, ou use dois dedos para girar e mudar o tamanho.</span>
       </p>
-      <button type="button" onClick={rearrumar} className="inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-xl border border-border px-3 text-sm font-semibold text-foreground hover:bg-muted transition-colors">
-        <Shuffle size={15} aria-hidden /> Rearrumar
-      </button>
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" onClick={novaFrase} disabled={textos.length >= MAX_TEXTOS}
+          className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-white shadow-lg shadow-primary/25 hover:opacity-90 disabled:opacity-50">
+          <Type size={15} aria-hidden /> Adicionar frase
+        </button>
+        <button type="button" onClick={rearrumar} disabled={!fotos.length}
+          className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-border px-3 text-sm font-semibold text-foreground hover:bg-muted disabled:opacity-50 transition-colors">
+          <Shuffle size={15} aria-hidden /> Rearrumar fotos
+        </button>
+      </div>
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-sm font-semibold text-foreground">Tamanho do quadro</span>
+        <div className="flex items-center gap-2" role="group" aria-label="Tamanho do quadro">
+          <button type="button" onClick={() => mudarTamanho(k - 0.5)} disabled={k <= 1} className={botaoTamanho} aria-label="Menos espaço"><Minus size={16} /></button>
+          <span className="min-w-[4.5rem] text-center text-sm font-semibold tabular-nums text-foreground" aria-live="polite">{k === 1 ? 'Normal' : `${String(k).replace('.', ',')}×`}</span>
+          <button type="button" onClick={() => mudarTamanho(k + 0.5)} disabled={k >= TAMANHO_MAX[formato]} className={botaoTamanho} aria-label="Mais espaço"><Plus size={16} /></button>
+        </div>
+      </div>
     </div>
   );
 
   return (
     <div className="space-y-3 lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start lg:gap-6 lg:space-y-0">
       <div ref={ref} role="group" aria-label={`Quadro dos sonhos ${emPe ? 'em pé' : 'deitado'}`}
-        className={`relative w-full select-none overflow-hidden rounded-3xl border border-border/60 ${emPe ? 'mx-auto max-w-[440px]' : ''}`}
+        className={`@container relative w-full select-none overflow-hidden rounded-3xl border border-border/60 ${emPe ? 'mx-auto max-w-[440px]' : ''}`}
         style={{
-          aspectRatio: emPe ? '9 / 16' : '4 / 3',
+          aspectRatio: String(aspecto),
           touchAction: 'pan-y',
           background: 'hsl(var(--bg-card) / 0.55)',
           backgroundImage: 'radial-gradient(hsl(var(--fg) / 0.08) 1px, transparent 1.2px)',
@@ -442,12 +611,11 @@ export default function QuadroMapa({ fotos, apagadas, formato, onMudar, onEditar
           const p = posDe(f.id);
           const escolhida = sel === f.id;
           const fora = apagadas.has(f.id);
-          const grande = p.l * medida.w * medida.dpr > 700;
           return (
             <div key={f.id} data-peca={f.id} role="button" tabIndex={fora ? -1 : 0} aria-pressed={escolhida} aria-hidden={fora || undefined}
               aria-label={`${nomeDa(f)}. ${escolhida ? 'Escolhida: use as setas para mover, + e - para o tamanho, [ e ] para girar.' : 'Escolher'}`}
-              onClick={() => { if (!fora && sel !== f.id) { setSel(f.id); setEnquadrar(false); } }}
-              onKeyDown={(e) => teclado(e, f)}
+              onClick={() => { if (!fora && sel !== f.id) { if (sel) fechar(); setSel(f.id); } }}
+              onKeyDown={(e) => teclado(e, f.id)}
               className={`@container absolute focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${fora ? 'pointer-events-none' : escolhida ? 'cursor-move' : 'cursor-grab'}`}
               style={{
                 left: `${p.x * 100}%`, top: `${p.y * 100}%`, width: `${p.l * 100}%`,
@@ -459,12 +627,33 @@ export default function QuadroMapa({ fotos, apagadas, formato, onMudar, onEditar
                 outlineOffset: 4,
                 transition: vivo?.id === f.id ? undefined : 'opacity 200ms',
               }}>
-              <Peca foto={f} recorte={recorteDe(f)} grande={grande} />
-              {escolhida && (
-                <span data-alca aria-hidden className="absolute -bottom-6 -right-6 grid h-12 w-12 cursor-nwse-resize place-items-center" style={{ touchAction: 'none' }}>
-                  <span className="h-5 w-5 rounded-full border-2 border-white bg-primary shadow-md" />
-                </span>
-              )}
+              <Peca foto={f} grande={p.l * medida.w * medida.dpr > 700} />
+              {escolhida && <Alca />}
+            </div>
+          );
+        })}
+        {textos.map((t) => {
+          const p = posDe(t.id);
+          const escolhida = sel === t.id;
+          return (
+            <div key={t.id} data-peca={t.id} role="button" tabIndex={0} aria-pressed={escolhida}
+              aria-label={`Frase: ${t.texto || 'vazia'}. ${escolhida ? 'Escolhida: use as setas para mover, + e - para o tamanho, [ e ] para girar.' : 'Escolher'}`}
+              onClick={() => { if (sel !== t.id) { if (sel) fechar(); setSel(t.id); } }}
+              onKeyDown={(e) => teclado(e, t.id)}
+              className={`absolute focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${escolhida ? 'cursor-move' : 'cursor-grab'}`}
+              style={{
+                left: `${p.x * 100}%`, top: `${p.y * 100}%`,
+                transform: `translate(-50%, -50%) rotate(${p.r}deg)`,
+                zIndex: vivo?.id === t.id ? 10000 : camadas.get(t.id),
+                touchAction: escolhida ? 'none' : 'pan-y',
+                outline: escolhida ? '2px solid hsl(var(--primary))' : undefined,
+                outlineOffset: 4,
+              }}>
+              <span className="block whitespace-pre text-center"
+                style={{ ...fonteDa(t.fonte).estilo, fontSize: `${p.l * 100}cqw`, lineHeight: t.fonte === 'manuscrita' ? 1 : 1.08, color: t.cor, ...estiloDoFundo(t) }}>
+                {t.texto || ' '}
+              </span>
+              {escolhida && <Alca />}
             </div>
           );
         })}
@@ -472,19 +661,33 @@ export default function QuadroMapa({ fotos, apagadas, formato, onMudar, onEditar
 
       {/* Computador: painel ao lado do quadro (embaixo ficaria fora da tela). */}
       <div className="hidden lg:sticky lg:top-24 lg:block">
-        <div className="rounded-3xl border border-border/60 p-5" style={{ background: 'hsl(var(--bg-card) / 0.5)' }}>
-          {fotoSel && selValida ? ferramentas(false) : dica}
+        <div className="max-h-[calc(100dvh-7rem)] overflow-y-auto rounded-3xl border border-border/60 p-5" style={{ background: 'hsl(var(--bg-card) / 0.5)' }}>
+          {aberto ? ferramentas(false) : painelQuadro}
         </div>
       </div>
-      <div className="lg:hidden">{dica}</div>
+      <div className="lg:hidden">{painelQuadro}</div>
 
       {/* Celular e tablet: barra fixa embaixo, sem cobrir a página inteira. */}
-      {fotoSel && selValida && createPortal(
+      {aberto && createPortal(
         <div className="fixed inset-x-0 bottom-0 z-[55] border-t border-border bg-card/95 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-[0_-8px_30px_rgba(0,0,0,0.18)] backdrop-blur lg:hidden animate-fade-in">
           <div className="mx-auto max-w-lg">{ferramentas(true)}</div>
         </div>,
         document.body,
       )}
+
+      {cortando && (
+        <CortarFotoMapa foto={cortando} onClose={() => setCortando(null)}
+          onSalvar={(c: Corte | null) => { mudar([{ id: cortando.id, recorte: c }]); setCortando(null); }} />
+      )}
     </div>
+  );
+}
+
+/** Bolinha do canto: puxar gira e muda o tamanho. */
+function Alca() {
+  return (
+    <span data-alca aria-hidden className="absolute -bottom-6 -right-6 grid h-12 w-12 cursor-nwse-resize place-items-center" style={{ touchAction: 'none' }}>
+      <span className="h-5 w-5 rounded-full border-2 border-white bg-primary shadow-md" />
+    </span>
   );
 }

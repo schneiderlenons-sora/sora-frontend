@@ -6,7 +6,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { api } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
 import { useHoje } from '@/lib/useHoje';
-import { AREAS, MAX_PALAVRA, anoDaPalavra, type AreaMapa, type FormatoQuadro, type FotoMapa, type MapaSonhos as Mapa, type ModoMapa } from '@/lib/mapa-sonhos';
+import { AREAS, MAX_PALAVRA, anoDaPalavra, type AreaMapa, type FormatoQuadro, type FotoMapa, type MapaSonhos as Mapa, type ModoMapa, type TextoQuadro } from '@/lib/mapa-sonhos';
 import { entregarImagem, enviarFoto, gerarPapelDeParede } from '@/lib/mapa-sonhos-imagem';
 import MosaicoMapa from './MosaicoMapa';
 import QuadroMapa, { type MudancaQuadro } from './QuadroMapa';
@@ -54,14 +54,27 @@ export default function MapaSonhos() {
   const largo = useSyncExternalStore(assinarLargura, telaLarga, () => true);
   const modo: ModoMapa = data?.modo || 'quadro';
   const formato: FormatoQuadro = data?.formato || (largo ? 'deitado' : 'em_pe');
+  const tamanho = data?.tamanho?.[formato] || 1;
+  const textos = useMemo(() => data?.textos || [], [data]);
 
   // ── Quadro: o que mudou vai para o cache na hora e é salvo em lote, 0,7 s depois do último toque.
   const fila = useRef(new Map<FormatoQuadro, Map<string, MudancaQuadro>>());
   const relogio = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const textosPendentes = useRef<TextoQuadro[] | null>(null);
   const salvarFila = useCallback(async () => {
     if (relogio.current) { clearTimeout(relogio.current); relogio.current = null; }
     const lotes = [...fila.current.entries()];
     fila.current = new Map();
+    const frases = textosPendentes.current;
+    textosPendentes.current = null;
+    if (frases) {
+      try { await api.grow.mapaSonhos.textos(frases); }
+      catch (e) {
+        setAviso({ tipo: 'erro', texto: (e as { status?: number }).status === 503
+          ? 'As frases estão sendo liberadas. Esta mudança não foi salva; tente daqui a pouco.'
+          : 'Não consegui salvar as frases. Confira a internet e tente de novo.' });
+      }
+    }
     for (const [f, m] of lotes) {
       const itens = [...m.values()];
       if (!itens.length) continue;
@@ -99,11 +112,20 @@ export default function MapaSonhos() {
     relogio.current = setTimeout(() => { void salvarFila(); }, 700);
   }, [formato, mutate, salvarFila]);
 
-  async function ajustar(campos: Partial<{ modo: ModoMapa; formato: FormatoQuadro }>) {
-    await salvarFila();
+  const mudarTextos = useCallback((lista: TextoQuadro[]) => {
+    mutate((d) => d ? { ...d, textos: lista } : d, { revalidate: false });
+    textosPendentes.current = lista;
+    if (relogio.current) clearTimeout(relogio.current);
+    relogio.current = setTimeout(() => { void salvarFila(); }, 700);
+  }, [mutate, salvarFila]);
+
+  async function ajustar(campos: Partial<{ modo: ModoMapa; formato: FormatoQuadro; tamanho: Partial<Record<FormatoQuadro, number>> }>) {
     mutate((d) => d ? { ...d, ...campos } : d, { revalidate: false });
-    try { await api.grow.mapaSonhos.ajustes(campos); } catch { /* fica só nesta visita; não atrapalha montar o quadro */ }
+    await salvarFila();
+    try { await api.grow.mapaSonhos.ajustes(campos); }
+    catch (e) { if (campos.tamanho) setAviso({ tipo: 'erro', texto: (e as { status?: number }).status === 503 ? 'O tamanho do quadro está sendo liberado; por enquanto ele não fica salvo.' : 'Não consegui salvar o tamanho do quadro.' }); }
   }
+  const mudarTamanho = (k: number) => ajustar({ tamanho: { ...(data?.tamanho || {}), [formato]: k } });
 
   const indisponivel = (error as { status?: number } | undefined)?.status === 503;
   const fotos = useMemo(() => data?.fotos || [], [data]);
@@ -183,7 +205,8 @@ export default function MapaSonhos() {
   }
 
   const enviando = !!envio;
-  const temFotos = fotos.length > 0;
+  // Frase sozinha (sem foto) também mantém o quadro aberto.
+  const temFotos = fotos.length > 0 || textos.length > 0;
 
   return (
     <div className="space-y-6">
@@ -298,7 +321,8 @@ export default function MapaSonhos() {
 
           {modo === 'quadro' ? (
             <section aria-label="Quadro dos sonhos">
-              <QuadroMapa fotos={fotos} apagadas={apagadas} formato={formato} onMudar={mudarQuadro} onEditar={setEditando} />
+              <QuadroMapa fotos={fotos} textos={textos} apagadas={apagadas} formato={formato} tamanho={tamanho}
+                onMudar={mudarQuadro} onTextos={mudarTextos} onTamanho={mudarTamanho} onEditar={setEditando} />
             </section>
           ) : (<>
           {sonhos.length > 0 ? (
