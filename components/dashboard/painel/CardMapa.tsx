@@ -32,7 +32,7 @@ export default function QuadroSonhos() {
         <Vazio texto="Seu quadro em pé ainda está vazio. Monte o seu com fotos e frases do que você quer viver." acao="Montar o quadro" href={LINK} />
       ) : (
         <div className="flex-1 flex items-start justify-center">
-          <QuadroMapaVer mapa={data} formato="em_pe" alturaMax={620} />
+          <QuadroMapaVer mapa={data} formato="em_pe" alturaMax={540} />
         </div>
       )}
     </CardBloco>
