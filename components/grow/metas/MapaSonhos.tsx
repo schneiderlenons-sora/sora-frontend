@@ -30,6 +30,9 @@ const telaLarga = () => window.matchMedia(largoQuery).matches;
 
 // Formato do quadro guardado NESTE aparelho (o computador e o celular têm quadros separados).
 const chaveFormato = (largo: boolean) => `sora-mapa-formato-${largo ? 'pc' : 'celular'}`;
+/** `?formato=em_pe` (vem do card do dashboard): abre naquele quadro sem trocar o que o aparelho lembra. */
+const nada = () => () => {};
+const formatoDoLink = () => { const q = new URLSearchParams(window.location.search).get('formato'); return q === 'em_pe' || q === 'deitado' ? q : null; };
 const lerFormato = (largo: boolean) => { try { return localStorage.getItem(chaveFormato(largo)); } catch { return null; } };
 const assinarFormato = (cb: () => void) => {
   window.addEventListener('storage', cb); window.addEventListener('sora-mapa-formato', cb);
@@ -63,8 +66,12 @@ export default function MapaSonhos() {
   const modo: ModoMapa = data?.modo || 'quadro';
   // Cada aparelho lembra o próprio formato (pedido do dono): um quadro para o computador e outro para o celular.
   const formatoSalvo = useSyncExternalStore(assinarFormato, () => lerFormato(largo), () => null);
-  const formato: FormatoQuadro = formatoSalvo === 'deitado' || formatoSalvo === 'em_pe' ? formatoSalvo : largo ? 'deitado' : 'em_pe';
+  const doLink = useSyncExternalStore(nada, formatoDoLink, () => null);
+  const [semLink, setSemLink] = useState(false);
+  const formato: FormatoQuadro = !semLink && doLink ? doLink
+    : formatoSalvo === 'deitado' || formatoSalvo === 'em_pe' ? formatoSalvo : largo ? 'deitado' : 'em_pe';
   const escolherFormato = (f: FormatoQuadro) => {
+    setSemLink(true);
     try { localStorage.setItem(chaveFormato(largo), f); } catch { /* aba anônima: vale só agora */ }
     window.dispatchEvent(new Event('sora-mapa-formato'));
   };

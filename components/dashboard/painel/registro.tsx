@@ -16,12 +16,14 @@ const planejar = (nome: 'Livre' | 'APagar' | 'Faturas' | 'Limites' | 'Metas' | '
   dynamic(() => import('./CardsPlanejar').then((m) => m[nome]), { ssr: false, loading: Espera });
 
 const Habitos = () => <GrowHabitosCard pronto={usePainel().pronto} />;
+// Fora do padrão: só baixa para quem põe o card (traz as fontes e o desenho do quadro).
+const Mapa = dynamic(() => import('./CardMapa'), { ssr: false, loading: Espera });
 
 export const COMPONENTES: Record<IdCard, ComponentType> = {
   saldo: D.Saldo, receitas: D.Receitas, despesas: D.Despesas, cartao: D.Cartao, prox_faturas: D.ProximasFaturas,
   gastos: D.Gastos, sobra: D.Sobra, comparacao: D.Comparacao, maior: D.Maior,
   fluxo: B.Fluxo, categorias: B.Categorias, recentes: B.Recentes,
-  habitos: Habitos, eventos: R.Eventos, tarefas: R.Tarefas, bem_estar: R.BemEstar,
+  habitos: Habitos, eventos: R.Eventos, tarefas: R.Tarefas, bem_estar: R.BemEstar, mapa: Mapa,
   livre: planejar('Livre'), a_pagar: planejar('APagar'), faturas: planejar('Faturas'),
   limites: planejar('Limites'), metas: planejar('Metas'), dividas: planejar('Dividas'),
   patrimonio: planejar('Patrimonio'),

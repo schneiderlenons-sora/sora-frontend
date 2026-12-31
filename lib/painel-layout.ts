@@ -33,7 +33,7 @@ export type CardInfo = {
   descricao: string;
   grupo: GrupoCard;
   /** Desenho da miniatura na galeria. */
-  forma: 'numero' | 'barra' | 'lista' | 'grafico' | 'anel';
+  forma: 'numero' | 'barra' | 'lista' | 'grafico' | 'anel' | 'quadro';
   /** Colunas por tamanho. Só os tamanhos listados existem pra este card. */
   pc: Vaos;
   cel: Vaos;
@@ -70,6 +70,8 @@ export const CARDS = {
   eventos:     { nome: 'Próximos eventos',    descricao: 'O que vem na sua agenda', grupo: 'rotina', forma: 'lista', precisa: 'grow', ...BLOCO },
   tarefas:     { nome: 'Tarefas',             descricao: 'Quantas ainda faltam', grupo: 'rotina', forma: 'numero', precisa: 'grow', ...CURTO },
   bem_estar:   { nome: 'Bem-estar',           descricao: 'Como você está hoje', grupo: 'rotina', forma: 'numero', precisa: 'grow', ...CURTO },
+  // Opcional (pedido do dono, 31/12): o quadro EM PÉ da aba Metas de vida, do jeito que foi montado. É alto (9:16).
+  mapa:        { nome: 'Quadro dos sonhos',   descricao: 'O seu quadro em pé, como você montou', grupo: 'rotina', forma: 'quadro', precisa: 'grow', pc: { p: 3, m: 4 }, cel: { g: 2 } },
 } satisfies Record<string, CardInfo>;
 
 export type IdCard = keyof typeof CARDS;

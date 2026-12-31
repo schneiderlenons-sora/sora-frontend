@@ -18,6 +18,14 @@ export default function Miniatura({ forma, cor }: { forma: CardInfo['forma']; co
           <path d="M12 50 C24 46 28 30 40 33 S58 44 70 28 S92 14 108 18" fill="none" stroke={cor} strokeWidth={2.5} strokeLinecap="round" />
         </>
       )}
+      {forma === 'quadro' && (
+        <>
+          <rect x={46} y={4} width={28} height={56} rx={4} fill="none" stroke={apagado} strokeWidth={1.5} />
+          <rect x={49} y={10} width={14} height={11} rx={1.5} fill={cor} opacity={0.75} transform="rotate(-6 56 15)" />
+          <rect x={57} y={22} width={13} height={16} rx={1.5} fill={cor} opacity={0.45} transform="rotate(5 63 30)" />
+          <rect x={50} y={40} width={16} height={12} rx={1.5} fill={cor} opacity={0.6} transform="rotate(-3 58 46)" />
+        </>
+      )}
       {forma === 'anel' && (
         <>
           <circle cx={34} cy={32} r={17} fill="none" stroke={apagado} strokeWidth={6} />
