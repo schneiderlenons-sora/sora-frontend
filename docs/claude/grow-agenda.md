@@ -804,6 +804,14 @@ Seletor **Quadro | Mosaico** (padrão Quadro). Quadro **deitado 4:3 ou em pé 9:
 - **Frases soltas** em `mapa_sonhos.textos` (lista inteira, até 60, salva com `PUT /mapa-sonhos/textos`): 5 fontes (`fontesMapa.ts`: Inter, Caveat, Instrument Serif, Bebas Neue, Pacifico da marca; `preload: false`), 7 cores, fundo nenhum/etiqueta/faixa escura. ⚠️ `l` da frase é o tamanho da LETRA (cqw do quadro, que é @container), não a largura. Frase vazia some ao fechar e o backend descarta.
 - Sem a 257: a lista lê `palavra, modo, formato` (`configDoMapa` tenta 257 → 256 → só palavra); frase e tamanho respondem 503.
 
+### Layout por aparelho e card flutuante (31/12/2026)
+
+- **Formato por aparelho**: o formato não vem mais do servidor (`data.formato` ignorado). Fica no localStorage, `sora-mapa-formato-pc` / `sora-mapa-formato-celular` (useSyncExternalStore); padrão deitado com 640px ou mais, em pé abaixo. Como o lugar de cada foto já é por formato (`quadro.deitado` / `quadro.em_pe`), a pessoa monta um quadro pro computador e outro pro celular.
+- **Barra no topo**: Quadro|Mosaico, Deitado|Em pé, Adicionar frase, Rearrumar e o tamanho numa linha; o quadro ocupa a largura toda (em pé: `max-w-[440px]`).
+- **Card de edição** (computador, `lg`): portal `fixed` de 340px por cima do quadro, do lado oposto ao item, com Minimizar/Abrir; Pronto fecha. No celular continua a gaveta de baixo com abas.
+- **Testado em produção (31/12, conta de testes, apagado depois):** arrastar, polaroid, frase (Impacto + faixa), corte quadrado, 1,5×, tudo salvo no banco; celular em pé por padrão e gaveta ok.
+
+
 ## Treinos: aba própria (30/12/2026) — migration 254
 - **Aba `/grow/treinos`** (mesmo portão da Saúde: `grow_saude`, Premium+, fora do Android). Saiu da Saúde: `/grow/saude/treinos` só redireciona; o atalho "Registrar treino" do painel de Saúde aponta pra cá. Abas Hoje / Fichas / Histórico (`?aba=`).
 - **Fichas** (`treino_fichas` + `treino_ficha_itens`): dias da semana, cor, exercícios com séries, reps ("8-12"), carga e descanso. Biblioteca de ~105 exercícios em `lib/treinos/exercicios.ts` (⚠️ ids nunca renomeiam: o histórico liga por `exercicio_ref`); os próprios em `treino_exercicios` (`c:<uuid>`). 5 modelos prontos em `lib/treinos/modelos.ts`.
