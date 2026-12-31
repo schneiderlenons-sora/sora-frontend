@@ -107,6 +107,17 @@ export default function MapaSonhos() {
     return () => { window.removeEventListener('pagehide', sair); void salvarFila(); };
   }, [salvarFila]);
 
+  /** Foto apagada sai da tela e da fila: salvar a posição dela daria 404 e derrubaria o lote. */
+  const tirarFoto = useCallback((id: string) => {
+    for (const m of fila.current.values()) m.delete(id);
+    mutate((d) => d ? { ...d, fotos: d.fotos.filter((x) => x.id !== id) } : d, { revalidate: false });
+  }, [mutate]);
+
+  const apagarFoto = useCallback(async (f: FotoMapa) => {
+    await api.grow.mapaSonhos.apagar(f.id);
+    tirarFoto(f.id);
+  }, [tirarFoto]);
+
   const mudarQuadro = useCallback((itens: MudancaQuadro[]) => {
     const porId = new Map(itens.map((i) => [i.id, i]));
     mutate((d) => d ? { ...d, fotos: d.fotos.map((f) => {
@@ -342,7 +353,7 @@ export default function MapaSonhos() {
             <section aria-label="Quadro dos sonhos">
               <QuadroMapa fotos={fotos} textos={textos} apagadas={apagadas} formato={formato} tamanho={tamanho}
                 cabecalho={seletores} filtros={filtros}
-                onMudar={mudarQuadro} onTextos={mudarTextos} onTamanho={mudarTamanho} onEditar={setEditando} />
+                onMudar={mudarQuadro} onTextos={mudarTextos} onTamanho={mudarTamanho} onEditar={setEditando} onApagarFoto={apagarFoto} />
             </section>
           ) : (<>
           {sonhos.length > 0 ? (
@@ -373,7 +384,7 @@ export default function MapaSonhos() {
       {editando && (
         <EditarFotoMapa foto={editando} onClose={fecharEditor} semDestacar={modo === 'quadro'}
           onSalvo={(f) => { trocar(f); setEditando(null); mutate(); }}
-          onApagado={(id) => { mutate((d) => d ? { ...d, fotos: d.fotos.filter((x) => x.id !== id) } : d, { revalidate: false }); setEditando(null); }} />
+          onApagado={(id) => { tirarFoto(id); setEditando(null); }} />
       )}
       {apresentar && <ApresentacaoMapa fotos={[...sonhos, ...conquistas]} palavra={data?.palavra || null} ano={ano} onClose={fecharApresentacao} />}
     </div>

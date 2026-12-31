@@ -2,7 +2,7 @@
 
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type KeyboardEvent as KEvent, type PointerEvent as PEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowDownToLine, ArrowUpToLine, Check, ChevronDown, ChevronUp, Crop, Minus, Pencil, Plus, RotateCcw, Shuffle, Trash2, Type } from 'lucide-react';
+import { ArrowDownToLine, ArrowUpToLine, Check, ChevronDown, ChevronUp, Crop, Loader2, Minus, Pencil, Plus, RotateCcw, Shuffle, Trash2, Type } from 'lucide-react';
 import { useConfirmar } from '@/contexts/ConfirmContext';
 import {
   CORES_TEXTO, MAX_TEXTO, MAX_TEXTOS, POLAROID, TAMANHO_MAX, aspectoDoQuadro, corteDaFoto, espalhar, limitarPosicao,
@@ -203,21 +203,22 @@ function Abas<T extends string>({ abas, aba, onAba }: { abas: ReadonlyArray<read
 /** No celular, só ícones numa linha; no card do computador, duas linhas com nome. */
 function Acoes({ onFrente, onTras, extra, onFechar, compacto }: { onFrente: () => void; onTras: () => void; extra: React.ReactNode; onFechar: () => void; compacto: boolean }) {
   return (
-    <div className={`grid gap-2 ${compacto ? 'grid-cols-4' : 'grid-cols-2'}`}>
+    <div className={compacto ? 'flex gap-2 *:min-w-0 *:flex-1' : 'grid grid-cols-2 gap-2'}>
       <button type="button" onClick={onFrente} className={acao} aria-label="Trazer para frente" title="Trazer para frente"><ArrowUpToLine size={16} aria-hidden />{!compacto && <span>Para frente</span>}</button>
       <button type="button" onClick={onTras} className={acao} aria-label="Mandar para trás" title="Mandar para trás"><ArrowDownToLine size={16} aria-hidden />{!compacto && <span>Para trás</span>}</button>
       {extra}
-      <button type="button" onClick={onFechar} className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-primary px-3 text-sm font-bold text-white hover:opacity-90">
+      <button type="button" onClick={onFechar} style={compacto ? { flex: '1.6 1 0%' } : undefined}
+        className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-primary px-3 text-sm font-bold text-white hover:opacity-90 [&:nth-child(5)]:col-span-2">
         <Check size={16} aria-hidden /> Pronto
       </button>
     </div>
   );
 }
 
-function FerramentasFoto({ foto, pos, compacto, onPos, onMoldura, onCortar, onTirarCorte, onFrente, onTras, onEditar, onFechar }: {
-  foto: FotoMapa; pos: PosicaoQuadro; compacto: boolean;
+function FerramentasFoto({ foto, pos, compacto, apagando, erro, onPos, onMoldura, onCortar, onTirarCorte, onFrente, onTras, onEditar, onApagar, onFechar }: {
+  foto: FotoMapa; pos: PosicaoQuadro; compacto: boolean; apagando: boolean; erro: string;
   onPos: (p: PosicaoQuadro) => void; onMoldura: (m: Moldura) => void; onCortar: () => void; onTirarCorte: () => void;
-  onFrente: () => void; onTras: () => void; onEditar: () => void; onFechar: () => void;
+  onFrente: () => void; onTras: () => void; onEditar: () => void; onApagar: () => void; onFechar: () => void;
 }) {
   const [aba, setAba] = useState<'ajuste' | 'corte' | 'moldura'>('ajuste');
   const moldura = foto.moldura || 'simples';
@@ -240,12 +241,19 @@ function FerramentasFoto({ foto, pos, compacto, onPos, onMoldura, onCortar, onTi
     </div>
   );
   const acoes = <Acoes compacto={compacto} onFrente={onFrente} onTras={onTras} onFechar={onFechar}
-    extra={<button type="button" onClick={onEditar} className={acao} aria-label="Frase e meta" title="Frase e meta"><Pencil size={15} aria-hidden />{!compacto && <span>Frase e meta</span>}</button>} />;
-  if (!compacto) return <div className="space-y-5">{molduras}{corte}<TamanhoAngulo pos={pos} onPos={onPos} texto={false} />{acoes}</div>;
+    extra={<>
+      <button type="button" onClick={onEditar} className={acao} aria-label="Frase e meta" title="Frase e meta"><Pencil size={15} aria-hidden />{!compacto && <span>Frase e meta</span>}</button>
+      <button type="button" onClick={onApagar} disabled={apagando} className={`${acao} text-red-600 dark:text-red-400 disabled:opacity-50`} aria-label="Apagar foto" title="Apagar foto">
+        {apagando ? <Loader2 size={15} className="animate-spin" aria-hidden /> : <Trash2 size={15} aria-hidden />}{!compacto && <span>Apagar foto</span>}
+      </button>
+    </>} />;
+  const aviso = erro ? <p role="alert" className="text-sm text-red-600 dark:text-red-400">{erro}</p> : null;
+  if (!compacto) return <div className="space-y-5">{molduras}{corte}<TamanhoAngulo pos={pos} onPos={onPos} texto={false} />{aviso}{acoes}</div>;
   return (
     <div className="space-y-3">
       <Abas abas={[['ajuste', 'Tamanho e ângulo'], ['corte', 'Cortar'], ['moldura', 'Moldura']] as const} aba={aba} onAba={setAba} />
       <div role="tabpanel">{aba === 'ajuste' ? <TamanhoAngulo pos={pos} onPos={onPos} texto={false} /> : aba === 'corte' ? corte : molduras}</div>
+      {aviso}
       {acoes}
     </div>
   );
@@ -326,7 +334,7 @@ function FerramentasTexto({ texto, pos, compacto, novo, onPos, onTexto, onFrente
 }
 
 // ── O quadro ────────────────────────────────────────────────────────────────
-export default function QuadroMapa({ fotos, textos, apagadas, formato, tamanho, cabecalho, filtros, onMudar, onTextos, onTamanho, onEditar }: {
+export default function QuadroMapa({ fotos, textos, apagadas, formato, tamanho, cabecalho, filtros, onMudar, onTextos, onTamanho, onEditar, onApagarFoto }: {
   fotos: FotoMapa[];
   textos: TextoQuadro[];
   /** Fotos fora do filtro de área: ficam apagadas, sem sair do lugar. */
@@ -338,12 +346,23 @@ export default function QuadroMapa({ fotos, textos, apagadas, formato, tamanho, 
   onTextos: (lista: TextoQuadro[]) => void;
   onTamanho: (k: number) => void;
   onEditar: (f: FotoMapa) => void;
+  /** Apaga a foto de vez (arquivo e banco). Lança erro se não conseguir. */
+  onApagarFoto: (f: FotoMapa) => Promise<void>;
   /** Quadro | Mosaico e Deitado | Em pé: entram na barra do topo, junto dos controles do quadro. */
   cabecalho?: ReactNode;
   /** Filtro por área, logo abaixo da barra. */
   filtros?: ReactNode;
 }) {
   const confirmar = useConfirmar();
+  const [apagando, setApagando] = useState(false);
+  const [erroApagar, setErroApagar] = useState('');
+  async function apagarFoto(f: FotoMapa) {
+    if (!(await confirmar({ titulo: 'Apagar esta foto do mapa?', mensagem: 'Ela sai do quadro e do mosaico. A meta ligada a ela continua como está.', confirmar: 'Apagar foto', perigo: true }))) return;
+    setApagando(true); setErroApagar('');
+    try { await onApagarFoto(f); setSel(null); }
+    catch (e) { setErroApagar(e instanceof Error ? e.message : 'Não consegui apagar. Tente de novo.'); }
+    finally { setApagando(false); }
+  }
   const ref = useRef<HTMLDivElement>(null);
   const [medida, setMedida] = useState({ w: 0, dpr: 1, esq: 0, dir: 0 });
   const [minimizado, setMinimizado] = useState(false);
@@ -411,7 +430,7 @@ export default function QuadroMapa({ fotos, textos, apagadas, formato, tamanho, 
   function fechar() {
     // Frase que ficou vazia some.
     if (textoSel && !textoSel.texto.trim()) onTextos(textos.filter((t) => t.id !== textoSel.id));
-    setSel(null); setNovo(null);
+    setSel(null); setNovo(null); setErroApagar('');
   }
   const fecharRef = useRef(fechar);
   useEffect(() => { fecharRef.current = fechar; });
@@ -463,7 +482,7 @@ export default function QuadroMapa({ fotos, textos, apagadas, formato, tamanho, 
       id, texto: ehTexto(id), tipo: alca ? 'alca' : 'mover', pos0: posDe(id),
       ptrs: new Map([[e.pointerId, pt]]), ini: new Map([[e.pointerId, pt]]), moveu: false, rect: ref.current.getBoundingClientRect(),
     };
-    if (sel !== id) { if (sel) fechar(); setSel(id); setMinimizado(false); }
+    if (sel !== id) { if (sel) fechar(); setSel(id); setMinimizado(false); setErroApagar(''); }
   }
 
   function aoMover(e: PEvent<HTMLDivElement>) {
@@ -571,6 +590,7 @@ export default function QuadroMapa({ fotos, textos, apagadas, formato, tamanho, 
           onFrente={() => porPosicao(fotoSel.id, { ...pos, z: zMax + 1 })}
           onTras={() => porPosicao(fotoSel.id, { ...pos, z: zMin - 1 })}
           onEditar={() => onEditar(fotoSel)}
+          apagando={apagando} erro={erroApagar} onApagar={() => { void apagarFoto(fotoSel); }}
           onFechar={fechar} />
       );
     }
