@@ -787,6 +787,16 @@ Grow → Metas de vida → subaba **Mapa dos sonhos** (`?aba=mapa`, `components/
 - "Resetar conta" com o Grow apaga as fotos e os arquivos (`routes/users.js`). Mesmo acesso das Metas de vida (`requireGrow`).
 
 
+## Mapa dos sonhos: quadro livre (31/12/2026, pedido do dono) — migration 256
+
+Seletor **Quadro | Mosaico** (padrão Quadro). Quadro **deitado 4:3 ou em pé 9:16** (padrão pela tela: em pé no celular). Fotos soltas e sobrepostas: arrastar, girar e mudar o tamanho (alça do canto / dois dedos / setas, + e -, [ e ]), moldura simples, polaroid ou fita, zoom e enquadramento dentro da moldura, Frente/Trás. Código: `components/grow/metas/QuadroMapa.tsx`; regras puras em `lib/mapa-sonhos.ts` (`espalhar`, `lugarLivre`, `posicoesDoQuadro`) com eval; backend `salvarQuadro`/`salvarAjustes` (`PUT /mapa-sonhos/quadro` e `/ajustes`).
+
+- Posição em PROPORÇÃO do quadro (`quadro.deitado` e `quadro.em_pe` separados, jsonb): igual no celular e no computador.
+- ⚠️ Foto sem lugar salvo é arrumada no painel de forma determinística (semente = id). No primeiro mexer, salva o lugar de todas as pendentes, senão o quadro pularia quando entrasse foto nova.
+- ⚠️ Rolagem no celular: só a foto ESCOLHIDA tem touch-action none. Toque escolhe, depois arrasta.
+- Salvar: cache na hora + lote 0,7 s depois (fila por formato), também no pagehide.
+- Sem a 256 o backend lê sem as colunas novas (`comColunas256`) e o salvar responde 503 `migration_256`.
+
 ## Treinos: aba própria (30/12/2026) — migration 254
 - **Aba `/grow/treinos`** (mesmo portão da Saúde: `grow_saude`, Premium+, fora do Android). Saiu da Saúde: `/grow/saude/treinos` só redireciona; o atalho "Registrar treino" do painel de Saúde aponta pra cá. Abas Hoje / Fichas / Histórico (`?aba=`).
 - **Fichas** (`treino_fichas` + `treino_ficha_itens`): dias da semana, cor, exercícios com séries, reps ("8-12"), carga e descanso. Biblioteca de ~105 exercícios em `lib/treinos/exercicios.ts` (⚠️ ids nunca renomeiam: o histórico liga por `exercicio_ref`); os próprios em `treino_exercicios` (`c:<uuid>`). 5 modelos prontos em `lib/treinos/modelos.ts`.
