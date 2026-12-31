@@ -388,3 +388,8 @@ teste e recurso que funciona em produção são coisas diferentes.)
 - ⚠️ Junto: `apagar` e trocar a conta (`moverCarteira`,
   `corrigir_ultima_carteira`) de um lançamento `pago: false` mexiam no saldo.
   Agora pendente pesa zero, como já acontecia em `alterarTransacao`.
+
+## Compra com valor virava item da lista de compras (Ademir, 31/12/2026)
+- Por áudio, "compra no cartão elite, parada obrigatória lanches, 40 reais" virou o item "lanche" e "compra na farmácia satélite, 10 reais e 90, remédio pra pressão" virou "médico-pressão". Nenhum gasto foi lançado.
+- Causa: o leitor local não pega "compra no/na …"; a `classificarIntencao` (Finanças × Grow) oscila ("compra" e "remédio" puxam pro Grow), e o Grow traduzia em "comprar X". A IA de Finanças lê as duas certo (valor, cartão Elite, farmácia).
+- Correção: frase com valor em dinheiro (`services/valorNaFrase.js`, eval `valorNaFrase`) pula a classificação e vai direto pra IA de Finanças. ⚠️ Efeito colateral aceito: "comprar arroz 20 reais" agora vira gasto, não item da lista.
