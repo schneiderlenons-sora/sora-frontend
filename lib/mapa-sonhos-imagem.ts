@@ -8,7 +8,7 @@
 // =============================================================================
 import { api } from '@/lib/api';
 import { supabase } from '@/lib/supabase';
-import { montarLinhas, proporcao, type FotoMapa } from '@/lib/mapa-sonhos';
+import { linhasDoPapel, proporcao, type FotoMapa } from '@/lib/mapa-sonhos';
 
 const ERRO_ABRIR = 'Não consegui abrir essa foto. Tente uma em JPG ou PNG.';
 
@@ -109,10 +109,6 @@ function desenharCobrindo(ctx: CanvasRenderingContext2D, img: ImageBitmap, x: nu
 export async function gerarPapelDeParede(fotos: FotoMapa[], palavra: string | null, ano: number): Promise<Blob> {
   const usaveis = fotos.filter((f) => f.url).slice(0, 24);
   if (!usaveis.length) throw new Error('Ponha pelo menos uma foto no mapa.');
-  // Poucas fotos: repete a lista até encher a tela sem esticar demais.
-  const lista: FotoMapa[] = [];
-  while (lista.length < Math.max(8, usaveis.length)) lista.push(...usaveis);
-  const sel = lista.slice(0, Math.max(8, usaveis.length));
   const imgs = await Promise.all(usaveis.map(async (f) => {
     const r = await fetch(f.url!, { mode: 'cors' });
     if (!r.ok) throw new Error('Não consegui baixar as fotos. Tente de novo.');
@@ -121,22 +117,7 @@ export async function gerarPapelDeParede(fotos: FotoMapa[], palavra: string | nu
   const porId = new Map(imgs);
 
   const largura = W - MARGEM * 2, altura = H - MARGEM * 2;
-  const props = sel.map((f) => proporcao(f.largura, f.altura));
-  // Procura a altura de linha que mais perto enche a tela; o resto é recorte leve.
-  let melhor = montarLinhas(props, largura, 400, GAP), dif = Infinity;
-  for (let alvo = 220; alvo <= 1400; alvo += 20) {
-    const l = montarLinhas(props, largura, alvo, GAP).map((x) => ({ ...x }));
-    // A última linha também tem de fechar na largura.
-    const ult = l[l.length - 1];
-    const soma = props.slice(ult.inicio).reduce((a, b) => a + b, 0);
-    const hUlt = (largura - GAP * (ult.larguras.length - 1)) / soma;
-    l[l.length - 1] = { ...ult, altura: Math.round(hUlt), larguras: ult.larguras.map((_, i) => Math.round(props[ult.inicio + i] * hUlt)) };
-    const total = l.reduce((a, x) => a + x.altura, 0) + GAP * (l.length - 1);
-    const d = Math.abs(total - altura);
-    if (d < dif) { dif = d; melhor = l; }
-  }
-  const soma = melhor.reduce((a, x) => a + x.altura, 0);
-  const escala = (altura - GAP * (melhor.length - 1)) / soma;
+  const { linhas, indices } = linhasDoPapel(usaveis.map((f) => proporcao(f.largura, f.altura)), largura, altura, GAP, 420);
 
   const c = document.createElement('canvas'); c.width = W; c.height = H;
   const ctx = c.getContext('2d');
@@ -144,25 +125,19 @@ export async function gerarPapelDeParede(fotos: FotoMapa[], palavra: string | nu
   ctx.fillStyle = '#101512';
   ctx.fillRect(0, 0, W, H);
   let y = MARGEM;
-  melhor.forEach((l, li) => {
-    const h = li === melhor.length - 1 ? H - MARGEM - y : Math.round(l.altura * escala);
+  for (const l of linhas) {
     let x = MARGEM;
-    const k = l.larguras.length;
-    const ws = l.larguras.map((w) => w);
-    const fecha = largura - GAP * (k - 1);
-    const t = ws.reduce((a, b) => a + b, 0);
-    l.larguras.forEach((_, i) => {
-      const w = i === k - 1 ? MARGEM + largura - x : Math.round((ws[i] / t) * fecha);
-      const img = porId.get(sel[l.inicio + i].id);
+    l.larguras.forEach((w, i) => {
+      const img = porId.get(usaveis[indices[l.inicio + i]].id);
       ctx.save();
-      caminhoArredondado(ctx, x, y, w, h, 28);
+      caminhoArredondado(ctx, x, y, w, l.altura, 28);
       ctx.clip();
-      if (img) desenharCobrindo(ctx, img, x, y, w, h);
+      if (img) desenharCobrindo(ctx, img, x, y, w, l.altura);
       ctx.restore();
       x += w + GAP;
     });
-    y += h + GAP;
-  });
+    y += l.altura + GAP;
+  }
 
   if (palavra) {
     const g = ctx.createLinearGradient(0, H * 0.62, 0, H);

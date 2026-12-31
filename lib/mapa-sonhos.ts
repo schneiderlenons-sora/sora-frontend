@@ -88,6 +88,14 @@ export function montarLinhas(props: number[], largura: number, alvo: number, gap
       // Última linha: estica só se já ocupa ~75% da largura.
       const ocupa = (soma * alvo + gap * (k - 1)) / largura;
       const h = ocupa >= 0.75 ? alturaQueFecha(soma, k) : alvo;
+      // Uma foto sozinha no fim deixa um buraco: entra na linha de cima, se ela não ficar baixa demais.
+      const ant = linhas[linhas.length - 1];
+      if (k === 1 && ocupa < 0.75 && ant) {
+        const n = ant.larguras.length + 1;
+        const ps = props.slice(ant.inicio, i + 1);
+        const hJunta = alturaQueFecha(ps.reduce((a, b) => a + b, 0), n);
+        if (hJunta >= alvo * 0.6) { linhas[linhas.length - 1] = { inicio: ant.inicio, altura: Math.round(hJunta), larguras: larguras(ps, hJunta, true) }; break; }
+      }
       linhas.push({ inicio: i, altura: Math.round(h), larguras: larguras(props.slice(i, i + k), h, ocupa >= 0.75) });
       break;
     }
@@ -103,8 +111,40 @@ export function montarLinhas(props: number[], largura: number, alvo: number, gap
   return linhas;
 }
 
-/** Altura que a linha quer ter, pela largura da tela: 2 a 3 fotos no celular, 4 a 6 no computador. */
-export const alvoPara = (largura: number) => Math.round(Math.max(120, Math.min(260, largura / 2.8)));
+/**
+ * Mosaico do papel de parede: cobre a área INTEIRA sem esticar foto sozinha.
+ * As fotos se repetem em sequência até sobrar linha; entram só linhas completas
+ * até passar da altura, e todas encolhem por igual para fechar a altura exata
+ * (a foto é recortada de leve, como no mosaico). Pura.
+ * @returns as linhas (larguras e altura final de cada) e `indices`: qual foto ocupa cada posição
+ */
+export function linhasDoPapel(props: number[], largura: number, altura: number, gap: number, alvo: number) {
+  if (!props.length || !(largura > 0) || !(altura > 0)) return { linhas: [] as LinhaMosaico[], indices: [] as number[] };
+  const indices: number[] = [];
+  while (indices.length < 60) indices.push(indices.length % props.length);
+  const todas = montarLinhas(indices.map((i) => props[i]), largura, alvo, gap);
+  const usadas: LinhaMosaico[] = [];
+  let total = 0;
+  for (const [n, l] of todas.entries()) {
+    const fecha = l.larguras.reduce((a, b) => a + b, 0) + gap * (l.larguras.length - 1) === largura;
+    if (n === todas.length - 1 && !fecha && usadas.length) break;
+    usadas.push(l);
+    total += l.altura + (usadas.length > 1 ? gap : 0);
+    if (total >= altura) break;
+  }
+  const soma = usadas.reduce((a, l) => a + l.altura, 0);
+  const k = (altura - gap * (usadas.length - 1)) / soma;
+  let resta = altura - gap * (usadas.length - 1);
+  const linhas = usadas.map((l, i) => {
+    const h = i === usadas.length - 1 ? resta : Math.round(l.altura * k);
+    resta -= h;
+    return { ...l, altura: h };
+  });
+  return { linhas, indices };
+}
+
+/** Altura que a linha quer ter, pela largura da tela: 2 a 3 fotos no celular, 5 a 6 no computador. */
+export const alvoPara = (largura: number) => Math.round(Math.max(120, Math.min(220, largura / 2.8)));
 
 /** Canto arredondado proporcional ao tamanho da foto. */
 export const raioPara = (w: number, h: number) => Math.round(Math.max(12, Math.min(22, Math.min(w, h) * 0.08)));
