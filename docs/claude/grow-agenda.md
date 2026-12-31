@@ -797,6 +797,13 @@ Seletor **Quadro | Mosaico** (padrão Quadro). Quadro **deitado 4:3 ou em pé 9:
 - Salvar: cache na hora + lote 0,7 s depois (fila por formato), também no pagehide.
 - Sem a 256 o backend lê sem as colunas novas (`comColunas256`) e o salvar responde 503 `migration_256`.
 
+### Corte, tamanho do quadro e frases (31/12/2026) — migration 257
+
+- **Cortar foto** (`CortarFotoMapa.tsx`): retângulo livre ou travado (Original, 1:1, 4:5, 3:4, 16:9, 9:16). Fica em `recorte` como `{x,y,w,h}` (fração da foto); o arquivo não muda. Substituiu o zoom da 256 (`{z,x,y}` antigo ainda é lido por `corteDaFoto`). Sem corte = `corteCentral` (o mesmo aparo do mosaico). ⚠️ O corte só vale no QUADRO; mosaico, apresentação e papel de parede usam a foto inteira.
+- **Tamanho do quadro**: − / + de 0,5 em 0,5 (deitado até 3×, em pé até 2×), em `mapa_sonhos.tamanho`. ⚠️ O y é fração da ALTURA: ao mudar, `reescalarAltura` regrava o y de tudo para nada sair do lugar (o espaço novo fica embaixo).
+- **Frases soltas** em `mapa_sonhos.textos` (lista inteira, até 60, salva com `PUT /mapa-sonhos/textos`): 5 fontes (`fontesMapa.ts`: Inter, Caveat, Instrument Serif, Bebas Neue, Pacifico da marca; `preload: false`), 7 cores, fundo nenhum/etiqueta/faixa escura. ⚠️ `l` da frase é o tamanho da LETRA (cqw do quadro, que é @container), não a largura. Frase vazia some ao fechar e o backend descarta.
+- Sem a 257: a lista lê `palavra, modo, formato` (`configDoMapa` tenta 257 → 256 → só palavra); frase e tamanho respondem 503.
+
 ## Treinos: aba própria (30/12/2026) — migration 254
 - **Aba `/grow/treinos`** (mesmo portão da Saúde: `grow_saude`, Premium+, fora do Android). Saiu da Saúde: `/grow/saude/treinos` só redireciona; o atalho "Registrar treino" do painel de Saúde aponta pra cá. Abas Hoje / Fichas / Histórico (`?aba=`).
 - **Fichas** (`treino_fichas` + `treino_ficha_itens`): dias da semana, cor, exercícios com séries, reps ("8-12"), carga e descanso. Biblioteca de ~105 exercícios em `lib/treinos/exercicios.ts` (⚠️ ids nunca renomeiam: o histórico liga por `exercicio_ref`); os próprios em `treino_exercicios` (`c:<uuid>`). 5 modelos prontos em `lib/treinos/modelos.ts`.
