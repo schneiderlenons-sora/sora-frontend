@@ -466,6 +466,16 @@ Virou a ordem de fábrica no computador **e** um painel que cada um monta. Códi
   compra**, nunca pela fatura (`gastoPorCarteira.js` + porte em `lib/gasto-por-carteira.ts`).
 - O "vs mês anterior" do dashboard ainda compara o mês em curso com o anterior INTEIRO;
   Relatórios compara o mesmo trecho. Decisão do dono pendente.
+- **Card "Quadro dos sonhos" (`mapa`, 31/12/2026):** opcional (só pela galeria, grupo
+  "Sua rotina", `precisa: 'grow'`), `forma: 'quadro'`. Mostra o quadro **em pé** como foi
+  montado (`components/grow/metas/QuadroMapaVer.tsx`, só leitura, mesma `Peca` da aba via
+  `pecaMapa.tsx`). É alto (`alturaMax` 540): numa linha com outro card, estica o vizinho
+  (a linha sempre preenche as 12 colunas). "Editar" abre `/grow/metas?aba=mapa&formato=em_pe`;
+  o `?formato=` vale só pra aquela visita e não troca o formato salvo no aparelho.
+  ⚠️ Pc e celular têm layouts separados: adicionar no computador não põe no celular.
+- ⚠️ **Link pra Saúde/Grow com pixel carregado** (`GuardaSaude.tsx`) vira carregamento
+  completo; ele tirava a busca INTEIRA (perdia `?aba=`). Agora tira só `utm_*`, `src`,
+  `sck`, `xcod`, `fbclid`, `gclid`.
 
 ## Aba Relatórios redesenhada (19/12/2026)
 
