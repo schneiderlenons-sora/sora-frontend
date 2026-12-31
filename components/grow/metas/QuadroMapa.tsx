@@ -611,14 +611,14 @@ export default function QuadroMapa({ fotos: fotosTodas, textos: textosTodos, apa
             className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-white shadow-lg shadow-primary/25 hover:opacity-90 disabled:opacity-50">
             <Type size={15} aria-hidden /> Adicionar frase
           </button>
-          <button type="button" onClick={rearrumar} disabled={!fotos.length}
+          <button type="button" onClick={rearrumar} disabled={!fotos.length} title="Rearrumar as fotos"
             className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-border px-3 text-sm font-semibold text-foreground hover:bg-muted disabled:opacity-50 transition-colors">
-            <Shuffle size={15} aria-hidden /> Rearrumar fotos
+            <Shuffle size={15} aria-hidden /> Rearrumar
           </button>
           {deFora.length > 0 && (
             <button type="button" onClick={() => setVerFora(!verFora)} aria-expanded={verFora} aria-controls="mapa-fora"
               className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-border px-3 text-sm font-semibold text-foreground hover:bg-muted transition-colors">
-              <ImageUp size={15} aria-hidden /> Fora deste quadro <span className="rounded-md bg-muted px-1.5 text-xs tabular-nums">{deFora.length}</span>
+              <ImageUp size={15} aria-hidden /> Fora do quadro <span className="rounded-md bg-muted px-1.5 text-xs tabular-nums">{deFora.length}</span>
             </button>
           )}
           <div className="inline-flex items-center gap-1 rounded-xl border border-border p-1" role="group" aria-label="Tamanho do quadro">
