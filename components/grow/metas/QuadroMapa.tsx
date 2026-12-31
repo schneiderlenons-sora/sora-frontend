@@ -2,12 +2,12 @@
 
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type KeyboardEvent as KEvent, type PointerEvent as PEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowDownToLine, ArrowUpToLine, Check, ChevronDown, ChevronUp, Crop, Loader2, Minus, Pencil, Plus, RotateCcw, Shuffle, Trash2, Type } from 'lucide-react';
+import { ArrowDownToLine, ArrowUpToLine, Check, ChevronDown, ChevronUp, Crop, ImageMinus, ImageUp, Minus, Pencil, Plus, RotateCcw, Shuffle, Trash2, Type } from 'lucide-react';
 import { useConfirmar } from '@/contexts/ConfirmContext';
 import {
   CORES_TEXTO, MAX_TEXTO, MAX_TEXTOS, POLAROID, TAMANHO_MAX, aspectoDoQuadro, corteDaFoto, espalhar, limitarPosicao,
-  limitarPosicaoTexto, posicoesDoQuadro, proporcaoDoCorte, razaoDaPeca, reescalarAltura,
-  type Corte, type FormatoQuadro, type FotoMapa, type FundoTexto, type Moldura, type PosicaoQuadro, type Recorte, type TextoQuadro,
+  foraDoQuadro, fotoNoFormato, limitarPosicaoTexto, posicoesDoQuadro, proporcaoDoCorte, razaoDaPeca, reescalarAltura,
+  type Corte, type FormatoQuadro, type FotoMapa, type FundoTexto, type Moldura, type MudancaNoFormato, type PosicaoQuadro, type TextoQuadro,
 } from '@/lib/mapa-sonhos';
 import { FONTES_MAPA, fonteDa } from './fontesMapa';
 import CortarFotoMapa from './CortarFotoMapa';
@@ -28,7 +28,7 @@ import CortarFotoMapa from './CortarFotoMapa';
 //    das legendas das fotos é em `cqw` da FOTO (cada foto é @container).
 // =============================================================================
 
-export interface MudancaQuadro { id: string; pos?: PosicaoQuadro; moldura?: Moldura | null; recorte?: Recorte | null }
+export type MudancaQuadro = { id: string } & MudancaNoFormato;
 
 const MOLDURAS: Array<{ id: Moldura; nome: string }> = [
   { id: 'simples', nome: 'Simples' }, { id: 'polaroid', nome: 'Polaroid' }, { id: 'fita', nome: 'Fita' },
@@ -215,10 +215,10 @@ function Acoes({ onFrente, onTras, extra, onFechar, compacto }: { onFrente: () =
   );
 }
 
-function FerramentasFoto({ foto, pos, compacto, apagando, erro, onPos, onMoldura, onCortar, onTirarCorte, onFrente, onTras, onEditar, onApagar, onFechar }: {
-  foto: FotoMapa; pos: PosicaoQuadro; compacto: boolean; apagando: boolean; erro: string;
+function FerramentasFoto({ foto, pos, compacto, onPos, onMoldura, onCortar, onTirarCorte, onFrente, onTras, onEditar, onTirar, onFechar }: {
+  foto: FotoMapa; pos: PosicaoQuadro; compacto: boolean;
   onPos: (p: PosicaoQuadro) => void; onMoldura: (m: Moldura) => void; onCortar: () => void; onTirarCorte: () => void;
-  onFrente: () => void; onTras: () => void; onEditar: () => void; onApagar: () => void; onFechar: () => void;
+  onFrente: () => void; onTras: () => void; onEditar: () => void; onTirar: () => void; onFechar: () => void;
 }) {
   const [aba, setAba] = useState<'ajuste' | 'corte' | 'moldura'>('ajuste');
   const moldura = foto.moldura || 'simples';
@@ -243,17 +243,15 @@ function FerramentasFoto({ foto, pos, compacto, apagando, erro, onPos, onMoldura
   const acoes = <Acoes compacto={compacto} onFrente={onFrente} onTras={onTras} onFechar={onFechar}
     extra={<>
       <button type="button" onClick={onEditar} className={acao} aria-label="Frase e meta" title="Frase e meta"><Pencil size={15} aria-hidden />{!compacto && <span>Frase e meta</span>}</button>
-      <button type="button" onClick={onApagar} disabled={apagando} className={`${acao} text-red-600 dark:text-red-400 disabled:opacity-50`} aria-label="Apagar foto" title="Apagar foto">
-        {apagando ? <Loader2 size={15} className="animate-spin" aria-hidden /> : <Trash2 size={15} aria-hidden />}{!compacto && <span>Apagar foto</span>}
+      <button type="button" onClick={onTirar} className={acao} aria-label="Tirar deste quadro (a foto continua no mapa)" title="Tirar deste quadro">
+        <ImageMinus size={15} aria-hidden />{!compacto && <span>Tirar do quadro</span>}
       </button>
     </>} />;
-  const aviso = erro ? <p role="alert" className="text-sm text-red-600 dark:text-red-400">{erro}</p> : null;
-  if (!compacto) return <div className="space-y-5">{molduras}{corte}<TamanhoAngulo pos={pos} onPos={onPos} texto={false} />{aviso}{acoes}</div>;
+  if (!compacto) return <div className="space-y-5">{molduras}{corte}<TamanhoAngulo pos={pos} onPos={onPos} texto={false} />{acoes}</div>;
   return (
     <div className="space-y-3">
       <Abas abas={[['ajuste', 'Tamanho e ângulo'], ['corte', 'Cortar'], ['moldura', 'Moldura']] as const} aba={aba} onAba={setAba} />
       <div role="tabpanel">{aba === 'ajuste' ? <TamanhoAngulo pos={pos} onPos={onPos} texto={false} /> : aba === 'corte' ? corte : molduras}</div>
-      {aviso}
       {acoes}
     </div>
   );
@@ -334,7 +332,7 @@ function FerramentasTexto({ texto, pos, compacto, novo, onPos, onTexto, onFrente
 }
 
 // ── O quadro ────────────────────────────────────────────────────────────────
-export default function QuadroMapa({ fotos, textos, apagadas, formato, tamanho, cabecalho, filtros, onMudar, onTextos, onTamanho, onEditar, onApagarFoto }: {
+export default function QuadroMapa({ fotos: fotosTodas, textos: textosTodos, apagadas, formato, tamanho, cabecalho, filtros, onMudar, onTextos, onTamanho, onEditar }: {
   fotos: FotoMapa[];
   textos: TextoQuadro[];
   /** Fotos fora do filtro de área: ficam apagadas, sem sair do lugar. */
@@ -346,25 +344,19 @@ export default function QuadroMapa({ fotos, textos, apagadas, formato, tamanho, 
   onTextos: (lista: TextoQuadro[]) => void;
   onTamanho: (k: number) => void;
   onEditar: (f: FotoMapa) => void;
-  /** Apaga a foto de vez (arquivo e banco). Lança erro se não conseguir. */
-  onApagarFoto: (f: FotoMapa) => Promise<void>;
   /** Quadro | Mosaico e Deitado | Em pé: entram na barra do topo, junto dos controles do quadro. */
   cabecalho?: ReactNode;
   /** Filtro por área, logo abaixo da barra. */
   filtros?: ReactNode;
 }) {
   const confirmar = useConfirmar();
-  const [apagando, setApagando] = useState(false);
-  const [erroApagar, setErroApagar] = useState('');
-  async function apagarFoto(f: FotoMapa) {
-    if (!(await confirmar({ titulo: 'Apagar esta foto do mapa?', mensagem: 'Ela sai do quadro e do mosaico. A meta ligada a ela continua como está.', confirmar: 'Apagar foto', perigo: true }))) return;
-    setApagando(true); setErroApagar('');
-    try { await onApagarFoto(f); setSel(null); }
-    catch (e) { setErroApagar(e instanceof Error ? e.message : 'Não consegui apagar. Tente de novo.'); }
-    finally { setApagando(false); }
-  }
+  // Deitado e em pé são quadros à parte: cada um tem as suas fotos (com moldura e corte dele) e as suas frases.
+  const fotos = useMemo(() => fotosTodas.filter((f) => !foraDoQuadro(f, formato)).map((f) => fotoNoFormato(f, formato)), [fotosTodas, formato]);
+  const deFora = useMemo(() => fotosTodas.filter((f) => foraDoQuadro(f, formato)), [fotosTodas, formato]);
+  const textos = useMemo(() => textosTodos.filter((t) => !!t.quadro?.[formato]), [textosTodos, formato]);
+  const [verFora, setVerFora] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  const [medida, setMedida] = useState({ w: 0, dpr: 1, esq: 0, dir: 0 });
+  const [medida, setMedida] = useState({ w: 0, dpr: 1, esq: 0, dir: 0, folgaEsq: 0, vw: 0 });
   const [minimizado, setMinimizado] = useState(false);
   const [sel, setSel] = useState<string | null>(null);
   const [novo, setNovo] = useState<string | null>(null);
@@ -381,7 +373,8 @@ export default function QuadroMapa({ fotos, textos, apagadas, formato, tamanho, 
     if (!el) return;
     const medir = () => {
       const r = el.getBoundingClientRect();
-      setMedida({ w: Math.floor(r.width), dpr: window.devicePixelRatio || 1, esq: r.left, dir: window.innerWidth - r.right });
+      const pai = el.parentElement?.getBoundingClientRect();
+      setMedida({ w: Math.floor(r.width), dpr: window.devicePixelRatio || 1, esq: r.left, dir: window.innerWidth - r.right, folgaEsq: pai ? r.left - pai.left : 0, vw: window.innerWidth });
     };
     medir();
     const ro = new ResizeObserver(medir);
@@ -420,7 +413,19 @@ export default function QuadroMapa({ fotos, textos, apagadas, formato, tamanho, 
     for (const id of pend) if (!lista.some((i) => i.id === id)) lista.push({ id, pos: base.get(id)! });
     onMudar(lista);
   }
-  const trocarTexto = (t: TextoQuadro) => onTextos(textos.map((x) => (x.id === t.id ? t : x)));
+  /** Frase que também está no outro formato vira duas: mudar aqui não mexe na de lá. */
+  const trocarTexto = (t: TextoQuadro) => onTextos(textosTodos.flatMap((x) => {
+    if (x.id !== t.id) return [x];
+    const outros = { ...x.quadro }; delete outros[formato];
+    const aqui = { ...t, quadro: { [formato]: t.quadro[formato] } };
+    return Object.keys(outros).length ? [aqui, { ...x, id: crypto.randomUUID(), quadro: outros }] : [aqui];
+  }));
+  /** Tira a frase só deste formato; some de vez quando não está em nenhum. */
+  const semTexto = (id: string) => textosTodos.flatMap((x) => {
+    if (x.id !== id) return [x];
+    const resto = { ...x.quadro }; delete resto[formato];
+    return Object.keys(resto).length ? [{ ...x, quadro: resto }] : [];
+  });
   function porPosicao(id: string, p: PosicaoQuadro) {
     const q = limitar(id, p);
     if (ehTexto(id)) { const t = textos.find((x) => x.id === id); if (t) trocarTexto({ ...t, quadro: { ...t.quadro, [formato]: q } }); }
@@ -429,8 +434,8 @@ export default function QuadroMapa({ fotos, textos, apagadas, formato, tamanho, 
 
   function fechar() {
     // Frase que ficou vazia some.
-    if (textoSel && !textoSel.texto.trim()) onTextos(textos.filter((t) => t.id !== textoSel.id));
-    setSel(null); setNovo(null); setErroApagar('');
+    if (textoSel && !textoSel.texto.trim()) onTextos(semTexto(textoSel.id));
+    setSel(null); setNovo(null);
   }
   const fecharRef = useRef(fechar);
   useEffect(() => { fecharRef.current = fechar; });
@@ -482,7 +487,7 @@ export default function QuadroMapa({ fotos, textos, apagadas, formato, tamanho, 
       id, texto: ehTexto(id), tipo: alca ? 'alca' : 'mover', pos0: posDe(id),
       ptrs: new Map([[e.pointerId, pt]]), ini: new Map([[e.pointerId, pt]]), moveu: false, rect: ref.current.getBoundingClientRect(),
     };
-    if (sel !== id) { if (sel) fechar(); setSel(id); setMinimizado(false); setErroApagar(''); }
+    if (sel !== id) { if (sel) fechar(); setSel(id); setMinimizado(false); }
   }
 
   function aoMover(e: PEvent<HTMLDivElement>) {
@@ -549,13 +554,13 @@ export default function QuadroMapa({ fotos, textos, apagadas, formato, tamanho, 
   }
 
   function novaFrase() {
-    if (textos.length >= MAX_TEXTOS) return;
+    if (textosTodos.length >= MAX_TEXTOS) return;
     const id = crypto.randomUUID();
     const t: TextoQuadro = {
       id, texto: 'Minha frase', fonte: 'manuscrita', cor: ESCURA, fundo: 'papel',
       quadro: { [formato]: { x: 0.5, y: Math.min(0.5, 0.45 / k), l: formato === 'deitado' ? 0.06 : 0.09, r: -3, z: zMax + 1 } },
     };
-    onTextos([...textos, t]);
+    onTextos([...textosTodos, t]);
     setSel(id); setNovo(id); setMinimizado(false);
   }
 
@@ -563,7 +568,7 @@ export default function QuadroMapa({ fotos, textos, apagadas, formato, tamanho, 
   function mudarTamanho(k1: number) {
     if (k1 === k) return;
     onMudar(fotos.map((f) => ({ id: f.id, pos: reescalarAltura(base.get(f.id)!, k, k1) })));
-    onTextos(textos.map((t) => ({ ...t, quadro: { ...t.quadro, [formato]: reescalarAltura(posTextos.get(t.id)!, k, k1) } })));
+    onTextos(textosTodos.map((t) => (t.quadro?.[formato] ? { ...t, quadro: { ...t.quadro, [formato]: reescalarAltura(posTextos.get(t.id)!, k, k1) } } : t)));
     onTamanho(k1);
   }
 
@@ -575,7 +580,7 @@ export default function QuadroMapa({ fotos, textos, apagadas, formato, tamanho, 
         <FerramentasTexto key={textoSel.id} texto={textoSel} pos={pos} compacto={compacto} novo={novo === textoSel.id}
           onPos={(p) => porPosicao(textoSel.id, p)} onTexto={trocarTexto}
           onFrente={() => porPosicao(textoSel.id, { ...pos, z: zMax + 1 })} onTras={() => porPosicao(textoSel.id, { ...pos, z: zMin - 1 })}
-          onApagar={() => { onTextos(textos.filter((t) => t.id !== textoSel.id)); setSel(null); setNovo(null); }}
+          onApagar={() => { onTextos(semTexto(textoSel.id)); setSel(null); setNovo(null); }}
           onFechar={fechar} />
       );
     }
@@ -590,7 +595,7 @@ export default function QuadroMapa({ fotos, textos, apagadas, formato, tamanho, 
           onFrente={() => porPosicao(fotoSel.id, { ...pos, z: zMax + 1 })}
           onTras={() => porPosicao(fotoSel.id, { ...pos, z: zMin - 1 })}
           onEditar={() => onEditar(fotoSel)}
-          apagando={apagando} erro={erroApagar} onApagar={() => { void apagarFoto(fotoSel); }}
+          onTirar={() => { mudar([{ id: fotoSel.id, fora: true }]); setSel(null); }}
           onFechar={fechar} />
       );
     }
@@ -602,7 +607,7 @@ export default function QuadroMapa({ fotos, textos, apagadas, formato, tamanho, 
       <div className="flex flex-wrap items-center gap-2">
         {cabecalho}
         <div className="flex flex-wrap items-center gap-2 lg:ml-auto">
-          <button type="button" onClick={novaFrase} disabled={textos.length >= MAX_TEXTOS}
+          <button type="button" onClick={novaFrase} disabled={textosTodos.length >= MAX_TEXTOS}
             className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-white shadow-lg shadow-primary/25 hover:opacity-90 disabled:opacity-50">
             <Type size={15} aria-hidden /> Adicionar frase
           </button>
@@ -610,6 +615,12 @@ export default function QuadroMapa({ fotos, textos, apagadas, formato, tamanho, 
             className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-border px-3 text-sm font-semibold text-foreground hover:bg-muted disabled:opacity-50 transition-colors">
             <Shuffle size={15} aria-hidden /> Rearrumar fotos
           </button>
+          {deFora.length > 0 && (
+            <button type="button" onClick={() => setVerFora(!verFora)} aria-expanded={verFora} aria-controls="mapa-fora"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-border px-3 text-sm font-semibold text-foreground hover:bg-muted transition-colors">
+              <ImageUp size={15} aria-hidden /> Fora deste quadro <span className="rounded-md bg-muted px-1.5 text-xs tabular-nums">{deFora.length}</span>
+            </button>
+          )}
           <div className="inline-flex items-center gap-1 rounded-xl border border-border p-1" role="group" aria-label="Tamanho do quadro">
             <button type="button" onClick={() => mudarTamanho(k - 0.5)} disabled={k <= 1} aria-label="Menos espaço no quadro" title="Menos espaço"
               className="grid h-9 w-9 place-items-center rounded-lg text-foreground hover:bg-muted disabled:opacity-40"><Minus size={15} /></button>
@@ -621,6 +632,29 @@ export default function QuadroMapa({ fotos, textos, apagadas, formato, tamanho, 
           </div>
         </div>
       </div>
+      {verFora && deFora.length > 0 && (
+        <div id="mapa-fora" className="space-y-3 rounded-2xl border border-border/60 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm text-muted-foreground">
+              Fotos que estão no mapa mas não neste quadro {emPe ? 'em pé' : 'deitado'}. Toque numa para pôr de volta.
+            </p>
+            <button type="button" onClick={() => { mudar(deFora.map((f) => ({ id: f.id, fora: false }))); setVerFora(false); }}
+              className="inline-flex min-h-[40px] items-center rounded-xl px-3 text-sm font-semibold text-primary hover:bg-muted">Pôr todas</button>
+          </div>
+          <ul className="flex flex-wrap gap-2">
+            {deFora.map((f) => (
+              <li key={f.id}>
+                <button type="button" onClick={() => mudar([{ id: f.id, fora: false }])} title="Pôr neste quadro"
+                  aria-label={`Pôr neste quadro: ${nomeDa(f)}`}
+                  className="block h-20 w-20 overflow-hidden rounded-xl border border-border bg-muted hover:ring-2 hover:ring-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- link assinado do Supabase, já é a miniatura */}
+                  {(f.url_mini || f.url) && <img src={f.url_mini || f.url || ''} alt="" className="h-full w-full object-cover" />}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {filtros}
       <p className="text-xs text-muted-foreground">
         <span className="hidden sm:inline">Arraste as fotos e as frases para montar o quadro. Clique numa delas para editar (ou puxe a bolinha do canto para girar e mudar o tamanho).</span>
@@ -629,11 +663,16 @@ export default function QuadroMapa({ fotos, textos, apagadas, formato, tamanho, 
     </div>
   );
 
-  // Computador: o card de edição flutua por cima do quadro, no lado oposto ao do item (para não cobrir o que se mexe).
+  // Computador: o card de edição fica AO LADO do quadro quando sobra espaço (o em pé é estreito);
+  // se não sobra, flutua por cima, no lado oposto ao do item (para não cobrir o que se mexe).
   const posSel = sel && aberto ? posBase(sel) : null;
   const ladoEsquerdo = !!posSel && posSel.x > 0.5;
   const tituloCard = textoSel ? 'Editar frase' : 'Editar foto';
-  const lado: CSSProperties = ladoEsquerdo ? { left: medida.esq + 16 } : { right: medida.dir + 16 };
+  const CARD = 340, MARGEM = 16;
+  const cabeDir = medida.dir >= CARD + 2 * MARGEM, cabeEsq = medida.folgaEsq >= CARD + MARGEM;
+  const lado: CSSProperties = cabeDir && (!ladoEsquerdo || !cabeEsq) ? { left: medida.vw - medida.dir + MARGEM }
+    : cabeEsq ? { left: medida.esq - CARD - MARGEM }
+    : ladoEsquerdo ? { left: medida.esq + MARGEM } : { right: medida.dir + MARGEM };
 
   return (
     <div className="space-y-4">

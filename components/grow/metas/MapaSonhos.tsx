@@ -6,7 +6,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { api } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
 import { useHoje } from '@/lib/useHoje';
-import { AREAS, MAX_PALAVRA, anoDaPalavra, type AreaMapa, type FormatoQuadro, type FotoMapa, type MapaSonhos as Mapa, type ModoMapa, type TextoQuadro } from '@/lib/mapa-sonhos';
+import { AREAS, MAX_PALAVRA, aplicarNoQuadro, anoDaPalavra, type AreaMapa, type FormatoQuadro, type FotoMapa, type MapaSonhos as Mapa, type ModoMapa, type TextoQuadro } from '@/lib/mapa-sonhos';
 import { entregarImagem, enviarFoto, gerarPapelDeParede } from '@/lib/mapa-sonhos-imagem';
 import MosaicoMapa from './MosaicoMapa';
 import QuadroMapa, { type MudancaQuadro } from './QuadroMapa';
@@ -113,26 +113,16 @@ export default function MapaSonhos() {
     mutate((d) => d ? { ...d, fotos: d.fotos.filter((x) => x.id !== id) } : d, { revalidate: false });
   }, [mutate]);
 
-  const apagarFoto = useCallback(async (f: FotoMapa) => {
-    await api.grow.mapaSonhos.apagar(f.id);
-    tirarFoto(f.id);
-  }, [tirarFoto]);
-
-  const mudarQuadro = useCallback((itens: MudancaQuadro[]) => {
+  /** Cada formato é um quadro à parte: a mudança vale só para `fmt` (o da tela, se não disser). */
+  const mudarQuadro = useCallback((itens: MudancaQuadro[], fmt: FormatoQuadro = formato) => {
     const porId = new Map(itens.map((i) => [i.id, i]));
     mutate((d) => d ? { ...d, fotos: d.fotos.map((f) => {
       const it = porId.get(f.id);
-      if (!it) return f;
-      return {
-        ...f,
-        ...(it.pos ? { quadro: { ...(f.quadro || {}), [formato]: it.pos } } : {}),
-        ...('moldura' in it ? { moldura: it.moldura === 'simples' ? null : it.moldura } : {}),
-        ...('recorte' in it ? { recorte: it.recorte } : {}),
-      };
+      return it ? { ...f, quadro: aplicarNoQuadro(f.quadro, fmt, it) } : f;
     }) } : d, { revalidate: false });
-    const m = fila.current.get(formato) || new Map<string, MudancaQuadro>();
+    const m = fila.current.get(fmt) || new Map<string, MudancaQuadro>();
     for (const it of itens) m.set(it.id, { ...(m.get(it.id) || {}), ...it });
-    fila.current.set(formato, m);
+    fila.current.set(fmt, m);
     if (relogio.current) clearTimeout(relogio.current);
     relogio.current = setTimeout(() => { void salvarFila(); }, 700);
   }, [formato, mutate, salvarFila]);
@@ -176,6 +166,8 @@ export default function MapaSonhos() {
         const f = await enviarFoto(arq);
         ultima = f;
         mutate((d: Mapa | undefined) => d ? { ...d, fotos: [f, ...d.fotos] } : { palavra: null, fotos: [f] }, { revalidate: false });
+        // Foto nova entra só no quadro deste formato; no outro ela fica em "Fora deste quadro".
+        mudarQuadro([{ id: f.id, fora: true }], formato === 'deitado' ? 'em_pe' : 'deitado');
       } catch (e) {
         erros.push(e instanceof Error ? e.message : 'O envio falhou.');
         // Drive cheio: as próximas também não cabem.
@@ -353,7 +345,7 @@ export default function MapaSonhos() {
             <section aria-label="Quadro dos sonhos">
               <QuadroMapa fotos={fotos} textos={textos} apagadas={apagadas} formato={formato} tamanho={tamanho}
                 cabecalho={seletores} filtros={filtros}
-                onMudar={mudarQuadro} onTextos={mudarTextos} onTamanho={mudarTamanho} onEditar={setEditando} onApagarFoto={apagarFoto} />
+                onMudar={mudarQuadro} onTextos={mudarTextos} onTamanho={mudarTamanho} onEditar={setEditando} />
             </section>
           ) : (<>
           {sonhos.length > 0 ? (

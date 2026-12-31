@@ -48,7 +48,7 @@ export default function EditarFotoMapa({ foto, onClose, onSalvo, onApagado, semD
   }
 
   async function apagar() {
-    if (!(await confirmar({ titulo: 'Apagar esta foto do mapa?', mensagem: 'A meta ligada a ela continua como está.', confirmar: 'Apagar foto', perigo: true }))) return;
+    if (!(await confirmar({ titulo: 'Apagar esta foto do mapa?', mensagem: 'Ela sai do mapa inteiro: dos quadros deitado e em pé e do mosaico. A meta ligada a ela continua como está.', confirmar: 'Apagar foto', perigo: true }))) return;
     setOcupado('apagar'); setErro('');
     try { await api.grow.mapaSonhos.apagar(foto.id); onApagado(foto.id); }
     catch (e) { setErro(e instanceof Error ? e.message : 'Não consegui apagar. Tente de novo.'); setOcupado(''); }

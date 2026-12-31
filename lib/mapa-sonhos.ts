@@ -36,11 +36,44 @@ export interface FotoMapa {
   url: string | null;
   url_mini: string | null;
   meta: MetaDaFoto | null;
-  /** Quadro livre (migration 256): lugar em cada formato, moldura e zoom. */
-  quadro?: Partial<Record<FormatoQuadro, PosicaoQuadro>> | null;
+  /** Quadro livre (256): lugar em cada formato e, em `ajuste`, moldura, corte e "fora" de cada formato. */
+  quadro?: QuadroDaFoto | null;
+  /** Valor antigo, comum aos dois formatos: vale onde o formato ainda não tem o seu (`ajuste`). */
   moldura?: Moldura | null;
   recorte?: Recorte | null;
 }
+
+/** O que é só de um formato além do lugar. `fora` = a foto não está neste quadro (continua no mapa). */
+export interface AjusteDoFormato { moldura?: Moldura | null; recorte?: Recorte | null; fora?: boolean }
+export type QuadroDaFoto = Partial<Record<FormatoQuadro, PosicaoQuadro>> & { ajuste?: Partial<Record<FormatoQuadro, AjusteDoFormato>> };
+export interface MudancaNoFormato { pos?: PosicaoQuadro; moldura?: Moldura | null; recorte?: Recorte | null; fora?: boolean }
+
+/**
+ * Aplica a mudança de UM formato no quadro da foto. Pura. Espelho de
+ * aplicarNoQuadro em sora-backend/src/services/mapaSonhos.js (deitado e em pé são quadros à parte).
+ */
+export function aplicarNoQuadro(q: QuadroDaFoto | null | undefined, formato: FormatoQuadro, it: MudancaNoFormato): QuadroDaFoto {
+  const out: QuadroDaFoto = { ...(q && typeof q === 'object' ? q : {}) };
+  if (it.pos) out[formato] = it.pos;
+  if ('moldura' in it || 'recorte' in it || 'fora' in it) {
+    const aj = { ...(out.ajuste || {}) };
+    const a: AjusteDoFormato = { ...(aj[formato] || {}) };
+    if ('moldura' in it) a.moldura = it.moldura === 'simples' ? null : it.moldura ?? null;
+    if ('recorte' in it) a.recorte = it.recorte ?? null;
+    if ('fora' in it) { if (it.fora) a.fora = true; else delete a.fora; }
+    aj[formato] = a;
+    out.ajuste = aj;
+  }
+  return out;
+}
+
+/** A foto como aparece num formato: moldura e corte dele (ou o valor antigo, comum aos dois). Pura. */
+export function fotoNoFormato<F extends FotoMapa>(f: F, formato: FormatoQuadro): F {
+  const a = f.quadro?.ajuste?.[formato];
+  if (!a) return f;
+  return { ...f, moldura: 'moldura' in a ? a.moldura ?? null : f.moldura ?? null, recorte: 'recorte' in a ? a.recorte ?? null : f.recorte ?? null };
+}
+export const foraDoQuadro = (f: FotoMapa, formato: FormatoQuadro) => !!f.quadro?.ajuste?.[formato]?.fora;
 
 export type ModoMapa = 'quadro' | 'mosaico';
 export interface MapaSonhos {
