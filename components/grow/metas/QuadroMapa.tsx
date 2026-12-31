@@ -243,8 +243,8 @@ function FerramentasFoto({ foto, pos, compacto, onPos, onMoldura, onCortar, onTi
   const acoes = <Acoes compacto={compacto} onFrente={onFrente} onTras={onTras} onFechar={onFechar}
     extra={<>
       <button type="button" onClick={onEditar} className={acao} aria-label="Frase e meta" title="Frase e meta"><Pencil size={15} aria-hidden />{!compacto && <span>Frase e meta</span>}</button>
-      <button type="button" onClick={onTirar} className={acao} aria-label="Tirar deste quadro (a foto continua no mapa)" title="Tirar deste quadro">
-        <ImageMinus size={15} aria-hidden />{!compacto && <span>Tirar do quadro</span>}
+      <button type="button" onClick={onTirar} className={acao} aria-label="Tirar deste quadro (a foto continua no mapa)" title="Tirar deste quadro (a foto continua no mapa)">
+        <ImageMinus size={15} aria-hidden />{!compacto && <span>Tirar daqui</span>}
       </button>
     </>} />;
   if (!compacto) return <div className="space-y-5">{molduras}{corte}<TamanhoAngulo pos={pos} onPos={onPos} texto={false} />{acoes}</div>;
