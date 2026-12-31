@@ -22,7 +22,7 @@ import ApresentacaoMapa from './ApresentacaoMapa';
 
 const bloco = 'rounded-3xl border border-border/60 p-5 sm:p-6';
 const fundo = { background: 'hsl(var(--bg-card) / 0.5)' };
-const botao2 = 'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-border px-4 text-sm font-semibold text-foreground hover:bg-muted disabled:opacity-50 transition-colors';
+const botao2 = 'inline-flex min-h-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-border px-2.5 sm:gap-2 sm:px-4 text-sm font-semibold text-foreground hover:bg-muted disabled:opacity-50 transition-colors';
 
 export default function MapaSonhos() {
   const { phone } = useAuth();

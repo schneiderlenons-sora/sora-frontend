@@ -24,11 +24,15 @@ function Quadro({ foto, w, h, onAbrir }: { foto: FotoMapa; w: number; h: number;
         <img src={foto.url_mini} alt="" loading="lazy" decoding="async" draggable={false} onLoad={() => setCarregou(true)}
           className={`absolute inset-0 h-full w-full object-cover transition-[opacity,transform] duration-500 ease-out group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100 ${carregou ? 'opacity-100' : 'opacity-0'}`} />
       )}
-      {conquistada && (
+      {conquistada && (w < 150 ? (
+        <span className="absolute left-2 top-2 grid h-6 w-6 place-items-center rounded-full bg-primary text-white shadow-md">
+          <Check size={13} strokeWidth={3} aria-hidden />
+        </span>
+      ) : (
         <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-primary px-2 py-1 text-[11px] font-bold text-white shadow-md">
           <Check size={12} strokeWidth={3} aria-hidden /> Conquistado
         </span>
-      )}
+      ))}
       {temRodape && (
         <span className="absolute inset-x-0 bottom-0 flex flex-col gap-1.5 bg-gradient-to-t from-black/70 via-black/35 to-transparent px-3 pb-2.5 pt-8 text-left">
           {foto.frase && <span className="line-clamp-2 text-[13px] font-semibold leading-snug text-white drop-shadow-sm">{foto.frase}</span>}
@@ -61,7 +65,8 @@ export default function MosaicoMapa({ fotos, onAbrir, escala = 1 }: { fotos: Fot
   }, []);
 
   const linhas = useMemo(
-    () => montarLinhas(fotos.map((f) => proporcao(f.largura, f.altura)), largura, Math.round(alvoPara(largura) * escala), GAP),
+    () => // Menor só no computador: no celular a foto já é pequena.
+    montarLinhas(fotos.map((f) => proporcao(f.largura, f.altura)), largura, Math.round(alvoPara(largura) * (largura >= 640 ? escala : 1)), GAP),
     [fotos, largura, escala],
   );
 
