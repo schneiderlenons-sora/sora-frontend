@@ -128,7 +128,7 @@ export default function CortarFotoMapa({ foto, onClose, onSalvar }: {
             })}
           </div>
           <p className="mt-2 text-xs text-muted-foreground">
-            Arraste o retângulo para mudar o que aparece e puxe os cantos para o tamanho. {ratio >= 1 ? 'Foto deitada' : 'Foto em pé'} no quadro.
+            Arraste o retângulo para mudar o que aparece e puxe os cantos para o tamanho. {Math.abs(ratio - 1) < 0.03 ? 'Fica quadrada' : ratio > 1 ? 'Fica deitada' : 'Fica em pé'} no quadro.
           </p>
         </fieldset>
 

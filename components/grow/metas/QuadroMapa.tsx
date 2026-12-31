@@ -34,7 +34,7 @@ const MOLDURAS: Array<{ id: Moldura; nome: string }> = [
   { id: 'simples', nome: 'Simples' }, { id: 'polaroid', nome: 'Polaroid' }, { id: 'fita', nome: 'Fita' },
 ];
 const FUNDOS: Array<{ id: FundoTexto; nome: string }> = [
-  { id: 'nenhum', nome: 'Sem fundo' }, { id: 'papel', nome: 'Etiqueta' }, { id: 'escuro', nome: 'Faixa escura' },
+  { id: 'nenhum', nome: 'Nenhum' }, { id: 'papel', nome: 'Etiqueta' }, { id: 'escuro', nome: 'Faixa' },
 ];
 const FITA_RECORTE = 'polygon(0 10%, 5% 0, 30% 6%, 60% 0, 95% 5%, 100% 0, 97% 50%, 100% 100%, 70% 94%, 35% 100%, 4% 95%, 0 100%, 3% 50%)';
 const SOMBRA = '0 1px 2px rgba(0,0,0,0.18), 0 8px 22px -6px rgba(0,0,0,0.35)';
@@ -200,11 +200,12 @@ function Abas<T extends string>({ abas, aba, onAba }: { abas: ReadonlyArray<read
   );
 }
 
-function Acoes({ onFrente, onTras, extra, onFechar }: { onFrente: () => void; onTras: () => void; extra: React.ReactNode; onFechar: () => void }) {
+/** No celular, só ícones numa linha; no card do computador, duas linhas com nome. */
+function Acoes({ onFrente, onTras, extra, onFechar, compacto }: { onFrente: () => void; onTras: () => void; extra: React.ReactNode; onFechar: () => void; compacto: boolean }) {
   return (
-    <div className="grid grid-cols-4 gap-2">
-      <button type="button" onClick={onFrente} className={acao} aria-label="Trazer para frente" title="Trazer para frente"><ArrowUpToLine size={16} aria-hidden /><span className="hidden xl:inline">Frente</span></button>
-      <button type="button" onClick={onTras} className={acao} aria-label="Mandar para trás" title="Mandar para trás"><ArrowDownToLine size={16} aria-hidden /><span className="hidden xl:inline">Trás</span></button>
+    <div className={`grid gap-2 ${compacto ? 'grid-cols-4' : 'grid-cols-2'}`}>
+      <button type="button" onClick={onFrente} className={acao} aria-label="Trazer para frente" title="Trazer para frente"><ArrowUpToLine size={16} aria-hidden />{!compacto && <span>Para frente</span>}</button>
+      <button type="button" onClick={onTras} className={acao} aria-label="Mandar para trás" title="Mandar para trás"><ArrowDownToLine size={16} aria-hidden />{!compacto && <span>Para trás</span>}</button>
       {extra}
       <button type="button" onClick={onFechar} className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-primary px-3 text-sm font-bold text-white hover:opacity-90">
         <Check size={16} aria-hidden /> Pronto
@@ -238,8 +239,8 @@ function FerramentasFoto({ foto, pos, compacto, onPos, onMoldura, onCortar, onTi
       </div>
     </div>
   );
-  const acoes = <Acoes onFrente={onFrente} onTras={onTras} onFechar={onFechar}
-    extra={<button type="button" onClick={onEditar} className={acao} aria-label="Frase e meta" title="Frase e meta"><Pencil size={15} aria-hidden /><span className="hidden xl:inline">Frase</span></button>} />;
+  const acoes = <Acoes compacto={compacto} onFrente={onFrente} onTras={onTras} onFechar={onFechar}
+    extra={<button type="button" onClick={onEditar} className={acao} aria-label="Frase e meta" title="Frase e meta"><Pencil size={15} aria-hidden />{!compacto && <span>Frase e meta</span>}</button>} />;
   if (!compacto) return <div className="space-y-5">{molduras}{corte}<TamanhoAngulo pos={pos} onPos={onPos} texto={false} />{acoes}</div>;
   return (
     <div className="space-y-3">
@@ -273,7 +274,7 @@ function FerramentasTexto({ texto, pos, compacto, novo, onPos, onTexto, onFrente
       <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-3">
         {FONTES_MAPA.map((f) => (
           <button key={f.id} type="button" aria-pressed={texto.fonte === f.id} onClick={() => onTexto({ ...texto, fonte: f.id })}
-            className={`${chip(texto.fonte === f.id)} px-2`} style={{ ...f.estilo, fontSize: f.id === 'manuscrita' ? 19 : f.id === 'impacto' ? 17 : 14 }}>
+            className={`${chip(texto.fonte === f.id)} px-2`} style={{ ...f.estilo, fontSize: f.id === 'manuscrita' ? 20 : f.id === 'impacto' || f.id === 'elegante' ? 18 : 14 }}>
             {f.nome}
           </button>
         ))}
@@ -310,8 +311,8 @@ function FerramentasTexto({ texto, pos, compacto, novo, onPos, onTexto, onFrente
       </div>
     </fieldset>
   );
-  const acoes = <Acoes onFrente={onFrente} onTras={onTras} onFechar={onFechar}
-    extra={<button type="button" onClick={onApagar} className={`${acao} text-red-600 dark:text-red-400`} aria-label="Apagar frase" title="Apagar frase"><Trash2 size={15} aria-hidden /><span className="hidden xl:inline">Apagar</span></button>} />;
+  const acoes = <Acoes compacto={compacto} onFrente={onFrente} onTras={onTras} onFechar={onFechar}
+    extra={<button type="button" onClick={onApagar} className={`${acao} text-red-600 dark:text-red-400`} aria-label="Apagar frase" title="Apagar frase"><Trash2 size={15} aria-hidden />{!compacto && <span>Apagar</span>}</button>} />;
   if (!compacto) return <div className="space-y-5">{campo}{fontes}{cores}{fundos}<TamanhoAngulo pos={pos} onPos={onPos} texto />{acoes}</div>;
   return (
     <div className="space-y-3">

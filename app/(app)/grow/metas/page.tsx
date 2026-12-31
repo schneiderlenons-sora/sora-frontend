@@ -127,7 +127,7 @@ export default function MetasVidaPage() {
   return (
     <div className="max-w-7xl mx-auto pb-24 relative space-y-6">
       <GrowHero badge="Metas de vida" badgeIcon={Trophy} titulo="Metas de vida"
-        subtitulo={aba === 'mapa' ? 'Fotos do que você quer viver, num mural que se monta sozinho.' : subtitulo}>
+        subtitulo={aba === 'mapa' ? 'Fotos e frases do que você quer viver, num quadro montado do seu jeito.' : subtitulo}>
         {aba === 'metas' && !data?.indisponivel && (
           <button type="button" onClick={() => setModal({})}
                   className="inline-flex items-center gap-2 min-h-[44px] px-4 rounded-2xl bg-primary hover:opacity-90 text-white text-sm font-bold shadow-lg shadow-primary/30 transition-all">
