@@ -93,9 +93,9 @@ export function montarLinhas(props: number[], largura: number, alvo: number, gap
       s += props[i];
       const h = (largura - gap * (j - i - 1)) / s;
       if (h <= 0) break;
-      // Erro relativo ao quadrado; linha alta demais pesa o dobro (uma foto enorme chama mais atenção).
-      const d = (h - alvo) / alvo;
-      const c = custo[i] + d * d * (d > 0 ? 2 : 1);
+      // Erro em escala logarítmica: o dobro da altura e a metade pesam igual.
+      const d = Math.log(h / alvo);
+      const c = custo[i] + d * d;
       if (c < custo[j]) { custo[j] = c; de[j] = i; }
     }
   }
