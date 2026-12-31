@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Flag, Hash, Plus, RefreshCw, Scale, Target, Trophy } from 'lucide-react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Flag, Hash, ImageIcon, Plus, RefreshCw, Scale, Target, Trophy } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { api } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
@@ -11,6 +12,7 @@ import { useEhAndroid } from '@/lib/useOrigem';
 import GrowHero from '@/components/grow/GrowHero';
 import CardMeta from '@/components/grow/metas/CardMeta';
 import ModalMeta, { type RascunhoMeta } from '@/components/grow/metas/ModalMeta';
+import MapaSonhos from '@/components/grow/metas/MapaSonhos';
 import { COR_DO_TIPO, type MetaVida, SUGESTOES } from '@/lib/metas-vida';
 
 // =============================================================================
@@ -44,6 +46,10 @@ export default function MetasVidaPage() {
   const { phone } = useAuth();
   const hoje = useHoje();
   const ehAndroid = useEhAndroid();
+  const router = useRouter();
+  const params = useSearchParams();
+  const aba: 'metas' | 'mapa' = params.get('aba') === 'mapa' ? 'mapa' : 'metas';
+  const irPara = (a: 'metas' | 'mapa') => router.replace(a === 'metas' ? '/grow/metas' : '/grow/metas?aba=mapa', { scroll: false });
   const { data, error, mutate } = useApi(phone ? `metas-vida:${phone}` : null, () => api.grow.metasVida.listar());
   const [modal, setModal] = useState<{ meta?: MetaVida | null; rascunho?: RascunhoMeta | null } | null>(null);
   const [festa, setFesta] = useState<{ cor: string; titulo: string } | null>(null);
@@ -120,8 +126,9 @@ export default function MetasVidaPage() {
 
   return (
     <div className="max-w-7xl mx-auto pb-24 relative space-y-6">
-      <GrowHero badge="Metas de vida" badgeIcon={Trophy} titulo="Metas de vida" subtitulo={subtitulo}>
-        {!data?.indisponivel && (
+      <GrowHero badge="Metas de vida" badgeIcon={Trophy} titulo="Metas de vida"
+        subtitulo={aba === 'mapa' ? 'Fotos do que você quer viver, num mural que se monta sozinho.' : subtitulo}>
+        {aba === 'metas' && !data?.indisponivel && (
           <button type="button" onClick={() => setModal({})}
                   className="inline-flex items-center gap-2 min-h-[44px] px-4 rounded-2xl bg-primary hover:opacity-90 text-white text-sm font-bold shadow-lg shadow-primary/30 transition-all">
             <Plus size={15} /> Nova meta
@@ -130,6 +137,23 @@ export default function MetasVidaPage() {
       </GrowHero>
 
       <p className="sr-only" aria-live="polite">{aviso}</p>
+
+      {/* Mesmo visual da sub-navegação da Saúde (SaudeNav). */}
+      <div role="tablist" aria-label="Seções de Metas de vida" className="flex items-center gap-1 -mx-1 px-1">
+        {([['metas', 'Metas', Target], ['mapa', 'Mapa dos sonhos', ImageIcon]] as const).map(([id, nome, Icon]) => {
+          const on = aba === id;
+          return (
+            <button key={id} role="tab" aria-selected={on} type="button" onClick={() => irPara(id)}
+              className={`relative flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all ${
+                on ? 'bg-primary text-white shadow-sm shadow-primary/20' : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'}`}>
+              <Icon size={12} aria-hidden />
+              {nome}
+            </button>
+          );
+        })}
+      </div>
+
+      {aba === 'mapa' ? <div role="tabpanel" className="animate-fade-in"><MapaSonhos /></div> : (<>
 
       {error && !data && (
         <div className="rounded-3xl border border-border p-6 text-center space-y-3">
@@ -204,6 +228,7 @@ export default function MetasVidaPage() {
           </span>
         </p>
       )}
+      </>)}
 
       {modal && (
         <ModalMeta meta={modal.meta} rascunho={modal.rascunho} hoje={hoje} semPeso={ehAndroid || (!podePeso && !modal.meta)}

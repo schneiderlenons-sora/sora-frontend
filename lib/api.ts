@@ -17,6 +17,7 @@ import type {
 import type { CategoriaPropria } from '@/lib/categorias-negocio';
 import type { RegistroPeso } from '@/lib/peso';
 import type { MetaVida, OpcoesMetaVida, TipoMetaVida } from '@/lib/metas-vida';
+import type { AreaMapa, FotoMapa, MapaSonhos, OpcoesMapa } from '@/lib/mapa-sonhos';
 import type { Funcionario } from '@/lib/funcionarios';
 import type { Frequencia } from '@/lib/frequencia-recorrencia';
 import type { DivisaoPedido, AcertoDivisao, PessoaDividida } from '@/lib/divisao';
@@ -1299,6 +1300,19 @@ export const api = {
       progresso: (id: string, delta: number) =>
         req<MetaVida>(`/api/grow/metas-vida/${id}/progresso`, { method: 'POST', body: JSON.stringify({ delta }) }),
       apagar: (id: string) => req<{ ok: boolean }>(`/api/grow/metas-vida/${id}`, { method: 'DELETE' }),
+    },
+
+    // Mapa dos sonhos (migration 255): fotos das metas. Subir = preparar → storage → confirmar (lib/mapa-sonhos-imagem).
+    mapaSonhos: {
+      listar: () => req<MapaSonhos>('/api/grow/mapa-sonhos'),
+      opcoes: () => req<OpcoesMapa>('/api/grow/mapa-sonhos/opcoes'),
+      preparar: (body: { largura: number; altura: number; cor: string | null; tamanho: number; tamanho_mini: number }) =>
+        req<{ id: string; path: string; token: string; path_mini: string; token_mini: string }>('/api/grow/mapa-sonhos/fotos', { method: 'POST', body: JSON.stringify(body) }),
+      confirmar: (id: string) => req<FotoMapa>(`/api/grow/mapa-sonhos/fotos/${id}/confirmar`, { method: 'POST' }),
+      editar: (id: string, body: Partial<{ frase: string | null; area: AreaMapa | null; meta: { tipo: 'vida' | 'dinheiro'; id: string } | null; destacar: boolean }>) =>
+        req<FotoMapa>(`/api/grow/mapa-sonhos/fotos/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+      apagar: (id: string) => req<{ ok: boolean }>(`/api/grow/mapa-sonhos/fotos/${id}`, { method: 'DELETE' }),
+      palavra: (palavra: string | null) => req<{ palavra: string | null }>('/api/grow/mapa-sonhos/palavra', { method: 'PUT', body: JSON.stringify({ palavra }) }),
     },
 
     tarefas: {

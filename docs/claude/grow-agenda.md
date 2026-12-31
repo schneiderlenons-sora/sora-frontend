@@ -775,6 +775,17 @@ Pedido: ao registrar um curso ou concurso, cadastrar módulos e aulas com a dura
 - **Testado em produção (29/12, conta de testes, tudo apagado depois):** API 26/26 (validações, KM, próximas, Agenda, privado, saldo ida e volta, exclusão em cascata) e tela a 390px (registrar lavagem lançando numa conta e excluir apagando o gasto: saldo 1000→955→1000). O backend grava o nome OFICIAL da categoria ("Manutenção do veículo"; o 🔧 fica em `categorias.icone`), igual às outras transações.
 - ⚠️ App do iPhone mostra a aba (abre o site): incluir "Veículos" na descrição e nas notas da próxima versão enviada à Apple.
 
+## Mapa dos sonhos (30/12/2026, pedido do dono) — migration 255
+
+Grow → Metas de vida → subaba **Mapa dos sonhos** (`?aba=mapa`, `components/grow/metas/MapaSonhos.tsx`). Fotos das metas num mosaico de **linhas justificadas** (`lib/mapa-sonhos.ts`, `eval:mapa-sonhos` com 4000 mosaicos aleatórios): toda linha fecha na largura, a última só estica se estiver ~75% cheia.
+- Cada foto vira DUAS no aparelho (`lib/mapa-sonhos-imagem.ts`): grande 1600 px (apresentação e papel de parede) e pequena 640 px (mosaico), WebP (JPEG no Safari que não gera WebP). Sobe por link assinado: preparar → storage → confirmar.
+- ⚠️ **Contam no espaço do Drive** (decisão do dono): `espacoDrive.usoDoDrive` lê `mapa_sonhos_fotos` para não tratá-las como órfãs. Caminho sempre `{pessoa}/mapa-…`; envio não confirmado em 24h é limpo ao listar.
+- ⚠️ **Egress:** o backend reaproveita o mesmo link assinado por horas (`services/mapaSonhos.js`), e o upload grava cache de 1 ano: o navegador não baixa tudo de novo a cada visita. A chave SWR `mapa-sonhos:` fica fora do cache em disco (links assinados).
+- Foto ligada a UMA meta: de vida (progresso pelo mesmo `montarMetas` da aba) ou de dinheiro (guardado + investido, do grupo). Alcançada → selo "Conquistado" e vai para a faixa Conquistas.
+- Palavra do ano (`mapa_sonhos`): em dezembro o rótulo já é do ano seguinte (`anoDaPalavra`). Modo apresentação (tela cheia, zoom lento, sem zoom com menos movimento) e papel de parede 1080×2340 (Compartilhar no celular, download no computador).
+- "Resetar conta" com o Grow apaga as fotos e os arquivos (`routes/users.js`). Mesmo acesso das Metas de vida (`requireGrow`).
+
+
 ## Treinos: aba própria (30/12/2026) — migration 254
 - **Aba `/grow/treinos`** (mesmo portão da Saúde: `grow_saude`, Premium+, fora do Android). Saiu da Saúde: `/grow/saude/treinos` só redireciona; o atalho "Registrar treino" do painel de Saúde aponta pra cá. Abas Hoje / Fichas / Histórico (`?aba=`).
 - **Fichas** (`treino_fichas` + `treino_ficha_itens`): dias da semana, cor, exercícios com séries, reps ("8-12"), carga e descanso. Biblioteca de ~105 exercícios em `lib/treinos/exercicios.ts` (⚠️ ids nunca renomeiam: o histórico liga por `exercicio_ref`); os próprios em `treino_exercicios` (`c:<uuid>`). 5 modelos prontos em `lib/treinos/modelos.ts`.

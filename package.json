@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "eval:treinos": "npx tsx lib/treinos/regras.eval.mjs",
+    "eval:mapa-sonhos": "npx tsx lib/mapa-sonhos.eval.mjs",
     "eval:ciclo": "npx tsx lib/ciclo-fatura.eval.mjs",
     "eval:fatura-lista": "npx tsx lib/fatura-lista.eval.mjs",
     "eval:valor-fatura": "npx tsx lib/valor-fatura.eval.mjs",
