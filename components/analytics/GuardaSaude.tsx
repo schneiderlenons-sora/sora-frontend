@@ -22,8 +22,11 @@ export default function GuardaSaude() {
       const a = (e.target as Element | null)?.closest?.('a');
       if (!a || a.target === '_blank' || a.origin !== window.location.origin || !rotaSemPixel(a.pathname)) return;
       e.preventDefault();
-      // Sem a busca: a Utmify enfia `utm_*` em todo link da página.
-      window.location.assign(a.pathname);
+      // Sem os parâmetros de rastreio (a Utmify enfia `utm_*`, `src`, `sck`, `xcod` em todo
+      // link da página), mas com os do painel: jogar a busca inteira fora perdia `?aba=mapa`.
+      const u = new URL(a.href);
+      for (const k of [...u.searchParams.keys()]) if (/^(utm_.*|src|sck|xcod|fbclid|gclid)$/i.test(k)) u.searchParams.delete(k);
+      window.location.assign(u.pathname + u.search + u.hash);
     };
     window.addEventListener('click', aoClicar, true);
     return () => window.removeEventListener('click', aoClicar, true);
