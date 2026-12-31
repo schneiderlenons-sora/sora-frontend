@@ -17,7 +17,7 @@ import type {
 import type { CategoriaPropria } from '@/lib/categorias-negocio';
 import type { RegistroPeso } from '@/lib/peso';
 import type { MetaVida, OpcoesMetaVida, TipoMetaVida } from '@/lib/metas-vida';
-import type { AreaMapa, FotoMapa, MapaSonhos, OpcoesMapa } from '@/lib/mapa-sonhos';
+import type { AreaMapa, FormatoQuadro, FotoMapa, MapaSonhos, ModoMapa, Moldura, OpcoesMapa, PosicaoQuadro, Recorte } from '@/lib/mapa-sonhos';
 import type { Funcionario } from '@/lib/funcionarios';
 import type { Frequencia } from '@/lib/frequencia-recorrencia';
 import type { DivisaoPedido, AcertoDivisao, PessoaDividida } from '@/lib/divisao';
@@ -1313,6 +1313,11 @@ export const api = {
         req<FotoMapa>(`/api/grow/mapa-sonhos/fotos/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
       apagar: (id: string) => req<{ ok: boolean }>(`/api/grow/mapa-sonhos/fotos/${id}`, { method: 'DELETE' }),
       palavra: (palavra: string | null) => req<{ palavra: string | null }>('/api/grow/mapa-sonhos/palavra', { method: 'PUT', body: JSON.stringify({ palavra }) }),
+      // Quadro livre (migration 256).
+      quadro: (body: { formato: FormatoQuadro; itens: Array<{ id: string; pos?: PosicaoQuadro; moldura?: Moldura | null; recorte?: Recorte | null }> }) =>
+        req<{ ok: boolean; salvas: number }>('/api/grow/mapa-sonhos/quadro', { method: 'PUT', body: JSON.stringify(body) }),
+      ajustes: (body: Partial<{ modo: ModoMapa; formato: FormatoQuadro }>) =>
+        req<Partial<{ modo: ModoMapa; formato: FormatoQuadro }>>('/api/grow/mapa-sonhos/ajustes', { method: 'PUT', body: JSON.stringify(body) }),
     },
 
     tarefas: {

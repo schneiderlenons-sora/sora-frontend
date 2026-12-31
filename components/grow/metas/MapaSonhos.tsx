@@ -1,14 +1,15 @@
 'use client';
 
-import { useCallback, useMemo, useRef, useState } from 'react';
-import { ImagePlus, Loader2, Pencil, Play, RefreshCw, Smartphone, Trophy } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { ImagePlus, LayoutGrid, Loader2, Pencil, Play, RectangleHorizontal, RectangleVertical, RefreshCw, Smartphone, StickyNote, Trophy } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { api } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
 import { useHoje } from '@/lib/useHoje';
-import { AREAS, MAX_PALAVRA, anoDaPalavra, type AreaMapa, type FotoMapa, type MapaSonhos as Mapa } from '@/lib/mapa-sonhos';
+import { AREAS, MAX_PALAVRA, anoDaPalavra, type AreaMapa, type FormatoQuadro, type FotoMapa, type MapaSonhos as Mapa, type ModoMapa } from '@/lib/mapa-sonhos';
 import { entregarImagem, enviarFoto, gerarPapelDeParede } from '@/lib/mapa-sonhos-imagem';
 import MosaicoMapa from './MosaicoMapa';
+import QuadroMapa, { type MudancaQuadro } from './QuadroMapa';
 import EditarFotoMapa from './EditarFotoMapa';
 import ApresentacaoMapa from './ApresentacaoMapa';
 
@@ -22,6 +23,15 @@ import ApresentacaoMapa from './ApresentacaoMapa';
 
 const bloco = 'rounded-3xl border border-border/60 p-5 sm:p-6';
 const fundo = { background: 'hsl(var(--bg-card) / 0.5)' };
+// Formato padrão do quadro enquanto a pessoa não escolhe: em pé no celular, deitado no computador.
+const largoQuery = '(min-width: 640px)';
+const assinarLargura = (cb: () => void) => { const m = window.matchMedia(largoQuery); m.addEventListener('change', cb); return () => m.removeEventListener('change', cb); };
+const telaLarga = () => window.matchMedia(largoQuery).matches;
+
+const segmento = 'inline-flex rounded-xl border border-border p-1';
+const opcao = (on: boolean) => `inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 text-sm font-semibold transition-colors ${
+  on ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`;
+
 const botao2 = 'inline-flex min-h-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-border px-2.5 sm:gap-2 sm:px-4 text-sm font-semibold text-foreground hover:bg-muted disabled:opacity-50 transition-colors';
 
 export default function MapaSonhos() {
@@ -41,6 +51,59 @@ export default function MapaSonhos() {
   const arquivo = useRef<HTMLInputElement>(null);
   const fecharEditor = useCallback(() => setEditando(null), []);
   const fecharApresentacao = useCallback(() => setApresentar(false), []);
+  const largo = useSyncExternalStore(assinarLargura, telaLarga, () => true);
+  const modo: ModoMapa = data?.modo || 'quadro';
+  const formato: FormatoQuadro = data?.formato || (largo ? 'deitado' : 'em_pe');
+
+  // ── Quadro: o que mudou vai para o cache na hora e é salvo em lote, 0,7 s depois do último toque.
+  const fila = useRef(new Map<FormatoQuadro, Map<string, MudancaQuadro>>());
+  const relogio = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const salvarFila = useCallback(async () => {
+    if (relogio.current) { clearTimeout(relogio.current); relogio.current = null; }
+    const lotes = [...fila.current.entries()];
+    fila.current = new Map();
+    for (const [f, m] of lotes) {
+      const itens = [...m.values()];
+      if (!itens.length) continue;
+      try { await api.grow.mapaSonhos.quadro({ formato: f, itens }); }
+      catch (e) {
+        setAviso({ tipo: 'erro', texto: (e as { status?: number }).status === 503
+          ? 'O quadro está sendo liberado. Esta mudança não foi salva; tente daqui a pouco.'
+          : 'Não consegui salvar o quadro. Confira a internet e tente de novo.' });
+        mutate();
+      }
+    }
+  }, [mutate]);
+  useEffect(() => {
+    const sair = () => { void salvarFila(); };
+    window.addEventListener('pagehide', sair);
+    return () => { window.removeEventListener('pagehide', sair); void salvarFila(); };
+  }, [salvarFila]);
+
+  const mudarQuadro = useCallback((itens: MudancaQuadro[]) => {
+    const porId = new Map(itens.map((i) => [i.id, i]));
+    mutate((d) => d ? { ...d, fotos: d.fotos.map((f) => {
+      const it = porId.get(f.id);
+      if (!it) return f;
+      return {
+        ...f,
+        ...(it.pos ? { quadro: { ...(f.quadro || {}), [formato]: it.pos } } : {}),
+        ...('moldura' in it ? { moldura: it.moldura === 'simples' ? null : it.moldura } : {}),
+        ...('recorte' in it ? { recorte: it.recorte } : {}),
+      };
+    }) } : d, { revalidate: false });
+    const m = fila.current.get(formato) || new Map<string, MudancaQuadro>();
+    for (const it of itens) m.set(it.id, { ...(m.get(it.id) || {}), ...it });
+    fila.current.set(formato, m);
+    if (relogio.current) clearTimeout(relogio.current);
+    relogio.current = setTimeout(() => { void salvarFila(); }, 700);
+  }, [formato, mutate, salvarFila]);
+
+  async function ajustar(campos: Partial<{ modo: ModoMapa; formato: FormatoQuadro }>) {
+    await salvarFila();
+    mutate((d) => d ? { ...d, ...campos } : d, { revalidate: false });
+    try { await api.grow.mapaSonhos.ajustes(campos); } catch { /* fica só nesta visita; não atrapalha montar o quadro */ }
+  }
 
   const indisponivel = (error as { status?: number } | undefined)?.status === 503;
   const fotos = useMemo(() => data?.fotos || [], [data]);
@@ -48,6 +111,7 @@ export default function MapaSonhos() {
   const visiveis = filtro === 'todas' ? fotos : fotos.filter((f) => f.area === filtro);
   const sonhos = visiveis.filter((f) => !f.meta?.concluida);
   const conquistas = visiveis.filter((f) => f.meta?.concluida);
+  const apagadas = useMemo(() => new Set(filtro === 'todas' ? [] : fotos.filter((f) => f.area !== filtro).map((f) => f.id)), [fotos, filtro]);
 
   const trocar = (f: FotoMapa) => mutate((d) => d ? { ...d, fotos: d.fotos.map((x) => (x.id === f.id ? f : x)) } : d, { revalidate: false });
 
@@ -186,7 +250,7 @@ export default function MapaSonhos() {
           <ImagePlus size={30} className="mx-auto text-primary" aria-hidden />
           <h2 id="mapa-vazio" className="mt-3 text-lg font-bold text-foreground">Monte o seu mapa dos sonhos</h2>
           <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
-            Ponha fotos do que você quer viver: a viagem, a aprovação, a casa nova. Elas se encaixam sozinhas e mostram quanto falta para cada meta.
+            Ponha fotos do que você quer viver: a viagem, a aprovação, a casa nova. Monte o quadro do seu jeito e veja quanto falta para cada meta.
           </p>
           <button type="button" onClick={() => arquivo.current?.click()} disabled={enviando}
             className="mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-primary px-5 text-sm font-bold text-white shadow-lg shadow-primary/25 hover:opacity-90 disabled:opacity-60">
@@ -196,6 +260,27 @@ export default function MapaSonhos() {
         </section>
       ) : (
         <>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className={segmento} role="group" aria-label="Como ver o mapa">
+              <button type="button" aria-pressed={modo === 'quadro'} onClick={() => ajustar({ modo: 'quadro' })} className={opcao(modo === 'quadro')}>
+                <StickyNote size={15} aria-hidden /> Quadro
+              </button>
+              <button type="button" aria-pressed={modo === 'mosaico'} onClick={() => ajustar({ modo: 'mosaico' })} className={opcao(modo === 'mosaico')}>
+                <LayoutGrid size={15} aria-hidden /> Mosaico
+              </button>
+            </div>
+            {modo === 'quadro' && (
+              <div className={segmento} role="group" aria-label="Formato do quadro">
+                <button type="button" aria-pressed={formato === 'deitado'} onClick={() => ajustar({ formato: 'deitado' })} className={opcao(formato === 'deitado')}>
+                  <RectangleHorizontal size={15} aria-hidden /> Deitado
+                </button>
+                <button type="button" aria-pressed={formato === 'em_pe'} onClick={() => ajustar({ formato: 'em_pe' })} className={opcao(formato === 'em_pe')}>
+                  <RectangleVertical size={15} aria-hidden /> Em pé
+                </button>
+              </div>
+            )}
+          </div>
+
           {areasUsadas.length > 1 && (
             <div role="group" aria-label="Filtrar por área da vida" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
               {[{ id: 'todas' as const, nome: 'Todas', icone: null }, ...areasUsadas].map(({ id, nome, icone: I }) => {
@@ -211,6 +296,11 @@ export default function MapaSonhos() {
             </div>
           )}
 
+          {modo === 'quadro' ? (
+            <section aria-label="Quadro dos sonhos">
+              <QuadroMapa fotos={fotos} apagadas={apagadas} formato={formato} onMudar={mudarQuadro} onEditar={setEditando} />
+            </section>
+          ) : (<>
           {sonhos.length > 0 ? (
             <section aria-label="Sonhos">
               <MosaicoMapa fotos={sonhos} onAbrir={setEditando} />
@@ -232,11 +322,12 @@ export default function MapaSonhos() {
           )}
 
           <p className="text-xs text-muted-foreground">Toque numa foto para pôr uma frase, escolher a área ou ligar a uma meta. As fotos ficam no espaço do seu Drive.</p>
+          </>)}
         </>
       )}
 
       {editando && (
-        <EditarFotoMapa foto={editando} onClose={fecharEditor}
+        <EditarFotoMapa foto={editando} onClose={fecharEditor} semDestacar={modo === 'quadro'}
           onSalvo={(f) => { trocar(f); setEditando(null); mutate(); }}
           onApagado={(id) => { mutate((d) => d ? { ...d, fotos: d.fotos.filter((x) => x.id !== id) } : d, { revalidate: false }); setEditando(null); }} />
       )}

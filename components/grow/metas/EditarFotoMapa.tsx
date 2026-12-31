@@ -9,8 +9,10 @@ import { api } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
 import { AREAS, MAX_FRASE, type AreaMapa, type FotoMapa } from '@/lib/mapa-sonhos';
 
-export default function EditarFotoMapa({ foto, onClose, onSalvo, onApagado }: {
+export default function EditarFotoMapa({ foto, onClose, onSalvo, onApagado, semDestacar = false }: {
   foto: FotoMapa;
+  /** No quadro livre a ordem é pela camada (Frente/Trás), não pelo começo do mosaico. */
+  semDestacar?: boolean;
   onClose: () => void;
   onSalvo: (f: FotoMapa) => void;
   onApagado: (id: string) => void;
@@ -124,10 +126,10 @@ export default function EditarFotoMapa({ foto, onClose, onSalvo, onApagado }: {
             className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl px-3 text-sm font-semibold text-red-600 hover:bg-red-500/10 disabled:opacity-50 dark:text-red-400 sm:mr-auto">
             {ocupado === 'apagar' ? <Loader2 size={15} className="animate-spin" /> : <Trash2 size={15} aria-hidden />} Apagar foto
           </button>
-          <button type="button" onClick={() => salvar({ destacar: true })} disabled={!!ocupado}
+          {!semDestacar && <button type="button" onClick={() => salvar({ destacar: true })} disabled={!!ocupado}
             className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-border px-4 text-sm font-semibold text-foreground hover:bg-muted disabled:opacity-50">
             {ocupado === 'topo' ? <Loader2 size={15} className="animate-spin" /> : <ArrowUpToLine size={15} aria-hidden />} Pôr em primeiro
-          </button>
+          </button>}
           <button type="button" onClick={() => salvar()} disabled={!!ocupado}
             className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-bold text-white shadow-lg shadow-primary/25 hover:opacity-90 disabled:opacity-50">
             {ocupado === 'salvar' && <Loader2 size={15} className="animate-spin" />} Salvar
