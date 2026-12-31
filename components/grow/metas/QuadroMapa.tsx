@@ -1,8 +1,8 @@
 'use client';
 
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as KEvent, type PointerEvent as PEvent } from 'react';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type KeyboardEvent as KEvent, type PointerEvent as PEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowDownToLine, ArrowUpToLine, Check, Crop, Minus, Pencil, Plus, RotateCcw, Shuffle, Trash2, Type } from 'lucide-react';
+import { ArrowDownToLine, ArrowUpToLine, Check, ChevronDown, ChevronUp, Crop, Minus, Pencil, Plus, RotateCcw, Shuffle, Trash2, Type } from 'lucide-react';
 import { useConfirmar } from '@/contexts/ConfirmContext';
 import {
   CORES_TEXTO, MAX_TEXTO, MAX_TEXTOS, POLAROID, TAMANHO_MAX, aspectoDoQuadro, corteDaFoto, espalhar, limitarPosicao,
@@ -325,7 +325,7 @@ function FerramentasTexto({ texto, pos, compacto, novo, onPos, onTexto, onFrente
 }
 
 // ── O quadro ────────────────────────────────────────────────────────────────
-export default function QuadroMapa({ fotos, textos, apagadas, formato, tamanho, onMudar, onTextos, onTamanho, onEditar }: {
+export default function QuadroMapa({ fotos, textos, apagadas, formato, tamanho, cabecalho, filtros, onMudar, onTextos, onTamanho, onEditar }: {
   fotos: FotoMapa[];
   textos: TextoQuadro[];
   /** Fotos fora do filtro de área: ficam apagadas, sem sair do lugar. */
@@ -337,10 +337,15 @@ export default function QuadroMapa({ fotos, textos, apagadas, formato, tamanho, 
   onTextos: (lista: TextoQuadro[]) => void;
   onTamanho: (k: number) => void;
   onEditar: (f: FotoMapa) => void;
+  /** Quadro | Mosaico e Deitado | Em pé: entram na barra do topo, junto dos controles do quadro. */
+  cabecalho?: ReactNode;
+  /** Filtro por área, logo abaixo da barra. */
+  filtros?: ReactNode;
 }) {
   const confirmar = useConfirmar();
   const ref = useRef<HTMLDivElement>(null);
-  const [medida, setMedida] = useState({ w: 0, dpr: 1 });
+  const [medida, setMedida] = useState({ w: 0, dpr: 1, esq: 0, dir: 0 });
+  const [minimizado, setMinimizado] = useState(false);
   const [sel, setSel] = useState<string | null>(null);
   const [novo, setNovo] = useState<string | null>(null);
   const [vivo, setVivo] = useState<Vivo | null>(null);
@@ -354,11 +359,15 @@ export default function QuadroMapa({ fotos, textos, apagadas, formato, tamanho, 
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const medir = () => setMedida({ w: Math.floor(el.getBoundingClientRect().width), dpr: window.devicePixelRatio || 1 });
+    const medir = () => {
+      const r = el.getBoundingClientRect();
+      setMedida({ w: Math.floor(r.width), dpr: window.devicePixelRatio || 1, esq: r.left, dir: window.innerWidth - r.right });
+    };
     medir();
     const ro = new ResizeObserver(medir);
     ro.observe(el);
-    return () => ro.disconnect();
+    window.addEventListener('resize', medir);
+    return () => { ro.disconnect(); window.removeEventListener('resize', medir); };
   }, [formato]);
 
   const pecas = useMemo(() => fotos.map((f) => ({
@@ -409,7 +418,7 @@ export default function QuadroMapa({ fotos, textos, apagadas, formato, tamanho, 
   useEffect(() => {
     if (!aberto) return;
     document.body.dataset.rodapeAberto = '1';
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('[role="dialog"]')) fecharRef.current(); };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('[aria-modal="true"]')) fecharRef.current(); };
     window.addEventListener('keydown', esc);
     return () => { delete document.body.dataset.rodapeAberto; window.removeEventListener('keydown', esc); };
   }, [aberto]);
@@ -453,7 +462,7 @@ export default function QuadroMapa({ fotos, textos, apagadas, formato, tamanho, 
       id, texto: ehTexto(id), tipo: alca ? 'alca' : 'mover', pos0: posDe(id),
       ptrs: new Map([[e.pointerId, pt]]), ini: new Map([[e.pointerId, pt]]), moveu: false, rect: ref.current.getBoundingClientRect(),
     };
-    if (sel !== id) { if (sel) fechar(); setSel(id); }
+    if (sel !== id) { if (sel) fechar(); setSel(id); setMinimizado(false); }
   }
 
   function aoMover(e: PEvent<HTMLDivElement>) {
@@ -527,7 +536,7 @@ export default function QuadroMapa({ fotos, textos, apagadas, formato, tamanho, 
       quadro: { [formato]: { x: 0.5, y: Math.min(0.5, 0.45 / k), l: formato === 'deitado' ? 0.06 : 0.09, r: -3, z: zMax + 1 } },
     };
     onTextos([...textos, t]);
-    setSel(id); setNovo(id);
+    setSel(id); setNovo(id); setMinimizado(false);
   }
 
   /** Mais ou menos espaço: o quadro cresce/encolhe embaixo e tudo fica onde estava. */
@@ -567,36 +576,47 @@ export default function QuadroMapa({ fotos, textos, apagadas, formato, tamanho, 
     return null;
   };
 
-  const botaoTamanho = 'grid h-11 w-11 place-items-center rounded-xl border border-border text-foreground hover:bg-muted disabled:opacity-40 transition-colors';
-  const painelQuadro = (
-    <div className="space-y-4">
-      <p className="text-xs text-muted-foreground">
-        <span className="hidden sm:inline">Arraste as fotos e as frases para montar o quadro. Clique numa delas para mudar o tamanho, o ângulo e o estilo (ou use a bolinha do canto).</span>
-        <span className="sm:hidden">Toque numa foto ou frase para escolher. Depois arraste, ou use dois dedos para girar e mudar o tamanho.</span>
-      </p>
+  const barra = (
+    <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" onClick={novaFrase} disabled={textos.length >= MAX_TEXTOS}
-          className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-white shadow-lg shadow-primary/25 hover:opacity-90 disabled:opacity-50">
-          <Type size={15} aria-hidden /> Adicionar frase
-        </button>
-        <button type="button" onClick={rearrumar} disabled={!fotos.length}
-          className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-border px-3 text-sm font-semibold text-foreground hover:bg-muted disabled:opacity-50 transition-colors">
-          <Shuffle size={15} aria-hidden /> Rearrumar fotos
-        </button>
-      </div>
-      <div className="flex items-center justify-between gap-3">
-        <span className="text-sm font-semibold text-foreground">Tamanho do quadro</span>
-        <div className="flex items-center gap-2" role="group" aria-label="Tamanho do quadro">
-          <button type="button" onClick={() => mudarTamanho(k - 0.5)} disabled={k <= 1} className={botaoTamanho} aria-label="Menos espaço"><Minus size={16} /></button>
-          <span className="min-w-[4.5rem] text-center text-sm font-semibold tabular-nums text-foreground" aria-live="polite">{k === 1 ? 'Normal' : `${String(k).replace('.', ',')}×`}</span>
-          <button type="button" onClick={() => mudarTamanho(k + 0.5)} disabled={k >= TAMANHO_MAX[formato]} className={botaoTamanho} aria-label="Mais espaço"><Plus size={16} /></button>
+        {cabecalho}
+        <div className="flex flex-wrap items-center gap-2 lg:ml-auto">
+          <button type="button" onClick={novaFrase} disabled={textos.length >= MAX_TEXTOS}
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-white shadow-lg shadow-primary/25 hover:opacity-90 disabled:opacity-50">
+            <Type size={15} aria-hidden /> Adicionar frase
+          </button>
+          <button type="button" onClick={rearrumar} disabled={!fotos.length}
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-border px-3 text-sm font-semibold text-foreground hover:bg-muted disabled:opacity-50 transition-colors">
+            <Shuffle size={15} aria-hidden /> Rearrumar fotos
+          </button>
+          <div className="inline-flex items-center gap-1 rounded-xl border border-border p-1" role="group" aria-label="Tamanho do quadro">
+            <button type="button" onClick={() => mudarTamanho(k - 0.5)} disabled={k <= 1} aria-label="Menos espaço no quadro" title="Menos espaço"
+              className="grid h-9 w-9 place-items-center rounded-lg text-foreground hover:bg-muted disabled:opacity-40"><Minus size={15} /></button>
+            <span className="min-w-[6.5rem] text-center text-sm font-semibold tabular-nums text-foreground" aria-live="polite">
+              Quadro {k === 1 ? 'normal' : `${String(k).replace('.', ',')}×`}
+            </span>
+            <button type="button" onClick={() => mudarTamanho(k + 0.5)} disabled={k >= TAMANHO_MAX[formato]} aria-label="Mais espaço no quadro" title="Mais espaço"
+              className="grid h-9 w-9 place-items-center rounded-lg text-foreground hover:bg-muted disabled:opacity-40"><Plus size={15} /></button>
+          </div>
         </div>
       </div>
+      {filtros}
+      <p className="text-xs text-muted-foreground">
+        <span className="hidden sm:inline">Arraste as fotos e as frases para montar o quadro. Clique numa delas para editar (ou puxe a bolinha do canto para girar e mudar o tamanho).</span>
+        <span className="sm:hidden">Toque numa foto ou frase para escolher. Depois arraste, ou use dois dedos para girar e mudar o tamanho.</span>
+      </p>
     </div>
   );
 
+  // Computador: o card de edição flutua por cima do quadro, no lado oposto ao do item (para não cobrir o que se mexe).
+  const posSel = sel && aberto ? posBase(sel) : null;
+  const ladoEsquerdo = !!posSel && posSel.x > 0.5;
+  const tituloCard = textoSel ? 'Editar frase' : 'Editar foto';
+  const lado: CSSProperties = ladoEsquerdo ? { left: medida.esq + 16 } : { right: medida.dir + 16 };
+
   return (
-    <div className="space-y-3 lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start lg:gap-6 lg:space-y-0">
+    <div className="space-y-4">
+      {barra}
       <div ref={ref} role="group" aria-label={`Quadro dos sonhos ${emPe ? 'em pé' : 'deitado'}`}
         className={`@container relative w-full select-none overflow-hidden rounded-3xl border border-border/60 ${emPe ? 'mx-auto max-w-[440px]' : ''}`}
         style={{
@@ -614,7 +634,7 @@ export default function QuadroMapa({ fotos, textos, apagadas, formato, tamanho, 
           return (
             <div key={f.id} data-peca={f.id} role="button" tabIndex={fora ? -1 : 0} aria-pressed={escolhida} aria-hidden={fora || undefined}
               aria-label={`${nomeDa(f)}. ${escolhida ? 'Escolhida: use as setas para mover, + e - para o tamanho, [ e ] para girar.' : 'Escolher'}`}
-              onClick={() => { if (!fora && sel !== f.id) { if (sel) fechar(); setSel(f.id); } }}
+              onClick={() => { if (!fora && sel !== f.id) { if (sel) fechar(); setSel(f.id); setMinimizado(false); } }}
               onKeyDown={(e) => teclado(e, f.id)}
               className={`@container absolute focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${fora ? 'pointer-events-none' : escolhida ? 'cursor-move' : 'cursor-grab'}`}
               style={{
@@ -638,7 +658,7 @@ export default function QuadroMapa({ fotos, textos, apagadas, formato, tamanho, 
           return (
             <div key={t.id} data-peca={t.id} role="button" tabIndex={0} aria-pressed={escolhida}
               aria-label={`Frase: ${t.texto || 'vazia'}. ${escolhida ? 'Escolhida: use as setas para mover, + e - para o tamanho, [ e ] para girar.' : 'Escolher'}`}
-              onClick={() => { if (sel !== t.id) { if (sel) fechar(); setSel(t.id); } }}
+              onClick={() => { if (sel !== t.id) { if (sel) fechar(); setSel(t.id); setMinimizado(false); } }}
               onKeyDown={(e) => teclado(e, t.id)}
               className={`absolute focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${escolhida ? 'cursor-move' : 'cursor-grab'}`}
               style={{
@@ -659,13 +679,21 @@ export default function QuadroMapa({ fotos, textos, apagadas, formato, tamanho, 
         })}
       </div>
 
-      {/* Computador: painel ao lado do quadro (embaixo ficaria fora da tela). */}
-      <div className="hidden lg:sticky lg:top-24 lg:block">
-        <div className="max-h-[calc(100dvh-7rem)] overflow-y-auto rounded-3xl border border-border/60 p-5" style={{ background: 'hsl(var(--bg-card) / 0.5)' }}>
-          {aberto ? ferramentas(false) : painelQuadro}
-        </div>
-      </div>
-      <div className="lg:hidden">{painelQuadro}</div>
+      {aberto && createPortal(
+        <div role="dialog" aria-label={tituloCard}
+          className="fixed top-24 z-[55] hidden w-[340px] flex-col overflow-hidden rounded-3xl border border-border bg-card/95 shadow-2xl backdrop-blur lg:flex animate-fade-in"
+          style={{ ...lado, maxHeight: 'calc(100dvh - 8rem)' }}>
+          <div className="flex items-center justify-between gap-2 border-b border-border/60 py-2 pl-5 pr-2">
+            <span className="text-sm font-bold text-foreground">{tituloCard}</span>
+            <button type="button" onClick={() => setMinimizado(!minimizado)} aria-expanded={!minimizado}
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-3 text-sm font-semibold text-muted-foreground hover:bg-muted hover:text-foreground">
+              {minimizado ? <><ChevronDown size={16} aria-hidden /> Abrir</> : <><ChevronUp size={16} aria-hidden /> Minimizar</>}
+            </button>
+          </div>
+          {!minimizado && <div className="overflow-y-auto p-5">{ferramentas(false)}</div>}
+        </div>,
+        document.body,
+      )}
 
       {/* Celular e tablet: barra fixa embaixo, sem cobrir a página inteira. */}
       {aberto && createPortal(

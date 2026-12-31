@@ -28,6 +28,14 @@ const largoQuery = '(min-width: 640px)';
 const assinarLargura = (cb: () => void) => { const m = window.matchMedia(largoQuery); m.addEventListener('change', cb); return () => m.removeEventListener('change', cb); };
 const telaLarga = () => window.matchMedia(largoQuery).matches;
 
+// Formato do quadro guardado NESTE aparelho (o computador e o celular têm quadros separados).
+const chaveFormato = (largo: boolean) => `sora-mapa-formato-${largo ? 'pc' : 'celular'}`;
+const lerFormato = (largo: boolean) => { try { return localStorage.getItem(chaveFormato(largo)); } catch { return null; } };
+const assinarFormato = (cb: () => void) => {
+  window.addEventListener('storage', cb); window.addEventListener('sora-mapa-formato', cb);
+  return () => { window.removeEventListener('storage', cb); window.removeEventListener('sora-mapa-formato', cb); };
+};
+
 const segmento = 'inline-flex rounded-xl border border-border p-1';
 const opcao = (on: boolean) => `inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 text-sm font-semibold transition-colors ${
   on ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`;
@@ -53,7 +61,13 @@ export default function MapaSonhos() {
   const fecharApresentacao = useCallback(() => setApresentar(false), []);
   const largo = useSyncExternalStore(assinarLargura, telaLarga, () => true);
   const modo: ModoMapa = data?.modo || 'quadro';
-  const formato: FormatoQuadro = data?.formato || (largo ? 'deitado' : 'em_pe');
+  // Cada aparelho lembra o próprio formato (pedido do dono): um quadro para o computador e outro para o celular.
+  const formatoSalvo = useSyncExternalStore(assinarFormato, () => lerFormato(largo), () => null);
+  const formato: FormatoQuadro = formatoSalvo === 'deitado' || formatoSalvo === 'em_pe' ? formatoSalvo : largo ? 'deitado' : 'em_pe';
+  const escolherFormato = (f: FormatoQuadro) => {
+    try { localStorage.setItem(chaveFormato(largo), f); } catch { /* aba anônima: vale só agora */ }
+    window.dispatchEvent(new Event('sora-mapa-formato'));
+  };
   const tamanho = data?.tamanho?.[formato] || 1;
   const textos = useMemo(() => data?.textos || [], [data]);
 
@@ -204,6 +218,44 @@ export default function MapaSonhos() {
     );
   }
 
+  // Quadro | Mosaico e Deitado | Em pé. No quadro, vão para a barra do topo dele.
+  const seletores = (
+    <>
+      <div className={segmento} role="group" aria-label="Como ver o mapa">
+        <button type="button" aria-pressed={modo === 'quadro'} onClick={() => ajustar({ modo: 'quadro' })} className={opcao(modo === 'quadro')}>
+          <StickyNote size={15} aria-hidden /> Quadro
+        </button>
+        <button type="button" aria-pressed={modo === 'mosaico'} onClick={() => ajustar({ modo: 'mosaico' })} className={opcao(modo === 'mosaico')}>
+          <LayoutGrid size={15} aria-hidden /> Mosaico
+        </button>
+      </div>
+      {modo === 'quadro' && (
+        <div className={segmento} role="group" aria-label="Formato do quadro">
+          <button type="button" aria-pressed={formato === 'deitado'} onClick={() => escolherFormato('deitado')} className={opcao(formato === 'deitado')}>
+            <RectangleHorizontal size={15} aria-hidden /> Deitado
+          </button>
+          <button type="button" aria-pressed={formato === 'em_pe'} onClick={() => escolherFormato('em_pe')} className={opcao(formato === 'em_pe')}>
+            <RectangleVertical size={15} aria-hidden /> Em pé
+          </button>
+        </div>
+      )}
+    </>
+  );
+  const filtros = areasUsadas.length > 1 ? (
+    <div role="group" aria-label="Filtrar por área da vida" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+      {[{ id: 'todas' as const, nome: 'Todas', icone: null }, ...areasUsadas].map(({ id, nome, icone: I }) => {
+        const on = filtro === id;
+        return (
+          <button key={id} type="button" aria-pressed={on} onClick={() => setFiltro(id)}
+            className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-full border px-3 text-sm font-medium transition-colors ${
+              on ? 'border-primary bg-primary/10 text-primary' : 'border-border text-muted-foreground hover:bg-muted hover:text-foreground'}`}>
+            {I && <I size={14} aria-hidden />} {nome}
+          </button>
+        );
+      })}
+    </div>
+  ) : null;
+
   const enviando = !!envio;
   // Frase sozinha (sem foto) também mantém o quadro aberto.
   const temFotos = fotos.length > 0 || textos.length > 0;
@@ -283,45 +335,13 @@ export default function MapaSonhos() {
         </section>
       ) : (
         <>
-          <div className="flex flex-wrap items-center gap-2">
-            <div className={segmento} role="group" aria-label="Como ver o mapa">
-              <button type="button" aria-pressed={modo === 'quadro'} onClick={() => ajustar({ modo: 'quadro' })} className={opcao(modo === 'quadro')}>
-                <StickyNote size={15} aria-hidden /> Quadro
-              </button>
-              <button type="button" aria-pressed={modo === 'mosaico'} onClick={() => ajustar({ modo: 'mosaico' })} className={opcao(modo === 'mosaico')}>
-                <LayoutGrid size={15} aria-hidden /> Mosaico
-              </button>
-            </div>
-            {modo === 'quadro' && (
-              <div className={segmento} role="group" aria-label="Formato do quadro">
-                <button type="button" aria-pressed={formato === 'deitado'} onClick={() => ajustar({ formato: 'deitado' })} className={opcao(formato === 'deitado')}>
-                  <RectangleHorizontal size={15} aria-hidden /> Deitado
-                </button>
-                <button type="button" aria-pressed={formato === 'em_pe'} onClick={() => ajustar({ formato: 'em_pe' })} className={opcao(formato === 'em_pe')}>
-                  <RectangleVertical size={15} aria-hidden /> Em pé
-                </button>
-              </div>
-            )}
-          </div>
-
-          {areasUsadas.length > 1 && (
-            <div role="group" aria-label="Filtrar por área da vida" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
-              {[{ id: 'todas' as const, nome: 'Todas', icone: null }, ...areasUsadas].map(({ id, nome, icone: I }) => {
-                const on = filtro === id;
-                return (
-                  <button key={id} type="button" aria-pressed={on} onClick={() => setFiltro(id)}
-                    className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-full border px-3 text-sm font-medium transition-colors ${
-                      on ? 'border-primary bg-primary/10 text-primary' : 'border-border text-muted-foreground hover:bg-muted hover:text-foreground'}`}>
-                    {I && <I size={14} aria-hidden />} {nome}
-                  </button>
-                );
-              })}
-            </div>
-          )}
+          {modo === 'mosaico' && <div className="flex flex-wrap items-center gap-2">{seletores}</div>}
+          {modo === 'mosaico' && filtros}
 
           {modo === 'quadro' ? (
             <section aria-label="Quadro dos sonhos">
               <QuadroMapa fotos={fotos} textos={textos} apagadas={apagadas} formato={formato} tamanho={tamanho}
+                cabecalho={seletores} filtros={filtros}
                 onMudar={mudarQuadro} onTextos={mudarTextos} onTamanho={mudarTamanho} onEditar={setEditando} />
             </section>
           ) : (<>
