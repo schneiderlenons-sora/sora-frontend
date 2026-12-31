@@ -1175,3 +1175,16 @@ dinheiro Venda com Pix" caíam como Transferência e sumiam das receitas.
   só sobra o caso de pagamento falho). Na aba Open Finance o texto vira "O
   pagamento da sua conexão não passou — troque o cartão". Medido: 3 contas
   nessa situação (2 vitalícias).
+
+## 402 "plano ativo": a conta da Sora na Celcoin parou (30–31/12/2026)
+
+- Desde 30/12 ~11h10 (Brasília) toda chamada à Celcoin volta **402 "É necessário possuir
+  um plano ativo para acessar este recurso."** Pela doc (`docs/celcoin/authentication.txt`),
+  402 = **plano inativo** (ou, com outra frase, fatura em atraso). É a conta da SORA, não
+  do cliente: 63 de 97 conexões paradas, nenhuma sincronização e nenhuma conexão nova.
+  Só se resolve no painel da Polp (reativar plano/pagar).
+- Achado pelo chamado do Erivelto: "Iniciando…" e a mesma tela de volta. O erro do
+  `/conectar` aparecia só na página, **atrás** da janela; agora aparece dentro dela.
+- 402 ao conectar → 503 "fora do ar, do nosso lado" (`erroDeConexaoParaCliente`); na lista,
+  `PARADO_NOSSO` em `erroDeSyncOF.js` ("não precisa reconectar"). Eval `instabilidadeOF` (66).
+- Como ver de novo: `diag-polp` → `consentimentos.erro`.
